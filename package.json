@@ -2,8 +2,10 @@
   "name": "theeb-project",
   "version": "1.0.0",
   "description": "",
-  "main": "index.html",
+  "main": "server.js",
   "scripts": {
+    "build": "node build.js",
+    "start": "node server.js",
     "lint": "node --check app.js",
     "test": "node --check app.js"
   },

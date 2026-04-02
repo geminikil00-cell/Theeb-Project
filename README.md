@@ -20,6 +20,12 @@ For local static serving (optional):
 npx serve .
 ```
 
+For Node-based serving (matches DigitalOcean Web Service):
+```bash
+npm run build
+npm start
+```
+
 ## Files
 - `/home/runner/work/Theeb-Project/Theeb-Project/index.html`
 - `/home/runner/work/Theeb-Project/Theeb-Project/styles.css`
@@ -28,3 +34,11 @@ npx serve .
 ## Notes
 - Data is currently mock data in `app.js` and can be replaced with API responses.
 - Input is sanitized before HTML rendering to avoid script injection.
+
+## DigitalOcean App Platform
+- If deploying as **Static Site**:
+  - Build Command: `npm run build`
+  - Output Directory: `dist`
+- If deploying as **Web Service**:
+  - Build Command: `npm run build`
+  - Run Command: `npm start`
