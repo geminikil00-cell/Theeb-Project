@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>لوحة إدارة الاشتراكات</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar" id="sidebar" aria-label="القائمة الجانبية">
+        <div class="brand">
+          <div class="logo">STEP</div>
+          <h1>Step Fitness</h1>
+        </div>
+        <nav>
+          <button class="nav-item active">الصفحة الرئيسية</button>
+          <button class="nav-item">المشتركين</button>
+          <button class="nav-item">المحاسبة والديون</button>
+          <button class="nav-item">المصروفات</button>
+          <button class="nav-item">الموظفين</button>
+          <button class="nav-item">التقارير</button>
+          <button class="nav-item">الإعدادات</button>
+        </nav>
+      </aside>
+
+      <main class="main" id="app">
+        <header class="topbar">
+          <button id="toggleSidebar" class="icon-btn" aria-label="تبديل القائمة">☰</button>
+          <div class="welcome">أهلاً سلام اليونس • <span id="today"></span></div>
+          <div class="actions">
+            <button class="primary">إضافة مشترك واشتراك</button>
+            <button class="secondary">تجديد الاشتراك</button>
+          </div>
+        </header>
+
+        <section class="toolbar card">
+          <label for="search" class="sr-only">البحث عن المشترك</label>
+          <input id="search" type="search" placeholder="ابحث عن المشترك..." />
+          <select id="typeFilter" aria-label="نوع الاشتراك">
+            <option value="all">جميع الاشتراكات</option>
+            <option value="membership">اشتراكات</option>
+            <option value="visits">زيارات</option>
+          </select>
+          <button id="resetFilters" class="ghost">إعادة التصفية</button>
+        </section>
+
+        <section class="stats" id="stats"></section>
+
+        <section class="card table-card">
+          <div class="table-header">
+            <h2>الاشتراكات التي قاربت على الانتهاء</h2>
+          </div>
+          <div id="membershipState" class="state">جاري التحميل...</div>
+          <div class="table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>الاسم</th>
+                  <th>الهاتف</th>
+                  <th>من تاريخ</th>
+                  <th>إلى تاريخ</th>
+                  <th>سعر الاشتراك</th>
+                  <th>المبلغ المدفوع</th>
+                  <th>المتبقي</th>
+                </tr>
+              </thead>
+              <tbody id="membershipRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card table-card">
+          <div class="table-header">
+            <h2>اشتراكات الزيارات التي قاربت على الانتهاء</h2>
+          </div>
+          <div id="visitsState" class="state">جاري التحميل...</div>
+          <div class="table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>الاسم</th>
+                  <th>الهاتف</th>
+                  <th>من تاريخ</th>
+                  <th>إلى تاريخ</th>
+                  <th>سعر الاشتراك</th>
+                  <th>المبلغ المدفوع</th>
+                  <th>الزيارات المتبقية</th>
+                </tr>
+              </thead>
+              <tbody id="visitRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
