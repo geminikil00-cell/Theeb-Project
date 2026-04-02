@@ -1,0 +1,30 @@
+# Theeb Project – Elegant Dashboard Prototype
+
+This repository now contains a clean RTL dashboard implementation inspired by the provided screenshots, with the same main functionality and a more modern/elegant UI.
+
+## Included
+- Responsive RTL layout with side navigation and top actions
+- Search and type filtering for subscription tables
+- Two core data sections:
+  - Membership subscriptions nearing expiry
+  - Visit-based subscriptions nearing expiry
+- KPI summary cards
+- Better UI states: loading, empty results, and filtered sections
+- Accessibility basics: semantic layout, focus styles, labels, keyboard-usable controls
+
+## Run
+Since this is a static web app, open `index.html` directly in your browser.
+
+For local static serving (optional):
+```bash
+npx serve .
+```
+
+## Files
+- `/home/runner/work/Theeb-Project/Theeb-Project/index.html`
+- `/home/runner/work/Theeb-Project/Theeb-Project/styles.css`
+- `/home/runner/work/Theeb-Project/Theeb-Project/app.js`
+
+## Notes
+- Data is currently mock data in `app.js` and can be replaced with API responses.
+- Input is sanitized before HTML rendering to avoid script injection.

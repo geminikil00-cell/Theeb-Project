@@ -1,0 +1,22 @@
+{
+  "name": "theeb-project",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.html",
+  "scripts": {
+    "lint": "node --check app.js",
+    "test": "node --check app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/geminikil00-cell/Theeb-Project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/geminikil00-cell/Theeb-Project/issues"
+  },
+  "homepage": "https://github.com/geminikil00-cell/Theeb-Project#readme"
+}
