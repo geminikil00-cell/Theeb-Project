@@ -1,102 +1,165 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>لوحة إدارة الاشتراكات</title>
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <div class="layout">
-      <aside class="sidebar" id="sidebar" aria-label="القائمة الجانبية">
-        <div class="brand">
-          <div class="logo">STEP</div>
-          <h1>Step Fitness</h1>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Step Fitness Gym - لوحة التحكم</title>
+  <meta name="description" content="لوحة إدارة صالة ستيب فتنس - إدارة المشتركين والاشتراكات والتقارير" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div class="layout" id="layout">
+    <!-- Mobile Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- Sidebar (Right Side in RTL) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="logo-img">STEP</div>
+        <h1>STEP FITNESS GYM</h1>
+      </div>
+      <div class="quick-actions-sidebar">
+        <button class="sidebar-action-btn red" title="تسجيل خروج">⏻</button>
+        <button class="sidebar-action-btn yellow" title="بحث">🔍</button>
+        <button class="sidebar-action-btn green" title="مستخدم">👤</button>
+      </div>
+      <nav id="sidebarNav">
+        <button class="nav-item active" data-page="home">
+          <span class="nav-icon">🏠</span> الصفحة الرئيسية
+        </button>
+
+        <div class="nav-group">
+          <button class="nav-item nav-parent" data-toggle="subscribers-menu">
+            <span class="nav-icon">👥</span> المشتركين
+            <span class="nav-arrow">◂</span>
+          </button>
+          <div class="nav-submenu" id="subscribers-menu">
+            <button class="nav-item sub" data-page="subscribers-overview">
+              <span class="nav-icon">ℹ</span> نظرة عامة
+            </button>
+            <button class="nav-item sub" data-page="subscribers-list">
+              <span class="nav-icon">👤</span> المشتركين
+            </button>
+            <button class="nav-item sub" data-page="subscribers-checkin">
+              <span class="nav-icon">⊙</span> دخول المشتركين
+            </button>
+          </div>
         </div>
-        <nav>
-          <button class="nav-item active">الصفحة الرئيسية</button>
-          <button class="nav-item">المشتركين</button>
-          <button class="nav-item">المحاسبة والديون</button>
-          <button class="nav-item">المصروفات</button>
-          <button class="nav-item">الموظفين</button>
-          <button class="nav-item">التقارير</button>
-          <button class="nav-item">الإعدادات</button>
-        </nav>
-      </aside>
 
-      <main class="main" id="app">
-        <header class="topbar">
-          <button id="toggleSidebar" class="icon-btn" aria-label="تبديل القائمة">☰</button>
-          <div class="welcome">أهلاً سلام اليونس • <span id="today"></span></div>
-          <div class="actions">
-            <button class="primary">إضافة مشترك واشتراك</button>
-            <button class="secondary">تجديد الاشتراك</button>
+        <div class="nav-group">
+          <button class="nav-item nav-parent" data-toggle="accounting-menu">
+            <span class="nav-icon">💰</span> المحاسبة والأصول
+            <span class="nav-arrow">◂</span>
+          </button>
+          <div class="nav-submenu" id="accounting-menu">
+            <button class="nav-item sub" data-page="accounting-overview">
+              <span class="nav-icon">ℹ</span> نظرة عامة
+            </button>
+            <button class="nav-item sub" data-page="memberships">
+              <span class="nav-icon">🎫</span> العضويات
+            </button>
+            <button class="nav-item sub" data-page="expenses">
+              <span class="nav-icon">📋</span> المصاريف
+            </button>
           </div>
-        </header>
+        </div>
 
-        <section class="toolbar card">
-          <label for="search" class="sr-only">البحث عن المشترك</label>
-          <input id="search" type="search" placeholder="ابحث عن المشترك..." />
-          <select id="typeFilter" aria-label="نوع الاشتراك">
-            <option value="all">جميع الاشتراكات</option>
-            <option value="membership">اشتراكات</option>
-            <option value="visits">زيارات</option>
-          </select>
-          <button id="resetFilters" class="ghost">إعادة التصفية</button>
-        </section>
-
-        <section class="stats" id="stats"></section>
-
-        <section class="card table-card">
-          <div class="table-header">
-            <h2>الاشتراكات التي قاربت على الانتهاء</h2>
+        <div class="nav-group">
+          <button class="nav-item nav-parent" data-toggle="reports-menu">
+            <span class="nav-icon">⚙</span> التقارير
+            <span class="nav-arrow">◂</span>
+          </button>
+          <div class="nav-submenu" id="reports-menu">
+            <button class="nav-item sub" data-page="report-accounting">
+              <span class="nav-icon">⚙</span> تقارير المحاسبة
+            </button>
+            <button class="nav-item sub" data-page="report-debts">
+              <span class="nav-icon">📄</span> تقرير الديون
+            </button>
+            <button class="nav-item sub" data-page="report-sales">
+              <span class="nav-icon">📊</span> تقرير المبيعات والمصاريف
+            </button>
+            <button class="nav-item sub" data-page="report-salaries">
+              <span class="nav-icon">📊</span> تقرير رواتب الموظفين
+            </button>
+            <button class="nav-item sub" data-page="report-payments">
+              <span class="nav-icon">📊</span> تقرير الدفعات
+            </button>
+            <button class="nav-item sub" data-page="report-budget">
+              <span class="nav-icon">⚖</span> تقرير الميزانية
+            </button>
+            <button class="nav-item sub" data-page="report-subscribers">
+              <span class="nav-icon">⚙</span> تقرير المشتركين
+            </button>
           </div>
-          <div id="membershipState" class="state">جاري التحميل...</div>
-          <div class="table-wrap" hidden>
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>الاسم</th>
-                  <th>الهاتف</th>
-                  <th>من تاريخ</th>
-                  <th>إلى تاريخ</th>
-                  <th>سعر الاشتراك</th>
-                  <th>المبلغ المدفوع</th>
-                  <th>المتبقي</th>
-                </tr>
-              </thead>
-              <tbody id="membershipRows"></tbody>
-            </table>
-          </div>
-        </section>
+        </div>
 
-        <section class="card table-card">
-          <div class="table-header">
-            <h2>اشتراكات الزيارات التي قاربت على الانتهاء</h2>
+        <div class="nav-group">
+          <button class="nav-item nav-parent" data-toggle="employees-menu">
+            <span class="nav-icon">👤</span> الموظفين
+            <span class="nav-arrow">◂</span>
+          </button>
+          <div class="nav-submenu" id="employees-menu">
+            <button class="nav-item sub" data-page="employees">
+              <span class="nav-icon">ℹ</span> نظرة عامة
+            </button>
+            <button class="nav-item sub" data-page="roles">
+              <span class="nav-icon">≡</span> الأدوار
+            </button>
           </div>
-          <div id="visitsState" class="state">جاري التحميل...</div>
-          <div class="table-wrap" hidden>
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>الاسم</th>
-                  <th>الهاتف</th>
-                  <th>من تاريخ</th>
-                  <th>إلى تاريخ</th>
-                  <th>سعر الاشتراك</th>
-                  <th>المبلغ المدفوع</th>
-                  <th>الزيارات المتبقية</th>
-                </tr>
-              </thead>
-              <tbody id="visitRows"></tbody>
-            </table>
-          </div>
-        </section>
-      </main>
-    </div>
+        </div>
 
-    <script src="app.js"></script>
-  </body>
+        <button class="nav-item" data-page="definitions">
+          <span class="nav-icon">▦</span> التعريفات
+        </button>
+
+        <button class="nav-item" data-page="settings">
+          <span class="nav-icon">⚙</span> الإعدادات
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-right">
+          <button id="toggleSidebar" class="hamburger-btn" aria-label="تبديل القائمة">☰</button>
+          <span class="welcome-text">أهلاً سلام اليونس (<span id="today"></span>)</span>
+        </div>
+        <div class="topbar-center">
+          <div class="topbar-search-wrapper">
+            <select class="topbar-search-select">
+              <option>البحث عن المشترك</option>
+            </select>
+            <input type="text" class="topbar-search-input" placeholder="" />
+          </div>
+        </div>
+        <div class="topbar-left">
+          <button class="action-btn yellow-btn" id="addSubscriberBtn">إضافة مشترك واشتراك</button>
+          <button class="action-btn yellow-btn" id="renewBtn">تجديد الاشتراك</button>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <div class="page-content" id="pageContent">
+        <!-- Pages loaded dynamically by JS -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modalContainer"></div>
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+
 </html>
