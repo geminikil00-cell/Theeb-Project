@@ -84,18 +84,118 @@ function esc(v) { var s = String(v == null ? '' : v); return s.replace(/&/g, '&a
 function actionBtns(types, dataAttrs) {
     var extra = dataAttrs ? ' ' + dataAttrs : '';
     var html = '<div class="action-btns">';
-    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'] };
-    types.forEach(function (t) { var m = map[t] || ['btn-info', '?', t]; html += '<button class="action-btn-sm ' + m[0] + '" data-action="' + t + '"' + extra + ' title="' + m[2] + '">' + m[1] + '</button>'; });
+    var map = { 'delete': ['btn-delete', '✖', 'حذف'], 'info': ['btn-info', 'i', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '⎙', 'طباعة'], 'excel': ['btn-excel', '⇩', 'تصدير'] };
+    types.forEach(function (t) { var m = map[t] || ['btn-info', '?', t]; html += '<button class="action-btn-sm ' + m[0] + '" data-action="' + t + '"' + extra + ' title="' + m[2] + '"><span class="action-icon">' + m[1] + '</span></button>'; });
     return html + '</div>';
 }
 
 function pagination(page, total, perPage) {
     var pages = Math.ceil(total / perPage) || 1;
-    var html = '<div class="pagination"><span class="pagination-info">صفحة ' + page + ' من ' + pages + ' عدد العناصر: ' + total + '</span><div class="pagination-btns">';
-    if (pages > 1) html += '<button class="page-btn">\u2039</button>';
-    for (var i = pages; i >= 1; i--) html += '<button class="page-btn' + (i === page ? ' active' : '') + '">' + i + '</button>';
-    if (pages > 1) html += '<button class="page-btn">\u203A</button>';
+    var html = '<div class="pagination" data-per-page="' + perPage + '" data-current-page="' + page + '"><span class="pagination-info">صفحة ' + page + ' من ' + pages + ' عدد العناصر: ' + total + '</span><div class="pagination-btns">';
+    if (pages > 1) html += '<button class="page-btn" data-role="prev">\u2039</button>';
+    for (var i = pages; i >= 1; i--) html += '<button class="page-btn' + (i === page ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    if (pages > 1) html += '<button class="page-btn" data-role="next">\u203A</button>';
     return html + '</div></div>';
+}
+
+function collectActiveFilters() {
+    var selectFilters = [];
+    var textTerms = [];
+
+    document.querySelectorAll('#pageContent .filter-select').forEach(function (select) {
+        var value = select.value ? select.value.trim() : '';
+        if (!value || value === 'الكل') return;
+        selectFilters.push({ key: (select.dataset.filter || '').trim().toLowerCase(), value: value.toLowerCase() });
+    });
+
+    document.querySelectorAll('#pageContent .filter-input, #pageContent .simple-search input').forEach(function (input) {
+        var value = input.value ? input.value.trim() : '';
+        if (!value) return;
+        var key = (input.dataset.filter || '').trim().toLowerCase();
+        if (key && key !== 'search') {
+            selectFilters.push({ key: key, value: value.toLowerCase() });
+            return;
+        }
+        textTerms.push(value.toLowerCase());
+    });
+
+    return { selectFilters: selectFilters, textTerms: textTerms };
+}
+
+function rowMatchesActiveFilters(row, filters) {
+    var rowText = row.textContent.toLowerCase();
+
+    var matchesSelects = filters.selectFilters.every(function (f) {
+        var attrName = 'data-filter-' + f.key;
+        var attrVal = row.getAttribute(attrName);
+        if (attrVal == null || attrVal === '') return true;
+        return attrVal.toLowerCase().indexOf(f.value) !== -1;
+    });
+
+    if (!matchesSelects) return false;
+
+    return filters.textTerms.every(function (term) {
+        return rowText.indexOf(term) !== -1;
+    });
+}
+
+function renderPaginationState() {
+    var table = document.querySelector('#pageContent .table-container table');
+    var paginationEl = document.querySelector('#pageContent .pagination');
+    if (!table) return;
+
+    if (!paginationEl) {
+        Array.from(table.querySelectorAll('tbody tr')).forEach(function (row) {
+            row.style.display = row.dataset.filteredOut === '1' ? 'none' : '';
+        });
+        return;
+    }
+
+    var perPage = parseInt(paginationEl.dataset.perPage || '10', 10);
+    if (!perPage || perPage < 1) perPage = 10;
+
+    var allRows = Array.from(table.querySelectorAll('tbody tr'));
+    var visibleRows = allRows.filter(function (row) { return row.dataset.filteredOut !== '1'; });
+    var pages = Math.max(1, Math.ceil(visibleRows.length / perPage));
+    var currentPage = parseInt(paginationEl.dataset.currentPage || '1', 10);
+    if (!currentPage || currentPage < 1) currentPage = 1;
+    if (currentPage > pages) currentPage = pages;
+    paginationEl.dataset.currentPage = String(currentPage);
+
+    allRows.forEach(function (row) { row.style.display = 'none'; });
+    var from = (currentPage - 1) * perPage;
+    var to = from + perPage;
+    visibleRows.slice(from, to).forEach(function (row) { row.style.display = ''; });
+
+    var info = paginationEl.querySelector('.pagination-info');
+    if (info) info.textContent = 'صفحة ' + currentPage + ' من ' + pages + ' عدد العناصر: ' + visibleRows.length;
+
+    var btns = paginationEl.querySelector('.pagination-btns');
+    if (!btns) return;
+    var controls = '';
+    if (pages > 1) controls += '<button class="page-btn" data-role="prev">\u2039</button>';
+    for (var i = pages; i >= 1; i--) {
+        controls += '<button class="page-btn' + (i === currentPage ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    }
+    if (pages > 1) controls += '<button class="page-btn" data-role="next">\u203A</button>';
+    btns.innerHTML = controls;
+}
+
+function handlePaginationClick(btn) {
+    var paginationEl = btn.closest('.pagination');
+    if (!paginationEl) return;
+    var currentPage = parseInt(paginationEl.dataset.currentPage || '1', 10);
+    var maxPageBtn = paginationEl.querySelector('.page-btn[data-page]');
+    var maxPage = maxPageBtn ? parseInt(maxPageBtn.getAttribute('data-page'), 10) : 1;
+    if (!currentPage || currentPage < 1) currentPage = 1;
+    if (!maxPage || maxPage < 1) maxPage = 1;
+
+    if (btn.dataset.role === 'prev') currentPage = Math.max(1, currentPage - 1);
+    else if (btn.dataset.role === 'next') currentPage = Math.min(maxPage, currentPage + 1);
+    else if (btn.dataset.page) currentPage = parseInt(btn.dataset.page, 10) || 1;
+
+    paginationEl.dataset.currentPage = String(currentPage);
+    renderPaginationState();
 }
 
 // Filter options from live data
@@ -122,7 +222,7 @@ function filterBar(fields) {
         } else if (f.type === 'date') {
             html += '<input type="date" class="filter-input" data-filter="date" />';
         } else {
-            html += '<input type="text" class="filter-input" placeholder="' + esc(f.placeholder) + '" />';
+            html += '<input type="text" class="filter-input" data-filter="' + esc(f.optKey || 'search') + '" placeholder="' + esc(f.placeholder) + '" />';
         }
     });
     return html + '</div>';
@@ -155,7 +255,7 @@ function openAddSubscriberModal() {
     document.getElementById('mf_save').onclick = function () {
         var name = document.getElementById('mf_name').value.trim();
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addSubscriber({ name: name, phone: document.getElementById('mf_phone').value, addr: document.getElementById('mf_addr').value }).then(function () {
+        API.addSubscriber({ name: name, phone: document.getElementById('mf_phone').value, gender: document.getElementById('mf_gender').value, addr: document.getElementById('mf_addr').value }).then(function () {
             showToast('تم إضافة المشترك بنجاح', 'success'); closeModal(); navigate(state.currentPage);
         });
     };
@@ -226,7 +326,7 @@ function openAddEmployeeModal() {
     openModal('إضافة موظف جديد', body, footer);
     document.getElementById('empf_save').onclick = function () {
         var n = document.getElementById('empf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value }).then(function () {
+        API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value }).then(function () {
             showToast('تم إضافة الموظف', 'success'); closeModal(); navigate(state.currentPage);
         });
     };
@@ -331,7 +431,8 @@ function renderSubscribersList() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم المشترك</th><th>الاسم</th><th>رقم الهاتف</th><th>العنوان</th><th>حالة المشترك</th><th>تاريخ الإنضمام</th><th>عدد الاشتراكات</th><th>العمليات</th></tr></thead><tbody>';
     DATA.subscribers.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="subscriber" data-id="' + r.id + '"><td>' + r.id + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(' + r.id + ')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + r.date + '</td><td>' + r.subs + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscriber" data-id="' + r.id + '"') + '</td></tr>';
+        var hasPhone = (r.phone && String(r.phone).trim() && String(r.phone).trim() !== '—') ? 'نعم' : 'لا';
+        html += '<tr' + cls + ' data-type="subscriber" data-id="' + r.id + '" data-filter-gender="' + esc(r.gender || '') + '" data-filter-status="' + esc(r.status || '') + '" data-filter-subscriber="' + esc(r.name || '') + '" data-filter-hasphone="' + hasPhone + '"><td>' + r.id + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(' + r.id + ')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + r.date + '</td><td>' + r.subs + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscriber" data-id="' + r.id + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, 32, 10) + '</div>';
     return html;
@@ -345,7 +446,8 @@ function renderCheckins() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الرقم</th><th>إسم المشترك</th><th>تاريخ الدخول</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>حالة المشترك</th><th>العمليات</th></tr></thead><tbody>';
     DATA.checkins.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="checkin" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + r.date + '</td><td>' + r.subDate + '</td><td>' + esc(r.membership) + '</td><td>' + esc(r.status) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="checkin" data-id="' + r.id + '"') + '</td></tr>';
+        var sub = DATA.subscribers.find(function (s) { return s.name === r.name; });
+        html += '<tr' + cls + ' data-type="checkin" data-id="' + r.id + '" data-filter-gender="' + esc(sub ? (sub.gender || '') : '') + '" data-filter-subscriber="' + esc(r.name || '') + '" data-filter-membership="' + esc(r.membership || '') + '" data-filter-date="' + esc(r.date || '') + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + r.date + '</td><td>' + r.subDate + '</td><td>' + esc(r.membership) + '</td><td>' + esc(r.status) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="checkin" data-id="' + r.id + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, 5, 10) + '</div>';
     return html;
@@ -399,7 +501,7 @@ function renderReportDebts() {
 
 function renderReportSales() {
     var html = '<h2 class="page-title">تقرير المبيعات والمصاريف</h2>';
-    html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
+    html += '<div class="export-actions"><button class="print-btn" onclick="window.print()"><span class="export-icon">⎙</span> طباعة</button><button class="excel-btn" onclick="exportTableCSV()"><span class="export-icon">⇩</span> Excel</button></div>';
     html += '<div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الخيارات', optKey: 'salesType' }, { type: 'select', placeholder: 'الفئة', optKey: 'expenseCategory' }, { type: 'select', placeholder: 'إختر النوع', optKey: 'moveType' }, { type: 'date', placeholder: 'التاريخ' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button><input type="text" class="filter-input" style="max-width:200px" placeholder="إبحث عن ..." /></div></div>';
@@ -412,7 +514,7 @@ function renderReportSales() {
 
 function renderReportSalaries() {
     var html = '<h2 class="page-title">تقرير رواتب الموظفين</h2>';
-    html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
+    html += '<div class="export-actions"><button class="print-btn" onclick="window.print()"><span class="export-icon">⎙</span> طباعة</button><button class="excel-btn" onclick="exportTableCSV()"><span class="export-icon">⇩</span> Excel</button></div>';
     html += '<div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }, { type: 'date', placeholder: 'التاريخ' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
@@ -435,7 +537,7 @@ function renderReportPayments() {
 
 function renderReportBudget() {
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
-    html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
+    html += '<div class="export-actions"><button class="print-btn" onclick="window.print()"><span class="export-icon">⎙</span> طباعة</button><button class="excel-btn" onclick="exportTableCSV()"><span class="export-icon">⇩</span> Excel</button></div>';
     html += '<div class="filter-container"><div class="filter-actions"><input type="date" class="filter-input" style="max-width:250px" /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr><td>مجموع المدفوعات</td><td>20.00</td></tr><tr><td>مجموع قيمة الإشتراكات</td><td>70.00</td></tr>';
@@ -452,7 +554,7 @@ function renderReportSubscribers() {
     html += filterBar([{ type: 'date', placeholder: 'تاريخ الميلاد' }, { type: 'select', placeholder: 'هل حضر اليوم؟', optKey: 'todayAttend' }, { type: 'select', placeholder: 'العضوية', optKey: 'membership' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.subscribers.slice(0, 10).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>1999-07-12</td><td>1</td><td>0.00</td><td>2026-04-01</td><td>اشتراك يومي</td><td>' + actionBtns(['excel']) + '</td></tr>' });
+    DATA.subscribers.slice(0, 10).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-filter-gender="' + esc(r.gender || '') + '" data-filter-subscriber="' + esc(r.name || '') + '" data-filter-membership="اشتراك يومي" data-filter-hasdebt="لا" data-filter-todayattend="لا"><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>1999-07-12</td><td>1</td><td>0.00</td><td>2026-04-01</td><td>اشتراك يومي</td><td>' + actionBtns(['excel']) + '</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, 31, 10) + '</div>';
     return html;
 }
@@ -587,16 +689,36 @@ function handleLogout() {
 
 // ============= FILTER HANDLER =============
 function handleFilter() {
-    var filters = {};
-    document.querySelectorAll('#pageContent .filter-select').forEach(function (s) {
-        if (s.value && s.value !== 'الكل') filters[s.dataset.filter || 'filter'] = s.value;
+    var table = document.querySelector('#pageContent .table-container table');
+    if (!table) {
+        showToast('لا توجد بيانات للبحث في هذه الصفحة', 'error');
+        return;
+    }
+
+    var rows = Array.from(table.querySelectorAll('tbody tr'));
+    var filters = collectActiveFilters();
+    var hasAnyFilter = filters.selectFilters.length > 0 || filters.textTerms.length > 0;
+
+    if (!hasAnyFilter) {
+        rows.forEach(function (row) { row.dataset.filteredOut = '0'; });
+        var pag = document.querySelector('#pageContent .pagination');
+        if (pag) pag.dataset.currentPage = '1';
+        renderPaginationState();
+        showToast('تم إلغاء الفلترة', 'success');
+        return;
+    }
+
+    var visibleCount = 0;
+    rows.forEach(function (row) {
+        var keep = rowMatchesActiveFilters(row, filters);
+        row.dataset.filteredOut = keep ? '0' : '1';
+        if (keep) visibleCount++;
     });
-    document.querySelectorAll('#pageContent .filter-input').forEach(function (inp) {
-        if (inp.value) filters[inp.placeholder || 'search'] = inp.value;
-    });
-    console.log('[Filter] Applied filters:', filters);
-    showToast('تم تطبيق الفلتر', 'success');
-    // In production: API call with filters, then re-render
+
+    var paginationEl = document.querySelector('#pageContent .pagination');
+    if (paginationEl) paginationEl.dataset.currentPage = '1';
+    renderPaginationState();
+    showToast(visibleCount > 0 ? ('تم العثور على ' + visibleCount + ' نتيجة') : 'لا توجد نتائج مطابقة', visibleCount > 0 ? 'success' : 'error');
 }
 
 // ============= SUBSCRIBER INFO =============
@@ -632,7 +754,6 @@ var PAGE_MAP = {
     'accounting-overview': renderAccountingOverview,
     'memberships': renderMemberships,
     'expenses': renderExpenses,
-    'report-accounting': renderReportAccounting,
     'report-debts': renderReportDebts,
     'report-sales': renderReportSales,
     'report-salaries': renderReportSalaries,
@@ -655,6 +776,7 @@ function navigate(page) {
     document.getElementById('pageContent').innerHTML = fn();
     document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
     document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) { if (el.dataset.page === page) { var sm = el.closest('.nav-submenu'); if (sm) { sm.classList.add('open'); var p = sm.previousElementSibling; if (p) p.classList.add('open') } } });
+    renderPaginationState();
     setTimeout(function () { renderCharts(page) }, 100);
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebarOverlay').classList.remove('show');
@@ -778,11 +900,15 @@ document.addEventListener('DOMContentLoaded', function () {
     // Action button delegation (delete, edit, info, etc.)
     document.getElementById('pageContent').addEventListener('click', function (e) {
         var btn = e.target.closest('.action-btn-sm');
-        if (btn && btn.dataset.action) { handleActionClick(btn); }
+        if (btn && btn.dataset.action) { handleActionClick(btn); return; }
+        var pageBtn = e.target.closest('.page-btn');
+        if (pageBtn) handlePaginationClick(pageBtn);
     });
 
-    // Navigate to home
-    navigate('home');
+    API.syncAllData().finally(function () {
+        navigate('home');
+        renderPaginationState();
+    });
 });
 
 

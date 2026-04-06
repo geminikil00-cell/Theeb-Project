@@ -25,12 +25,12 @@
       </div>
       <div class="quick-actions-sidebar">
         <button class="sidebar-action-btn red" title="تسجيل خروج">⏻</button>
-        <button class="sidebar-action-btn yellow" title="بحث">🔍</button>
-        <button class="sidebar-action-btn green" title="مستخدم">👤</button>
+        <button class="sidebar-action-btn yellow" title="بحث">⌕</button>
+        <button class="sidebar-action-btn green" title="مستخدم">⚙</button>
       </div>
       <nav id="sidebarNav">
         <button class="nav-item active" data-page="home">
-          <span class="nav-icon">🏠</span> الصفحة الرئيسية
+          <span class="nav-icon">⌂</span> الصفحة الرئيسية
         </button>
 
         <div class="nav-group">
@@ -40,61 +40,58 @@
           </button>
           <div class="nav-submenu" id="subscribers-menu">
             <button class="nav-item sub" data-page="subscribers-overview">
-              <span class="nav-icon">ℹ</span> نظرة عامة
+              <span class="nav-icon">◉</span> نظرة عامة
             </button>
             <button class="nav-item sub" data-page="subscribers-list">
               <span class="nav-icon">👤</span> المشتركين
             </button>
             <button class="nav-item sub" data-page="subscribers-checkin">
-              <span class="nav-icon">⊙</span> دخول المشتركين
+              <span class="nav-icon">✅</span> دخول المشتركين
             </button>
           </div>
         </div>
 
         <div class="nav-group">
           <button class="nav-item nav-parent" data-toggle="accounting-menu">
-            <span class="nav-icon">💰</span> المحاسبة والأصول
+            <span class="nav-icon">🧾</span> المحاسبة والأصول
             <span class="nav-arrow">◂</span>
           </button>
           <div class="nav-submenu" id="accounting-menu">
             <button class="nav-item sub" data-page="accounting-overview">
-              <span class="nav-icon">ℹ</span> نظرة عامة
+              <span class="nav-icon">📈</span> نظرة عامة
             </button>
             <button class="nav-item sub" data-page="memberships">
-              <span class="nav-icon">🎫</span> العضويات
+              <span class="nav-icon">🎟</span> العضويات
             </button>
             <button class="nav-item sub" data-page="expenses">
-              <span class="nav-icon">📋</span> المصاريف
+              <span class="nav-icon">💸</span> المصاريف
             </button>
           </div>
         </div>
 
         <div class="nav-group">
           <button class="nav-item nav-parent" data-toggle="reports-menu">
-            <span class="nav-icon">⚙</span> التقارير
+            <span class="nav-icon">📊</span> التقارير
             <span class="nav-arrow">◂</span>
           </button>
           <div class="nav-submenu" id="reports-menu">
-            <button class="nav-item sub" data-page="report-accounting">
-              <span class="nav-icon">⚙</span> تقارير المحاسبة
-            </button>
             <button class="nav-item sub" data-page="report-debts">
-              <span class="nav-icon">📄</span> تقرير الديون
+              <span class="nav-icon">🧾</span> تقرير الديون
             </button>
             <button class="nav-item sub" data-page="report-sales">
-              <span class="nav-icon">📊</span> تقرير المبيعات والمصاريف
+              <span class="nav-icon">📉</span> تقرير المبيعات والمصاريف
             </button>
             <button class="nav-item sub" data-page="report-salaries">
-              <span class="nav-icon">📊</span> تقرير رواتب الموظفين
+              <span class="nav-icon">💼</span> تقرير رواتب الموظفين
             </button>
             <button class="nav-item sub" data-page="report-payments">
-              <span class="nav-icon">📊</span> تقرير الدفعات
+              <span class="nav-icon">💳</span> تقرير الدفعات
             </button>
             <button class="nav-item sub" data-page="report-budget">
-              <span class="nav-icon">⚖</span> تقرير الميزانية
+              <span class="nav-icon">🧮</span> تقرير الميزانية
             </button>
             <button class="nav-item sub" data-page="report-subscribers">
-              <span class="nav-icon">⚙</span> تقرير المشتركين
+              <span class="nav-icon">👥</span> تقرير المشتركين
             </button>
           </div>
         </div>
@@ -106,16 +103,16 @@
           </button>
           <div class="nav-submenu" id="employees-menu">
             <button class="nav-item sub" data-page="employees">
-              <span class="nav-icon">ℹ</span> نظرة عامة
+              <span class="nav-icon">🧑</span> نظرة عامة
             </button>
             <button class="nav-item sub" data-page="roles">
-              <span class="nav-icon">≡</span> الأدوار
+              <span class="nav-icon">🛡</span> الأدوار
             </button>
           </div>
         </div>
 
         <button class="nav-item" data-page="definitions">
-          <span class="nav-icon">▦</span> التعريفات
+          <span class="nav-icon">🗂</span> التعريفات
         </button>
 
         <button class="nav-item" data-page="settings">
@@ -158,6 +155,7 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
+  <script src="/env.js"></script>
   <script src="api.js"></script>
   <script src="app.js"></script>
 </body>

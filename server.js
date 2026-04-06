@@ -1,9 +1,36 @@
 const http = require("node:http");
 const fs = require("node:fs/promises");
+const fsSync = require("node:fs");
 const path = require("node:path");
 
 const DIST_DIR = path.join(__dirname, "dist");
 const PORT = Number(process.env.PORT) || 8080;
+
+function parseDotEnv(filePath) {
+  try {
+    const raw = fsSync.readFileSync(filePath, "utf8");
+    const lines = raw.split(/\r?\n/);
+    const out = {};
+    lines.forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) return;
+      const eq = trimmed.indexOf("=");
+      if (eq === -1) return;
+      const key = trimmed.slice(0, eq).trim();
+      let value = trimmed.slice(eq + 1).trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      if (!(key in process.env)) process.env[key] = value;
+      out[key] = value;
+    });
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+parseDotEnv(path.join(__dirname, ".env"));
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -80,6 +107,26 @@ const server = http.createServer(async (req, res) => {
   }
 
   const requestUrl = new URL(req.url || "/", "http://localhost");
+
+  if (requestUrl.pathname === "/env.js") {
+    const publicEnv = {
+      SUPABASE_URL: process.env.SUPABASE_URL || "",
+      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || "",
+      SUPABASE_TABLE_SUBSCRIBERS: process.env.SUPABASE_TABLE_SUBSCRIBERS || "subscribers",
+      SUPABASE_TABLE_CHECKINS: process.env.SUPABASE_TABLE_CHECKINS || "checkins",
+      SUPABASE_TABLE_MEMBERSHIPS: process.env.SUPABASE_TABLE_MEMBERSHIPS || "membership_types",
+      SUPABASE_TABLE_EXPENSES: process.env.SUPABASE_TABLE_EXPENSES || "expenses",
+      SUPABASE_TABLE_EMPLOYEES: process.env.SUPABASE_TABLE_EMPLOYEES || "employees",
+      SUPABASE_TABLE_PAYMENTS: process.env.SUPABASE_TABLE_PAYMENTS || "payments",
+      SUPABASE_TABLE_DEBTS: process.env.SUPABASE_TABLE_DEBTS || "debts",
+      SUPABASE_TABLE_DEFINITIONS: process.env.SUPABASE_TABLE_DEFINITIONS || "definitions"
+    };
+    const payload = "window.__ENV__ = " + JSON.stringify(publicEnv) + ";";
+    res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(payload);
+    return;
+  }
+
   const response = await readFileFromDist(requestUrl.pathname);
   res.writeHead(response.statusCode, { "Content-Type": response.contentType });
   res.end(method === "HEAD" ? undefined : response.body);

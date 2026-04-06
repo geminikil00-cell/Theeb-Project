@@ -35,6 +35,19 @@ npm start
 - Data is currently mock data in `app.js` and can be replaced with API responses.
 - Input is sanitized before HTML rendering to avoid script injection.
 
+## Supabase Connection
+1. Open `.env` and fill:
+  - `SUPABASE_URL`
+  - `SUPABASE_ANON_KEY`
+  - Table names (if different from defaults)
+2. Run with server mode:
+  - `npm run build`
+  - `npm start`
+3. The app loads `/env.js` at runtime and automatically syncs data from Supabase.
+
+Important:
+- `SUPABASE_SERVICE_ROLE_KEY` is backend-only. Do not expose it to frontend code.
+
 ## DigitalOcean App Platform
 - If deploying as **Static Site**:
   - Build Command: `npm run build`
