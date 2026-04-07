@@ -63,7 +63,7 @@ function getFilterOptions(key) {
     if (key === 'subscriber') { var names = ['الكل']; DATA.subscribers.forEach(function (s) { names.push(s.name) }); return names; }
     if (key === 'employee') { var names = ['الكل']; DATA.employees.forEach(function (e) { names.push(e.name) }); return names; }
     if (key === 'membership') { var names = ['الكل']; DATA.membershipTypes.forEach(function (m) { names.push(m.name) }); return names; }
-    if (key === 'expenseCategory') { return ['الكل', 'صيانة', 'تنظيف', 'قانوني', 'فواتير ثابتة', 'إعلانات أونلاين', 'إعلانات ميدانية', 'رسوم', 'إيجار', 'رواتب', 'مستلزمات', 'قرطاسية', 'ضيافة', 'توصيل', 'مصاريف بنكية', 'أخرى']; }
+    if (key === 'expenseCategory') { return ['الكل', 'صيانة', 'تنظيف', 'قانوني', 'فواتير ثابتة', 'إعلانات أونلاين', 'إعلانات ميدانية', 'رسوم', 'إيجار', 'رواتب', 'مستلزمات', 'ضيافة', 'توصيل', 'مصاريف بنكية', 'أخرى']; }
     if (key === 'salesType') return ['الكل', 'يومي', 'شهري', 'سنوي'];
     if (key === 'job') { var jobs = ['الكل', 'مدرب', 'موظف استقبال', 'مدير', 'فني صيانة']; return jobs; }
     return opts[key] || ['الكل'];
@@ -1556,16 +1556,88 @@ function renderCharts(page) {
     Chart.defaults.font.family = 'Cairo';
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var colors = ['rgba(251,191,191,0.5)', 'rgba(147,197,253,0.5)', 'rgba(251,191,36,0.5)', 'rgba(103,232,249,0.5)', 'rgba(196,181,253,0.5)', 'rgba(253,186,116,0.5)', 'rgba(251,191,36,0.5)', 'rgba(147,197,253,0.5)', 'rgba(251,191,191,0.5)', 'rgba(103,232,249,0.5)', 'rgba(196,181,253,0.5)', 'rgba(253,186,116,0.5)'];
+
+    function monthIndexFromDate(v) {
+        var d = parseDateSafe(v);
+        return d ? d.getMonth() : -1;
+    }
+
+    function buildMonthTotals(rows, dateFields) {
+        var totals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        rows.forEach(function (row) {
+            var idx = -1;
+            for (var i = 0; i < dateFields.length; i++) {
+                idx = monthIndexFromDate(row[dateFields[i]]);
+                if (idx !== -1) break;
+            }
+            if (idx !== -1) totals[idx] += 1;
+        });
+        return totals;
+    }
+
+    function buildExpensesMonthTotals() {
+        var totals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        DATA.expenses.forEach(function (e) {
+            var idx = monthIndexFromDate(e.date || e.addDate);
+            if (idx !== -1) totals[idx] += Number(e.amount || 0);
+        });
+        return totals;
+    }
+
+    function buildGenderCounts() {
+        var female = 0;
+        var male = 0;
+        DATA.subscribers.forEach(function (s) {
+            var g = normalizeText(s.gender);
+            if (g === 'ذكر') male += 1;
+            else if (g === 'أنثى') female += 1;
+        });
+        return [female, male];
+    }
+
+    function buildAgeBuckets() {
+        var buckets = { female: [0, 0, 0, 0, 0, 0], male: [0, 0, 0, 0, 0, 0] };
+        var bucketLabels = ['0-10', '11-20', '21-30', '31-40', '41-50', '60+'];
+        DATA.subscribers.forEach(function (s) {
+            var dob = parseDateSafe(s.birthDate || s.date_of_birth || s.birth_date);
+            if (!dob) return;
+            var age = Math.floor((Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+            var idx = age <= 10 ? 0 : age <= 20 ? 1 : age <= 30 ? 2 : age <= 40 ? 3 : age <= 50 ? 4 : 5;
+            if (normalizeText(s.gender) === 'ذكر') buckets.male[idx] += 1;
+            else buckets.female[idx] += 1;
+        });
+        return { labels: bucketLabels, female: buckets.female, male: buckets.male };
+    }
+
     if (page === 'subscribers-overview') {
-        var pe = document.getElementById('pieChart'); if (pe) state.charts.push(new Chart(pe, { type: 'pie', data: { labels: ['إناث', 'ذكور'], datasets: [{ data: [30, 2], backgroundColor: ['#FDA4AF', '#93C5FD'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } } }));
-        var ae = document.getElementById('ageChart'); if (ae) state.charts.push(new Chart(ae, { type: 'bar', data: { labels: ['0-10', '11-20', '21-30', '31-40', '41-50', '60+'], datasets: [{ label: 'إناث', data: [2, 3, 12, 8, 4, 2], backgroundColor: 'rgba(251,191,191,0.5)' }, { label: 'ذكور', data: [0, 0, 1, 0, 0, 0], backgroundColor: 'rgba(147,197,253,0.5)' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
-        var c1 = document.getElementById('monthSubsChart'); if (c1) state.charts.push(new Chart(c1, { type: 'bar', data: { labels: months, datasets: [{ label: 'المشتركين', data: [1, 2, 22, 3, 0, 0, 0, 0, 0, 0, 0, 0], backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
-        var c2 = document.getElementById('monthSubsChart2'); if (c2) state.charts.push(new Chart(c2, { type: 'bar', data: { labels: months, datasets: [{ label: 'الاشتراكات', data: [1, 1, 31, 6, 0, 0, 0, 0, 0, 0, 0, 0], backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
-        var c3 = document.getElementById('visitsChart'); if (c3) state.charts.push(new Chart(c3, { type: 'bar', data: { labels: months, datasets: [{ label: 'زيارات', data: [0, 0, 68, 10, 0, 0, 0, 0, 0, 0, 0, 0], backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
-        var c4 = document.getElementById('profitChart'); if (c4) state.charts.push(new Chart(c4, { type: 'bar', data: { labels: months, datasets: [{ label: 'ربح', data: [5, 10, 385, 50, 0, 0, 0, 0, 0, 0, 0, 0], backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
+        var genderCounts = buildGenderCounts();
+        var ageBuckets = buildAgeBuckets();
+        var subscriberMonthTotals = buildMonthTotals(DATA.subscribers, ['date', 'created_at']);
+        var subscriptionMonthTotals = buildMonthTotals(DATA.subscriptions, ['from_date', 'created_at']);
+        var visitMonthTotals = buildMonthTotals(DATA.checkins, ['date']);
+        var profitTotals = months.map(function (_, idx) {
+            var monthIncome = 0;
+            var monthExpense = 0;
+            DATA.payments.forEach(function (p) {
+                if (monthIndexFromDate(p.date) === idx && String(p.moveType || 'دائن') === 'دائن') monthIncome += Number(p.amount || 0);
+            });
+            DATA.expenses.forEach(function (e) {
+                if (monthIndexFromDate(e.date || e.addDate) === idx) monthExpense += Number(e.amount || 0);
+            });
+            return monthIncome - monthExpense;
+        });
+
+        var pe = document.getElementById('pieChart'); if (pe) state.charts.push(new Chart(pe, { type: 'pie', data: { labels: ['إناث', 'ذكور'], datasets: [{ data: genderCounts, backgroundColor: ['#FDA4AF', '#93C5FD'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } } }));
+        var ae = document.getElementById('ageChart'); if (ae) state.charts.push(new Chart(ae, { type: 'bar', data: { labels: ageBuckets.labels, datasets: [{ label: 'إناث', data: ageBuckets.female, backgroundColor: 'rgba(251,191,191,0.5)' }, { label: 'ذكور', data: ageBuckets.male, backgroundColor: 'rgba(147,197,253,0.5)' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }));
+        var c1 = document.getElementById('monthSubsChart'); if (c1) state.charts.push(new Chart(c1, { type: 'bar', data: { labels: months, datasets: [{ label: 'المشتركين', data: subscriberMonthTotals, backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
+        var c2 = document.getElementById('monthSubsChart2'); if (c2) state.charts.push(new Chart(c2, { type: 'bar', data: { labels: months, datasets: [{ label: 'الاشتراكات', data: subscriptionMonthTotals, backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
+        var c3 = document.getElementById('visitsChart'); if (c3) state.charts.push(new Chart(c3, { type: 'bar', data: { labels: months, datasets: [{ label: 'زيارات', data: visitMonthTotals, backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
+        var c4 = document.getElementById('profitChart'); if (c4) state.charts.push(new Chart(c4, { type: 'bar', data: { labels: months, datasets: [{ label: 'ربح', data: profitTotals, backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
     }
     if (page === 'accounting-overview') {
-        var ec = document.getElementById('expensesMonthChart'); if (ec) state.charts.push(new Chart(ec, { type: 'bar', data: { labels: months, datasets: [{ label: 'المصاريف', data: [0, 20, 240, 41, 0, 0, 0, 0, 0, 0, 0, 0], backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
+        var ec = document.getElementById('expensesMonthChart');
+        var expensesMonthTotals = buildExpensesMonthTotals();
+        if (ec) state.charts.push(new Chart(ec, { type: 'bar', data: { labels: months, datasets: [{ label: 'المصاريف', data: expensesMonthTotals, backgroundColor: colors }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } }));
     }
 }
 
