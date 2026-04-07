@@ -635,6 +635,59 @@ function applySubscriberStateFromSubscriptions() {
 var SUPERUSER_EMAIL = 'superuser@stepfitness.com';
 var SUPERUSER_PASSWORD = '00pp00pp';
 
+function loginWithSupabaseAuth(email, password) {
+    return ensureSupabaseConfigured().then(function () {
+        var url = SUPABASE.url + '/auth/v1/token?grant_type=password';
+        return fetch(url, {
+            method: 'POST',
+            headers: {
+                apikey: SUPABASE.anonKey,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email: email, password: password })
+        }).then(function (r) {
+            if (!r.ok) {
+                return r.text().then(function (t) {
+                    throw new Error(t || 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+                });
+            }
+            return r.json();
+        });
+    }).then(function (payload) {
+        var authUser = payload && payload.user ? payload.user : null;
+        if (!authUser) {
+            throw new Error('تعذر تسجيل الدخول');
+        }
+
+        return API.getUsers().catch(function () {
+            return [];
+        }).then(function (users) {
+            var found = users.find(function (u) {
+                return normalizeUserEmail(u.email) === normalizeUserEmail(authUser.email || '');
+            });
+
+            if (found) {
+                return { success: true, user: toPublicUser(found) };
+            }
+
+            var emailNorm = normalizeUserEmail(authUser.email || '');
+            var isSuper = emailNorm === SUPERUSER_EMAIL;
+            return {
+                success: true,
+                user: {
+                    id: authUser.id,
+                    name: String(authUser.user_metadata && authUser.user_metadata.full_name || authUser.email || ''),
+                    email: emailNorm,
+                    role: isSuper ? 'superuser' : 'staff',
+                    status: 'active',
+                    createdAt: String(authUser.created_at || ''),
+                    lastLogin: ''
+                }
+            };
+        });
+    });
+}
+
 var API = {
     getToken: function () {
         return '';
@@ -1073,6 +1126,10 @@ var API = {
         var normalizedEmail = normalizeUserEmail(email);
         var pass = String(password || '');
 
+        if (!normalizedEmail || !pass) {
+            return Promise.reject(new Error('يرجى إدخال البريد الإلكتروني وكلمة المرور.'));
+        }
+
         return API.ensureSuperuser().then(function () {
             return API.getUsers();
         }).then(function (users) {
@@ -1100,6 +1157,8 @@ var API = {
                 found.lastLogin = loginTime;
                 return { success: true, user: toPublicUser(found) };
             });
+        }).catch(function () {
+            return loginWithSupabaseAuth(normalizedEmail, pass);
         });
     },
     logout: function () {
