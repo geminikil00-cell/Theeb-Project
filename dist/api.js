@@ -1,5 +1,4 @@
 // ============= API SERVICE LAYER (Supabase Only) =============
-var ENV = (typeof window !== 'undefined' && window.__ENV__) ? window.__ENV__ : {};
 
 function safeTableName(v, fallback) {
     var raw = String(v || fallback || '').trim();
@@ -7,29 +6,82 @@ function safeTableName(v, fallback) {
 }
 
 var SUPABASE = {
-    url: (ENV.SUPABASE_URL || '').replace(/\/+$/, ''),
-    anonKey: ENV.SUPABASE_ANON_KEY || '',
+    url: '',
+    anonKey: '',
     tables: {
-        subscribers: safeTableName(ENV.SUPABASE_TABLE_SUBSCRIBERS, 'subscribers'),
-        checkins: safeTableName(ENV.SUPABASE_TABLE_CHECKINS, 'checkins'),
-        memberships: safeTableName(ENV.SUPABASE_TABLE_MEMBERSHIPS, 'membership_types'),
-        expenses: safeTableName(ENV.SUPABASE_TABLE_EXPENSES, 'expenses'),
-        employees: safeTableName(ENV.SUPABASE_TABLE_EMPLOYEES, 'employees'),
-        payments: safeTableName(ENV.SUPABASE_TABLE_PAYMENTS, 'payments'),
-        debts: safeTableName(ENV.SUPABASE_TABLE_DEBTS, 'debts'),
-        definitions: safeTableName(ENV.SUPABASE_TABLE_DEFINITIONS, 'definitions'),
-        settings: safeTableName(ENV.SUPABASE_TABLE_SETTINGS, 'app_settings')
+        subscribers: 'subscribers',
+        checkins: 'checkins',
+        memberships: 'membership_types',
+        expenses: 'expenses',
+        employees: 'employees',
+        payments: 'payments',
+        debts: 'debts',
+        definitions: 'definitions',
+        settings: 'app_settings'
     }
 };
 
+function runtimeEnv() {
+    if (typeof window !== 'undefined' && window.__ENV__) return window.__ENV__;
+    return {};
+}
+
+function refreshSupabaseConfig() {
+    var env = runtimeEnv();
+
+    SUPABASE.url = String(env.SUPABASE_URL || SUPABASE.url || '').trim().replace(/\/+$/, '');
+    SUPABASE.anonKey = String(env.SUPABASE_ANON_KEY || SUPABASE.anonKey || '').trim();
+
+    SUPABASE.tables.subscribers = safeTableName(env.SUPABASE_TABLE_SUBSCRIBERS, SUPABASE.tables.subscribers || 'subscribers');
+    SUPABASE.tables.checkins = safeTableName(env.SUPABASE_TABLE_CHECKINS, SUPABASE.tables.checkins || 'checkins');
+    SUPABASE.tables.memberships = safeTableName(env.SUPABASE_TABLE_MEMBERSHIPS, SUPABASE.tables.memberships || 'membership_types');
+    SUPABASE.tables.expenses = safeTableName(env.SUPABASE_TABLE_EXPENSES, SUPABASE.tables.expenses || 'expenses');
+    SUPABASE.tables.employees = safeTableName(env.SUPABASE_TABLE_EMPLOYEES, SUPABASE.tables.employees || 'employees');
+    SUPABASE.tables.payments = safeTableName(env.SUPABASE_TABLE_PAYMENTS, SUPABASE.tables.payments || 'payments');
+    SUPABASE.tables.debts = safeTableName(env.SUPABASE_TABLE_DEBTS, SUPABASE.tables.debts || 'debts');
+    SUPABASE.tables.definitions = safeTableName(env.SUPABASE_TABLE_DEFINITIONS, SUPABASE.tables.definitions || 'definitions');
+    SUPABASE.tables.settings = safeTableName(env.SUPABASE_TABLE_SETTINGS, SUPABASE.tables.settings || 'app_settings');
+}
+
+function tryLoadEnvFromServer() {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve();
+
+    return fetch('/env.js', { cache: 'no-store' })
+        .then(function (r) {
+            if (!r.ok) return '';
+            return r.text();
+        })
+        .then(function (txt) {
+            if (!txt) return;
+
+            var m = txt.match(/window\.__ENV__\s*=\s*(\{[\s\S]*\})\s*;/);
+            if (!m) return;
+
+            try {
+                window.__ENV__ = JSON.parse(m[1]);
+            } catch {
+                // Ignore parse failures; we'll fail with a clear config error if still missing.
+            }
+        })
+        .catch(function () {
+            // Ignore network failures here; caller validates config after this attempt.
+        });
+}
+
 function supabaseEnabled() {
+    refreshSupabaseConfig();
     return !!(SUPABASE.url && SUPABASE.anonKey);
 }
 
-function requireSupabase() {
-    if (!supabaseEnabled()) {
-        throw new Error('Supabase is not configured. Check SUPABASE_URL and SUPABASE_ANON_KEY in .env.');
-    }
+function ensureSupabaseConfigured() {
+    if (supabaseEnabled()) return Promise.resolve();
+
+    return tryLoadEnvFromServer().then(function () {
+        refreshSupabaseConfig();
+        if (!SUPABASE.url || !SUPABASE.anonKey) {
+            throw new Error('Supabase is not configured. Check SUPABASE_URL and SUPABASE_ANON_KEY in .env.');
+        }
+    });
 }
 
 function toQuery(filters) {
@@ -48,44 +100,44 @@ function normalizeRows(rows) {
 }
 
 function supabaseRequest(method, table, query, body, options) {
-    requireSupabase();
+    return ensureSupabaseConfigured().then(function () {
+        var opts = options || {};
+        var select = opts.select || '*';
+        var url = SUPABASE.url + '/rest/v1/' + table + '?select=' + encodeURIComponent(select) + (query || '');
 
-    var opts = options || {};
-    var select = opts.select || '*';
-    var url = SUPABASE.url + '/rest/v1/' + table + '?select=' + encodeURIComponent(select) + (query || '');
+        var headers = {
+            apikey: SUPABASE.anonKey,
+            Authorization: 'Bearer ' + SUPABASE.anonKey,
+            'Content-Type': 'application/json'
+        };
 
-    var headers = {
-        apikey: SUPABASE.anonKey,
-        Authorization: 'Bearer ' + SUPABASE.anonKey,
-        'Content-Type': 'application/json'
-    };
-
-    if (opts.prefer) {
-        headers.Prefer = opts.prefer;
-    } else if (opts.returnRows) {
-        headers.Prefer = 'return=representation';
-    }
-
-    return fetch(url, {
-        method: method,
-        headers: headers,
-        body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) {
-        if (!r.ok) {
-            return r.text().then(function (t) {
-                throw new Error('Supabase ' + method + ' failed (' + r.status + '): ' + t);
-            });
+        if (opts.prefer) {
+            headers.Prefer = opts.prefer;
+        } else if (opts.returnRows) {
+            headers.Prefer = 'return=representation';
         }
 
-        if (r.status === 204) return [];
-
-        return r.text().then(function (txt) {
-            if (!txt) return [];
-            try {
-                return JSON.parse(txt);
-            } catch {
-                return [];
+        return fetch(url, {
+            method: method,
+            headers: headers,
+            body: body ? JSON.stringify(body) : undefined
+        }).then(function (r) {
+            if (!r.ok) {
+                return r.text().then(function (t) {
+                    throw new Error('Supabase ' + method + ' failed (' + r.status + '): ' + t);
+                });
             }
+
+            if (r.status === 204) return [];
+
+            return r.text().then(function (txt) {
+                if (!txt) return [];
+                try {
+                    return JSON.parse(txt);
+                } catch {
+                    return [];
+                }
+            });
         });
     });
 }
