@@ -1,0 +1,10 @@
+project_id = "theeb-project-rebuild"
+
+[functions.bootstrap-superuser]
+verify_jwt = false
+
+[functions.admin-create-user]
+verify_jwt = true
+
+[functions.admin-delete-subscriber]
+verify_jwt = true
