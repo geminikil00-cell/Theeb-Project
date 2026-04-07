@@ -708,7 +708,7 @@ function exportTableCSV() {
 // ============= PAGE RENDERERS =============
 function renderHome() {
     var activeSubscribers = DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }).length;
-    var totalSubscriptions = DATA.membershipTypes.length;
+    var totalSubscriptions = DATA.subscriptions.length;
     var totalSubscribers = DATA.subscribers.length;
     var totalEmployees = DATA.employees.length;
     var expensesTotal = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
@@ -718,7 +718,11 @@ function renderHome() {
     var budget = paymentsTotal - expensesTotal;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
-    var debtsTotal = DATA.debts.reduce(function (sum, d) { return sum + Number(d.amount || 0); }, 0);
+    var debtsTotal = DATA.subscriptions.reduce(function (sum, sub) {
+        var fee = Number(sub.fee || 0);
+        var paid = Number(sub.paid || 0);
+        return sum + Math.max(fee - paid, 0);
+    }, 0);
 
     var html = '<h2 class="page-title">الصفحة الرئيسية</h2><div class="stats-grid">';
     html += '<div class="stat-card stat-green"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
@@ -742,13 +746,19 @@ function renderHome() {
 
 function renderSubscribersOverview() {
     var totalSubscribers = DATA.subscribers.length;
-    var totalSubscriptions = DATA.membershipTypes.length;
+    var totalSubscriptions = DATA.subscriptions.length;
     var activeSubscribers = DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }).length;
     var inactiveSubscribers = totalSubscribers - activeSubscribers;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
-    var debtTotal = DATA.debts.reduce(function (sum, d) { return sum + Number(d.amount || 0); }, 0);
-    var subscriptionsTotal = DATA.payments.reduce(function (sum, p) { return sum + Number(p.amount || 0); }, 0);
+    var debtTotal = DATA.subscriptions.reduce(function (sum, sub) {
+        var fee = Number(sub.fee || 0);
+        var paid = Number(sub.paid || 0);
+        return sum + Math.max(fee - paid, 0);
+    }, 0);
+    var subscriptionsTotal = DATA.subscriptions.reduce(function (sum, sub) {
+        return sum + Number(sub.fee || 0);
+    }, 0);
 
     var html = '<h2 class="page-title">نظرة عامة</h2><div class="stats-grid">';
     html += '<div class="stat-card" style="background:#1E1E1E"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
