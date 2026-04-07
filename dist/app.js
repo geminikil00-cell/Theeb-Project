@@ -91,9 +91,34 @@ function showToast(msg, type) {
     setTimeout(function () { t.classList.remove('show') }, 2500);
 }
 
+function formatApiError(err) {
+    var msg = (err && err.message) ? String(err.message) : 'تعذر حفظ البيانات';
+    if (msg.indexOf('PGRST205') !== -1 || msg.indexOf('Could not find the table') !== -1) {
+        return 'جداول التطبيق غير موجودة في Supabase. تحقق من أسماء الجداول في ملف .env أو أنشئ الجداول المطلوبة.';
+    }
+    if (msg.indexOf('row-level security') !== -1 || msg.indexOf('permission denied') !== -1 || msg.indexOf('JWT') !== -1) {
+        return 'ليس لديك صلاحية حفظ البيانات (RLS). تحقق من سياسات Supabase.';
+    }
+    if (msg.indexOf('Supabase') !== -1) {
+        return msg;
+    }
+    return 'فشل الحفظ: ' + msg;
+}
+
+function handleApiError(err) {
+    showToast(formatApiError(err), 'error');
+}
+
+function runApiAction(action, onSuccess) {
+    Promise.resolve()
+        .then(action)
+        .then(onSuccess)
+        .catch(handleApiError);
+}
+
 // ============= MODAL FORMS =============
 function openAddSubscriberModal() {
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + m.price.toFixed(2) + ' د.أ)</option>'; });
+    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + Number(m.price || 0).toFixed(2) + ' د.أ)</option>'; });
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="mf_name" required /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="mf_phone" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>الجنس</label><select class="form-control" id="mf_gender"><option>أنثى</option><option>ذكر</option></select></div><div class="form-group"><label>العنوان</label><input class="form-control" id="mf_addr" value="مز" /></div></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="mf_membership">' + membOpts + '</select></div>';
@@ -104,15 +129,19 @@ function openAddSubscriberModal() {
     document.getElementById('mf_save').onclick = function () {
         var name = document.getElementById('mf_name').value.trim();
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addSubscriber({ name: name, phone: document.getElementById('mf_phone').value, addr: document.getElementById('mf_addr').value }).then(function () {
-            showToast('تم إضافة المشترك بنجاح', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addSubscriber({ name: name, phone: document.getElementById('mf_phone').value, addr: document.getElementById('mf_addr').value });
+        }, function () {
+            showToast('تم إضافة المشترك بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
 
 function openRenewModal() {
     var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.id + ')</option>'; });
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + m.price.toFixed(2) + ' د.أ)</option>'; });
+    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + Number(m.price || 0).toFixed(2) + ' د.أ)</option>'; });
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="rf_memb">' + membOpts + '</select></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="rf_to" /></div></div>';
@@ -120,8 +149,12 @@ function openRenewModal() {
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
     document.getElementById('rf_save').onclick = function () {
-        API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: document.getElementById('rf_fee').value, paid: document.getElementById('rf_paid').value }).then(function () {
-            showToast('تم تجديد الاشتراك بنجاح', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: document.getElementById('rf_fee').value, paid: document.getElementById('rf_paid').value });
+        }, function () {
+            showToast('تم تجديد الاشتراك بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -146,8 +179,12 @@ function openEditSubscriberModal(sub) {
     var footer = '<button class="btn-save" id="ef_save">حفظ التعديلات</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تعديل المشترك - ' + sub.name, body, footer);
     document.getElementById('ef_save').onclick = function () {
-        API.updateSubscriber(sub.id, { name: document.getElementById('ef_name').value, phone: document.getElementById('ef_phone').value, addr: document.getElementById('ef_addr').value, status: document.getElementById('ef_status').value }).then(function () {
-            showToast('تم التعديل بنجاح', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.updateSubscriber(sub.id, { name: document.getElementById('ef_name').value, phone: document.getElementById('ef_phone').value, addr: document.getElementById('ef_addr').value, status: document.getElementById('ef_status').value });
+        }, function () {
+            showToast('تم التعديل بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -161,8 +198,12 @@ function openAddExpenseModal() {
     openModal('إضافة مصروف جديد', body, footer);
     document.getElementById('xf_save').onclick = function () {
         var n = document.getElementById('xf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addExpense({ name: n, amount: document.getElementById('xf_amount').value, date: document.getElementById('xf_date').value, category: document.getElementById('xf_cat').value }).then(function () {
-            showToast('تم إضافة المصروف', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addExpense({ name: n, amount: document.getElementById('xf_amount').value, date: document.getElementById('xf_date').value, category: document.getElementById('xf_cat').value });
+        }, function () {
+            showToast('تم إضافة المصروف', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -175,8 +216,12 @@ function openAddEmployeeModal() {
     openModal('إضافة موظف جديد', body, footer);
     document.getElementById('empf_save').onclick = function () {
         var n = document.getElementById('empf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value }).then(function () {
-            showToast('تم إضافة الموظف', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value });
+        }, function () {
+            showToast('تم إضافة الموظف', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -189,8 +234,12 @@ function openAddMembershipModal() {
     openModal('إضافة عضوية جديدة', body, footer);
     document.getElementById('mbf_save').onclick = function () {
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value }).then(function () {
-            showToast('تم إضافة العضوية', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value });
+        }, function () {
+            showToast('تم إضافة العضوية', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -204,8 +253,12 @@ function openAddCheckinModal() {
     openModal('إضافة دخول مشترك جديد', body, footer);
     document.getElementById('cf_save').onclick = function () {
         var subEl = document.getElementById('cf_sub'); var membEl = document.getElementById('cf_memb');
-        API.addCheckin({ name: subEl.options[subEl.selectedIndex].text, membership: membEl.options[membEl.selectedIndex].text }).then(function () {
-            showToast('تم تسجيل الدخول', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addCheckin({ name: subEl.options[subEl.selectedIndex].text, membership: membEl.options[membEl.selectedIndex].text });
+        }, function () {
+            showToast('تم تسجيل الدخول', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -338,7 +391,7 @@ function renderMemberships() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>السعر</th><th>عدد الأشهر</th><th>الأيام الإضافية</th><th>من تاريخ النشر</th><th>الى تاريخ النشر</th><th>أضيف بتاريخ</th><th>إظهار للمشتركين</th><th>العمليات</th></tr></thead><tbody>';
     DATA.membershipTypes.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + r.price.toFixed(2) + '</td><td>' + r.months + '</td><td>' + r.extra + '</td><td>' + r.from + '</td><td>' + r.to + '</td><td>' + r.addDate + '</td><td><span class="status-x">\u2715</span></td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
+        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + Number(r.price || 0).toFixed(2) + '</td><td>' + r.months + '</td><td>' + r.extra + '</td><td>' + r.from + '</td><td>' + r.to + '</td><td>' + r.addDate + '</td><td><span class="status-x">\u2715</span></td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.membershipTypes.length, 10) + '</div>';
     return html;
@@ -350,7 +403,7 @@ function renderExpenses() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th><th>الفئة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
     DATA.expenses.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="expense" data-idx="' + i + '"><td>' + esc(r.name) + '</td><td>' + r.amount.toFixed(2) + '</td><td>' + r.date + '</td><td>' + esc(r.category) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-idx="' + i + '"') + '</td></tr>';
+        html += '<tr' + cls + ' data-type="expense" data-idx="' + i + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + r.date + '</td><td>' + esc(r.category) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-idx="' + i + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
     return html;
@@ -364,7 +417,7 @@ function renderReportDebts() {
     html += '<div class="summary-row"><span class="summary-red">المبلغ الكلي : ' + total.toFixed(2) + '</span></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">\u2B07 تنزيل ديون المشتركين</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>العنوان</th><th>إسم الدين</th><th>الدين</th><th>التاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.debts.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + r.amount.toFixed(2) + '</td><td>' + r.date + '</td><td>' + actionBtns(['excel']) + '</td></tr>' });
+    DATA.debts.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + r.date + '</td><td>' + actionBtns(['excel']) + '</td></tr>' });
     html += '</tbody></table></div></div>';
     return html;
 }
@@ -519,20 +572,20 @@ function renderSettings() {
     // Appearance
     html += '<div class="settings-section"><div class="settings-section-title">🎨 المظهر</div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">الوضع الليلي</div><div class="settings-row-desc">تبديل بين الوضع الفاتح والداكن</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_nightMode" ' + (settings.nightMode ? 'checked' : '') + ' onchange="toggleNightMode(this.checked)" /><span class="toggle-slider"></span></label></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">اللغة</div><div class="settings-row-desc">لغة واجهة المستخدم</div></div><div class="settings-row-value"><select class="settings-select" id="set_language" onchange="state.settings.language=this.value;API.updateSetting(\'language\',this.value).then(function(){showToast(\'تم تحديث اللغة\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})"><option value="ar" ' + (settings.language === 'ar' ? 'selected' : '') + '>العربية</option><option value="en" ' + (settings.language === 'en' ? 'selected' : '') + '>English</option></select></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">اللغة</div><div class="settings-row-desc">لغة واجهة المستخدم</div></div><div class="settings-row-value"><select class="settings-select" id="set_language" onchange="state.settings.language=this.value;API.updateSetting(\'language\',this.value).then(function(){showToast(\'تم تحديث اللغة\',\'success\')}).catch(handleApiError)"><option value="ar" ' + (settings.language === 'ar' ? 'selected' : '') + '>العربية</option><option value="en" ' + (settings.language === 'en' ? 'selected' : '') + '>English</option></select></div></div>';
     html += '</div>';
 
     // Gym Info
     html += '<div class="settings-section"><div class="settings-section-title">🏢 معلومات النادي</div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">اسم النادي</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymName" value="' + esc(settings.gymName) + '" onchange="state.settings.gymName=this.value;API.updateSetting(\'gymName\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">رقم الهاتف</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymPhone" value="' + esc(settings.gymPhone) + '" onchange="state.settings.gymPhone=this.value;API.updateSetting(\'gymPhone\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">العنوان</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymAddress" value="' + esc(settings.gymAddress) + '" onchange="state.settings.gymAddress=this.value;API.updateSetting(\'gymAddress\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">اسم النادي</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymName" value="' + esc(settings.gymName) + '" onchange="state.settings.gymName=this.value;API.updateSetting(\'gymName\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">رقم الهاتف</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymPhone" value="' + esc(settings.gymPhone) + '" onchange="state.settings.gymPhone=this.value;API.updateSetting(\'gymPhone\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">العنوان</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymAddress" value="' + esc(settings.gymAddress) + '" onchange="state.settings.gymAddress=this.value;API.updateSetting(\'gymAddress\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
     html += '</div>';
 
     // System
     html += '<div class="settings-section"><div class="settings-section-title">⚙ إعدادات النظام</div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="state.settings.smsEnabled=this.checked;API.updateSetting(\'smsEnabled\',this.checked).then(function(){showToast(\'تم التحديث\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /><span class="toggle-slider"></span></label></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="state.settings.autoLogout=this.value;API.updateSetting(\'autoLogout\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="state.settings.smsEnabled=this.checked;API.updateSetting(\'smsEnabled\',this.checked).then(function(){showToast(\'تم التحديث\',\'success\')}).catch(handleApiError)" /><span class="toggle-slider"></span></label></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="state.settings.autoLogout=this.value;API.updateSetting(\'autoLogout\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
     html += '</div>';
 
     // Account
@@ -554,7 +607,7 @@ function renderReportAccounting() {
 function toggleNightMode(on) {
     document.documentElement.classList.toggle('dark-mode', on);
     state.settings.nightMode = !!on;
-    API.updateSetting('nightMode', on).catch(function (e) { showToast(e.message || 'تعذر الحفظ', 'error'); });
+    API.updateSetting('nightMode', on).catch(handleApiError);
     showToast(on ? 'تم تفعيل الوضع الليلي' : 'تم إيقاف الوضع الليلي', 'success');
 }
 
@@ -587,7 +640,7 @@ function handleLogout() {
         API.logout().then(function () {
             showToast('تم تسجيل الخروج', 'success');
             // In production, redirect: window.location.href = '/login';
-        });
+        }).catch(handleApiError);
     });
 }
 
@@ -699,20 +752,20 @@ function handleActionClick(btn) {
 
     if (action === 'delete') {
         openDeleteConfirm('هل أنت متأكد من حذف هذا العنصر؟', function () {
-            if (type === 'subscriber') API.deleteSubscriber(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'checkin') API.deleteCheckin(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'expense') API.deleteExpense(idx).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'employee') API.deleteEmployee(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'membership') API.deleteMembership(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
+            if (type === 'subscriber') runApiAction(function () { return API.deleteSubscriber(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'checkin') runApiAction(function () { return API.deleteCheckin(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'expense') runApiAction(function () { return API.deleteExpense(idx); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'employee') runApiAction(function () { return API.deleteEmployee(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'membership') runApiAction(function () { return API.deleteMembership(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else { showToast('تم الحذف', 'success'); if (row) row.remove(); }
         });
     }
     else if (action === 'info') {
         if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return s.id === id }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date }); }
         else if (type === 'checkin') { var c = DATA.checkins.find(function (c) { return c.id === id }); if (c) openInfoModal('تفاصيل الدخول', { 'الرقم': c.id, 'المشترك': c.name, 'التاريخ': c.date, 'الاشتراك': c.subDate, 'العضوية': c.membership, 'الحالة': c.status }); }
-        else if (type === 'expense') { var e = DATA.expenses[idx]; if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': e.amount.toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
+        else if (type === 'expense') { var e = DATA.expenses[idx]; if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
         else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return e.id === id }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—' }); }
-        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return m.id === id }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'السعر': m.price.toFixed(2), 'الأشهر': m.months, 'من': m.from, 'إلى': m.to }); }
+        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return m.id === id }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'السعر': Number(m.price || 0).toFixed(2), 'الأشهر': m.months, 'من': m.from, 'إلى': m.to }); }
         else if (type === 'definition') { var cells = row.querySelectorAll('td'); openInfoModal('تعريف', { 'الكود': cells[0].textContent, 'الاسم': cells[1].textContent, 'التاريخ': cells[2].textContent }); }
         else if (type === 'role') { var cells = row.querySelectorAll('td'); openInfoModal('دور', { 'الإسم': cells[0].textContent, 'الوصف': cells[1].textContent }); }
         else { showToast('عرض التفاصيل', 'success'); }
@@ -724,7 +777,15 @@ function handleActionClick(btn) {
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
-            document.getElementById('eef_save').onclick = function () { API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value }).then(function () { showToast('تم التعديل', 'success'); closeModal(); navigate(state.currentPage) }) };
+            document.getElementById('eef_save').onclick = function () {
+                runApiAction(function () {
+                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value });
+                }, function () {
+                    showToast('تم التعديل', 'success');
+                    closeModal();
+                    navigate(state.currentPage);
+                });
+            };
         }
         else { showToast('فتح نموذج التعديل', 'success'); }
     }
@@ -797,10 +858,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }),
         API.syncAllData().then(function (res) {
             if (!res || !res.success) {
-                showToast((res && res.error) ? res.error : 'تعذر مزامنة البيانات من Supabase', 'error');
+                handleApiError({ message: (res && res.error) ? res.error : 'تعذر مزامنة البيانات من Supabase' });
             }
         }).catch(function (e) {
-            showToast(e.message || 'تعذر مزامنة البيانات من Supabase', 'error');
+            handleApiError(e);
         })
     ]).finally(function () {
         navigate('home');

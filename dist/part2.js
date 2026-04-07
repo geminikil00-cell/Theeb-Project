@@ -109,7 +109,7 @@ function renderMemberships() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>السعر</th><th>عدد الأشهر</th><th>الأيام الإضافية</th><th>من تاريخ النشر</th><th>الى تاريخ النشر</th><th>أضيف بتاريخ</th><th>إظهار للمشتركين</th><th>العمليات</th></tr></thead><tbody>';
     DATA.membershipTypes.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + r.price.toFixed(2) + '</td><td>' + r.months + '</td><td>' + r.extra + '</td><td>' + r.from + '</td><td>' + r.to + '</td><td>' + r.addDate + '</td><td><span class="status-x">\u2715</span></td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
+        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + Number(r.price || 0).toFixed(2) + '</td><td>' + r.months + '</td><td>' + r.extra + '</td><td>' + r.from + '</td><td>' + r.to + '</td><td>' + r.addDate + '</td><td><span class="status-x">\u2715</span></td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.membershipTypes.length, 10) + '</div>';
     return html;
@@ -121,7 +121,7 @@ function renderExpenses() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th><th>الفئة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
     DATA.expenses.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="expense" data-idx="' + i + '"><td>' + esc(r.name) + '</td><td>' + r.amount.toFixed(2) + '</td><td>' + r.date + '</td><td>' + esc(r.category) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-idx="' + i + '"') + '</td></tr>';
+        html += '<tr' + cls + ' data-type="expense" data-idx="' + i + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + r.date + '</td><td>' + esc(r.category) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-idx="' + i + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
     return html;
@@ -135,7 +135,7 @@ function renderReportDebts() {
     html += '<div class="summary-row"><span class="summary-red">المبلغ الكلي : ' + total.toFixed(2) + '</span></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">\u2B07 تنزيل ديون المشتركين</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>العنوان</th><th>إسم الدين</th><th>الدين</th><th>التاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.debts.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + r.amount.toFixed(2) + '</td><td>' + r.date + '</td><td>' + actionBtns(['excel']) + '</td></tr>' });
+    DATA.debts.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + r.date + '</td><td>' + actionBtns(['excel']) + '</td></tr>' });
     html += '</tbody></table></div></div>';
     return html;
 }

@@ -91,9 +91,34 @@ function showToast(msg, type) {
     setTimeout(function () { t.classList.remove('show') }, 2500);
 }
 
+function formatApiError(err) {
+    var msg = (err && err.message) ? String(err.message) : 'تعذر حفظ البيانات';
+    if (msg.indexOf('PGRST205') !== -1 || msg.indexOf('Could not find the table') !== -1) {
+        return 'جداول التطبيق غير موجودة في Supabase. تحقق من أسماء الجداول في ملف .env أو أنشئ الجداول المطلوبة.';
+    }
+    if (msg.indexOf('row-level security') !== -1 || msg.indexOf('permission denied') !== -1 || msg.indexOf('JWT') !== -1) {
+        return 'ليس لديك صلاحية حفظ البيانات (RLS). تحقق من سياسات Supabase.';
+    }
+    if (msg.indexOf('Supabase') !== -1) {
+        return msg;
+    }
+    return 'فشل الحفظ: ' + msg;
+}
+
+function handleApiError(err) {
+    showToast(formatApiError(err), 'error');
+}
+
+function runApiAction(action, onSuccess) {
+    Promise.resolve()
+        .then(action)
+        .then(onSuccess)
+        .catch(handleApiError);
+}
+
 // ============= MODAL FORMS =============
 function openAddSubscriberModal() {
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + m.price.toFixed(2) + ' د.أ)</option>'; });
+    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + Number(m.price || 0).toFixed(2) + ' د.أ)</option>'; });
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="mf_name" required /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="mf_phone" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>الجنس</label><select class="form-control" id="mf_gender"><option>أنثى</option><option>ذكر</option></select></div><div class="form-group"><label>العنوان</label><input class="form-control" id="mf_addr" value="مز" /></div></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="mf_membership">' + membOpts + '</select></div>';
@@ -104,15 +129,19 @@ function openAddSubscriberModal() {
     document.getElementById('mf_save').onclick = function () {
         var name = document.getElementById('mf_name').value.trim();
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addSubscriber({ name: name, phone: document.getElementById('mf_phone').value, addr: document.getElementById('mf_addr').value }).then(function () {
-            showToast('تم إضافة المشترك بنجاح', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addSubscriber({ name: name, phone: document.getElementById('mf_phone').value, addr: document.getElementById('mf_addr').value });
+        }, function () {
+            showToast('تم إضافة المشترك بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
 
 function openRenewModal() {
     var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.id + ')</option>'; });
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + m.price.toFixed(2) + ' د.أ)</option>'; });
+    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + Number(m.price || 0).toFixed(2) + ' د.أ)</option>'; });
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="rf_memb">' + membOpts + '</select></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="rf_to" /></div></div>';
@@ -120,8 +149,12 @@ function openRenewModal() {
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
     document.getElementById('rf_save').onclick = function () {
-        API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: document.getElementById('rf_fee').value, paid: document.getElementById('rf_paid').value }).then(function () {
-            showToast('تم تجديد الاشتراك بنجاح', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: document.getElementById('rf_fee').value, paid: document.getElementById('rf_paid').value });
+        }, function () {
+            showToast('تم تجديد الاشتراك بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -146,8 +179,12 @@ function openEditSubscriberModal(sub) {
     var footer = '<button class="btn-save" id="ef_save">حفظ التعديلات</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تعديل المشترك - ' + sub.name, body, footer);
     document.getElementById('ef_save').onclick = function () {
-        API.updateSubscriber(sub.id, { name: document.getElementById('ef_name').value, phone: document.getElementById('ef_phone').value, addr: document.getElementById('ef_addr').value, status: document.getElementById('ef_status').value }).then(function () {
-            showToast('تم التعديل بنجاح', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.updateSubscriber(sub.id, { name: document.getElementById('ef_name').value, phone: document.getElementById('ef_phone').value, addr: document.getElementById('ef_addr').value, status: document.getElementById('ef_status').value });
+        }, function () {
+            showToast('تم التعديل بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -161,8 +198,12 @@ function openAddExpenseModal() {
     openModal('إضافة مصروف جديد', body, footer);
     document.getElementById('xf_save').onclick = function () {
         var n = document.getElementById('xf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addExpense({ name: n, amount: document.getElementById('xf_amount').value, date: document.getElementById('xf_date').value, category: document.getElementById('xf_cat').value }).then(function () {
-            showToast('تم إضافة المصروف', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addExpense({ name: n, amount: document.getElementById('xf_amount').value, date: document.getElementById('xf_date').value, category: document.getElementById('xf_cat').value });
+        }, function () {
+            showToast('تم إضافة المصروف', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -175,8 +216,12 @@ function openAddEmployeeModal() {
     openModal('إضافة موظف جديد', body, footer);
     document.getElementById('empf_save').onclick = function () {
         var n = document.getElementById('empf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value }).then(function () {
-            showToast('تم إضافة الموظف', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value });
+        }, function () {
+            showToast('تم إضافة الموظف', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -189,8 +234,12 @@ function openAddMembershipModal() {
     openModal('إضافة عضوية جديدة', body, footer);
     document.getElementById('mbf_save').onclick = function () {
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value }).then(function () {
-            showToast('تم إضافة العضوية', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value });
+        }, function () {
+            showToast('تم إضافة العضوية', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }
@@ -204,8 +253,12 @@ function openAddCheckinModal() {
     openModal('إضافة دخول مشترك جديد', body, footer);
     document.getElementById('cf_save').onclick = function () {
         var subEl = document.getElementById('cf_sub'); var membEl = document.getElementById('cf_memb');
-        API.addCheckin({ name: subEl.options[subEl.selectedIndex].text, membership: membEl.options[membEl.selectedIndex].text }).then(function () {
-            showToast('تم تسجيل الدخول', 'success'); closeModal(); navigate(state.currentPage);
+        runApiAction(function () {
+            return API.addCheckin({ name: subEl.options[subEl.selectedIndex].text, membership: membEl.options[membEl.selectedIndex].text });
+        }, function () {
+            showToast('تم تسجيل الدخول', 'success');
+            closeModal();
+            navigate(state.currentPage);
         });
     };
 }

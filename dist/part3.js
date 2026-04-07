@@ -14,20 +14,20 @@ function renderSettings() {
     // Appearance
     html += '<div class="settings-section"><div class="settings-section-title">🎨 المظهر</div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">الوضع الليلي</div><div class="settings-row-desc">تبديل بين الوضع الفاتح والداكن</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_nightMode" ' + (settings.nightMode ? 'checked' : '') + ' onchange="toggleNightMode(this.checked)" /><span class="toggle-slider"></span></label></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">اللغة</div><div class="settings-row-desc">لغة واجهة المستخدم</div></div><div class="settings-row-value"><select class="settings-select" id="set_language" onchange="state.settings.language=this.value;API.updateSetting(\'language\',this.value).then(function(){showToast(\'تم تحديث اللغة\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})"><option value="ar" ' + (settings.language === 'ar' ? 'selected' : '') + '>العربية</option><option value="en" ' + (settings.language === 'en' ? 'selected' : '') + '>English</option></select></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">اللغة</div><div class="settings-row-desc">لغة واجهة المستخدم</div></div><div class="settings-row-value"><select class="settings-select" id="set_language" onchange="state.settings.language=this.value;API.updateSetting(\'language\',this.value).then(function(){showToast(\'تم تحديث اللغة\',\'success\')}).catch(handleApiError)"><option value="ar" ' + (settings.language === 'ar' ? 'selected' : '') + '>العربية</option><option value="en" ' + (settings.language === 'en' ? 'selected' : '') + '>English</option></select></div></div>';
     html += '</div>';
 
     // Gym Info
     html += '<div class="settings-section"><div class="settings-section-title">🏢 معلومات النادي</div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">اسم النادي</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymName" value="' + esc(settings.gymName) + '" onchange="state.settings.gymName=this.value;API.updateSetting(\'gymName\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">رقم الهاتف</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymPhone" value="' + esc(settings.gymPhone) + '" onchange="state.settings.gymPhone=this.value;API.updateSetting(\'gymPhone\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">العنوان</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymAddress" value="' + esc(settings.gymAddress) + '" onchange="state.settings.gymAddress=this.value;API.updateSetting(\'gymAddress\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">اسم النادي</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymName" value="' + esc(settings.gymName) + '" onchange="state.settings.gymName=this.value;API.updateSetting(\'gymName\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">رقم الهاتف</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymPhone" value="' + esc(settings.gymPhone) + '" onchange="state.settings.gymPhone=this.value;API.updateSetting(\'gymPhone\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">العنوان</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymAddress" value="' + esc(settings.gymAddress) + '" onchange="state.settings.gymAddress=this.value;API.updateSetting(\'gymAddress\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
     html += '</div>';
 
     // System
     html += '<div class="settings-section"><div class="settings-section-title">⚙ إعدادات النظام</div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="state.settings.smsEnabled=this.checked;API.updateSetting(\'smsEnabled\',this.checked).then(function(){showToast(\'تم التحديث\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /><span class="toggle-slider"></span></label></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="state.settings.autoLogout=this.value;API.updateSetting(\'autoLogout\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="state.settings.smsEnabled=this.checked;API.updateSetting(\'smsEnabled\',this.checked).then(function(){showToast(\'تم التحديث\',\'success\')}).catch(handleApiError)" /><span class="toggle-slider"></span></label></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="state.settings.autoLogout=this.value;API.updateSetting(\'autoLogout\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
     html += '</div>';
 
     // Account
@@ -49,7 +49,7 @@ function renderReportAccounting() {
 function toggleNightMode(on) {
     document.documentElement.classList.toggle('dark-mode', on);
     state.settings.nightMode = !!on;
-    API.updateSetting('nightMode', on).catch(function (e) { showToast(e.message || 'تعذر الحفظ', 'error'); });
+    API.updateSetting('nightMode', on).catch(handleApiError);
     showToast(on ? 'تم تفعيل الوضع الليلي' : 'تم إيقاف الوضع الليلي', 'success');
 }
 
@@ -82,7 +82,7 @@ function handleLogout() {
         API.logout().then(function () {
             showToast('تم تسجيل الخروج', 'success');
             // In production, redirect: window.location.href = '/login';
-        });
+        }).catch(handleApiError);
     });
 }
 
@@ -194,20 +194,20 @@ function handleActionClick(btn) {
 
     if (action === 'delete') {
         openDeleteConfirm('هل أنت متأكد من حذف هذا العنصر؟', function () {
-            if (type === 'subscriber') API.deleteSubscriber(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'checkin') API.deleteCheckin(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'expense') API.deleteExpense(idx).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'employee') API.deleteEmployee(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
-            else if (type === 'membership') API.deleteMembership(id).then(function () { showToast('تم الحذف', 'success'); navigate(state.currentPage) });
+            if (type === 'subscriber') runApiAction(function () { return API.deleteSubscriber(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'checkin') runApiAction(function () { return API.deleteCheckin(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'expense') runApiAction(function () { return API.deleteExpense(idx); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'employee') runApiAction(function () { return API.deleteEmployee(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'membership') runApiAction(function () { return API.deleteMembership(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else { showToast('تم الحذف', 'success'); if (row) row.remove(); }
         });
     }
     else if (action === 'info') {
         if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return s.id === id }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date }); }
         else if (type === 'checkin') { var c = DATA.checkins.find(function (c) { return c.id === id }); if (c) openInfoModal('تفاصيل الدخول', { 'الرقم': c.id, 'المشترك': c.name, 'التاريخ': c.date, 'الاشتراك': c.subDate, 'العضوية': c.membership, 'الحالة': c.status }); }
-        else if (type === 'expense') { var e = DATA.expenses[idx]; if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': e.amount.toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
+        else if (type === 'expense') { var e = DATA.expenses[idx]; if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
         else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return e.id === id }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—' }); }
-        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return m.id === id }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'السعر': m.price.toFixed(2), 'الأشهر': m.months, 'من': m.from, 'إلى': m.to }); }
+        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return m.id === id }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'السعر': Number(m.price || 0).toFixed(2), 'الأشهر': m.months, 'من': m.from, 'إلى': m.to }); }
         else if (type === 'definition') { var cells = row.querySelectorAll('td'); openInfoModal('تعريف', { 'الكود': cells[0].textContent, 'الاسم': cells[1].textContent, 'التاريخ': cells[2].textContent }); }
         else if (type === 'role') { var cells = row.querySelectorAll('td'); openInfoModal('دور', { 'الإسم': cells[0].textContent, 'الوصف': cells[1].textContent }); }
         else { showToast('عرض التفاصيل', 'success'); }
@@ -219,7 +219,15 @@ function handleActionClick(btn) {
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
-            document.getElementById('eef_save').onclick = function () { API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value }).then(function () { showToast('تم التعديل', 'success'); closeModal(); navigate(state.currentPage) }) };
+            document.getElementById('eef_save').onclick = function () {
+                runApiAction(function () {
+                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value });
+                }, function () {
+                    showToast('تم التعديل', 'success');
+                    closeModal();
+                    navigate(state.currentPage);
+                });
+            };
         }
         else { showToast('فتح نموذج التعديل', 'success'); }
     }
@@ -292,10 +300,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }),
         API.syncAllData().then(function (res) {
             if (!res || !res.success) {
-                showToast((res && res.error) ? res.error : 'تعذر مزامنة البيانات من Supabase', 'error');
+                handleApiError({ message: (res && res.error) ? res.error : 'تعذر مزامنة البيانات من Supabase' });
             }
         }).catch(function (e) {
-            showToast(e.message || 'تعذر مزامنة البيانات من Supabase', 'error');
+            handleApiError(e);
         })
     ]).finally(function () {
         navigate('home');
