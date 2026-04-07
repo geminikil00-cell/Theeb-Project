@@ -121,7 +121,8 @@ const server = http.createServer(async (req, res) => {
       SUPABASE_TABLE_PAYMENTS: process.env.SUPABASE_TABLE_PAYMENTS || "payments",
       SUPABASE_TABLE_DEBTS: process.env.SUPABASE_TABLE_DEBTS || "debts",
       SUPABASE_TABLE_DEFINITIONS: process.env.SUPABASE_TABLE_DEFINITIONS || "definitions",
-      SUPABASE_TABLE_SETTINGS: process.env.SUPABASE_TABLE_SETTINGS || "app_settings"
+      SUPABASE_TABLE_SETTINGS: process.env.SUPABASE_TABLE_SETTINGS || "app_settings",
+      SUPABASE_TABLE_USERS: process.env.SUPABASE_TABLE_USERS || "app_users"
     };
     const payload = "window.__ENV__ = " + JSON.stringify(publicEnv) + ";";
     res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });

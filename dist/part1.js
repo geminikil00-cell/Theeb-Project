@@ -2,6 +2,7 @@
 var state = {
     currentPage: 'home',
     charts: [],
+    currentUser: null,
     settings: {
         nightMode: false,
         gymName: '',
@@ -23,12 +24,19 @@ var DATA = {
     expenses: [],
     membershipTypes: [],
     employees: [],
+    users: [],
     definitions: [],
     payments: []
 };
 
 // ============= HELPERS =============
 function esc(v) { var s = String(v == null ? '' : v); return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+function isCurrentUserSuperuser() {
+    if (!state.currentUser) return false;
+    var email = String(state.currentUser.email || '').trim().toLowerCase();
+    return String(state.currentUser.role || '').toLowerCase() === 'superuser' && email === 'superuser@stepfitness.com';
+}
 
 function actionBtns(types, dataAttrs) {
     var extra = dataAttrs ? ' ' + dataAttrs : '';
@@ -269,6 +277,49 @@ function openAddRoleModal() {
     var footer = '<button class="btn-save" id="rlf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة دور جديد', body, footer);
     document.getElementById('rlf_save').onclick = function () { showToast('تم إضافة الدور', 'success'); closeModal(); };
+}
+
+function openAddUserModal() {
+    if (!isCurrentUserSuperuser()) {
+        showToast('هذه الصفحة متاحة لحساب المشرف العام فقط', 'error');
+        return;
+    }
+
+    var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="uf_name" /></div><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="uf_email" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="uf_password" /></div><div class="form-group"><label>الدور</label><select class="form-control" id="uf_role"><option value="staff">موظف</option><option value="manager">مدير</option></select></div></div>';
+    body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="uf_status"><option value="active">فعال</option><option value="frozen">مجمد</option></select></div>';
+    var footer = '<button class="btn-save" id="uf_save">إنشاء المستخدم</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+
+    openModal('إضافة مستخدم جديد', body, footer);
+    document.getElementById('uf_save').onclick = function () {
+        var name = document.getElementById('uf_name').value.trim();
+        var email = document.getElementById('uf_email').value.trim();
+        var password = document.getElementById('uf_password').value;
+
+        if (!email || email.indexOf('@') === -1) {
+            showToast('يرجى إدخال بريد إلكتروني صالح', 'error');
+            return;
+        }
+
+        if (!password || password.length < 6) {
+            showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error');
+            return;
+        }
+
+        runApiAction(function () {
+            return API.createUser({
+                name: name || email,
+                email: email,
+                password: password,
+                role: document.getElementById('uf_role').value,
+                status: document.getElementById('uf_status').value
+            });
+        }, function () {
+            showToast('تم إنشاء المستخدم بنجاح', 'success');
+            closeModal();
+            navigate('user-management');
+        });
+    };
 }
 
 // CSV export

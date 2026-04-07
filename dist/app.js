@@ -2,6 +2,7 @@
 var state = {
     currentPage: 'home',
     charts: [],
+    currentUser: null,
     settings: {
         nightMode: false,
         gymName: '',
@@ -23,12 +24,19 @@ var DATA = {
     expenses: [],
     membershipTypes: [],
     employees: [],
+    users: [],
     definitions: [],
     payments: []
 };
 
 // ============= HELPERS =============
 function esc(v) { var s = String(v == null ? '' : v); return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+function isCurrentUserSuperuser() {
+    if (!state.currentUser) return false;
+    var email = String(state.currentUser.email || '').trim().toLowerCase();
+    return String(state.currentUser.role || '').toLowerCase() === 'superuser' && email === 'superuser@stepfitness.com';
+}
 
 function actionBtns(types, dataAttrs) {
     var extra = dataAttrs ? ' ' + dataAttrs : '';
@@ -271,6 +279,49 @@ function openAddRoleModal() {
     document.getElementById('rlf_save').onclick = function () { showToast('تم إضافة الدور', 'success'); closeModal(); };
 }
 
+function openAddUserModal() {
+    if (!isCurrentUserSuperuser()) {
+        showToast('هذه الصفحة متاحة لحساب المشرف العام فقط', 'error');
+        return;
+    }
+
+    var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="uf_name" /></div><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="uf_email" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="uf_password" /></div><div class="form-group"><label>الدور</label><select class="form-control" id="uf_role"><option value="staff">موظف</option><option value="manager">مدير</option></select></div></div>';
+    body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="uf_status"><option value="active">فعال</option><option value="frozen">مجمد</option></select></div>';
+    var footer = '<button class="btn-save" id="uf_save">إنشاء المستخدم</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+
+    openModal('إضافة مستخدم جديد', body, footer);
+    document.getElementById('uf_save').onclick = function () {
+        var name = document.getElementById('uf_name').value.trim();
+        var email = document.getElementById('uf_email').value.trim();
+        var password = document.getElementById('uf_password').value;
+
+        if (!email || email.indexOf('@') === -1) {
+            showToast('يرجى إدخال بريد إلكتروني صالح', 'error');
+            return;
+        }
+
+        if (!password || password.length < 6) {
+            showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error');
+            return;
+        }
+
+        runApiAction(function () {
+            return API.createUser({
+                name: name || email,
+                email: email,
+                password: password,
+                role: document.getElementById('uf_role').value,
+                status: document.getElementById('uf_status').value
+            });
+        }, function () {
+            showToast('تم إنشاء المستخدم بنجاح', 'success');
+            closeModal();
+            navigate('user-management');
+        });
+    };
+}
+
 // CSV export
 function exportTableCSV() {
     var table = document.querySelector('#pageContent table'); if (!table) return;
@@ -354,7 +405,8 @@ function renderSubscribersList() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم المشترك</th><th>الاسم</th><th>رقم الهاتف</th><th>العنوان</th><th>حالة المشترك</th><th>تاريخ الإنضمام</th><th>عدد الاشتراكات</th><th>العمليات</th></tr></thead><tbody>';
     DATA.subscribers.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="subscriber" data-id="' + r.id + '"><td>' + r.id + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(' + r.id + ')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + r.date + '</td><td>' + r.subs + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscriber" data-id="' + r.id + '"') + '</td></tr>';
+        var sid = esc(r.id);
+        html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.subscribers.length, 10) + '</div>';
     return html;
@@ -403,7 +455,8 @@ function renderExpenses() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th><th>الفئة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
     DATA.expenses.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="expense" data-idx="' + i + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + r.date + '</td><td>' + esc(r.category) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-idx="' + i + '"') + '</td></tr>';
+        var eid = esc(r.id != null ? r.id : '');
+        html += '<tr' + cls + ' data-type="expense" data-id="' + eid + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
     return html;
@@ -547,6 +600,35 @@ function renderRoles() {
     return html;
 }
 
+function renderUserManagement() {
+    var html = '<h2 class="page-title">إدارة المستخدمين</h2>';
+
+    if (!isCurrentUserSuperuser()) {
+        html += '<div class="table-container"><div style="padding:1.6rem;color:#ef4444;font-weight:700;text-align:center">هذه الصفحة متاحة للمشرف العام فقط.</div></div>';
+        return html;
+    }
+
+    html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddUserModal()">إضافة مستخدم جديد</button></div>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>البريد الإلكتروني</th><th>الدور</th><th>الحالة</th><th>تاريخ الإنشاء</th><th>آخر دخول</th><th>العمليات</th></tr></thead><tbody>';
+
+    if (!DATA.users.length) {
+        html += '<tr><td colspan="7" style="padding:1.5rem;color:#999">لا توجد حسابات مستخدمين بعد</td></tr>';
+    }
+
+    DATA.users.forEach(function (u, i) {
+        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+        var uid = esc(u.id);
+        var statusLabel = String(u.status || 'active') === 'frozen' ? 'مجمد' : 'فعال';
+        var roleLabel = String(u.role || 'staff') === 'superuser' ? 'مشرف عام' : (String(u.role || 'staff') === 'manager' ? 'مدير' : 'موظف');
+        var actionSet = String(u.role || '').toLowerCase() === 'superuser' ? ['info'] : ['delete', 'info'];
+
+        html += '<tr' + cls + ' data-type="user" data-id="' + uid + '"><td>' + esc(u.name || '') + '</td><td>' + esc(u.email || '') + '</td><td>' + roleLabel + '</td><td>' + statusLabel + '</td><td>' + esc(u.createdAt || '') + '</td><td>' + esc(u.lastLogin || '—') + '</td><td>' + actionBtns(actionSet, 'data-type="user" data-id="' + uid + '"') + '</td></tr>';
+    });
+
+    html += '</tbody></table></div></div>';
+    return html;
+}
+
 function renderDefinitions() {
     var html = '<h2 class="page-title">التعريفات</h2><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الكود</th><th>الاسم</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
@@ -603,6 +685,157 @@ function renderReportAccounting() {
     return '<h2 class="page-title">تقارير المحاسبة</h2><p style="color:#999;padding:2rem;text-align:center">إختر أحد التقارير من القائمة الجانبية</p>';
 }
 
+var SESSION_USER_KEY = 'theeb_current_user_v1';
+
+function authRootEl() {
+    return document.getElementById('authRoot');
+}
+
+function layoutEl() {
+    return document.getElementById('layout');
+}
+
+function setStoredSessionUser(user) {
+    if (!user) {
+        localStorage.removeItem(SESSION_USER_KEY);
+        return;
+    }
+    localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+}
+
+function getStoredSessionUser() {
+    try {
+        var raw = localStorage.getItem(SESSION_USER_KEY);
+        if (!raw) return null;
+        var user = JSON.parse(raw);
+        return user && user.email ? user : null;
+    } catch {
+        return null;
+    }
+}
+
+function setCurrentUser(user) {
+    state.currentUser = user || null;
+    setStoredSessionUser(state.currentUser);
+    updateCurrentUserLabel();
+    updateSuperuserTabVisibility();
+}
+
+function updateCurrentUserLabel() {
+    var el = document.getElementById('currentUserLabel');
+    if (!el) return;
+    if (!state.currentUser) {
+        el.textContent = '—';
+        return;
+    }
+    var name = String(state.currentUser.name || state.currentUser.email || '—').trim();
+    el.textContent = name;
+}
+
+function updateSuperuserTabVisibility() {
+    var tab = document.getElementById('navUserManagement');
+    if (!tab) return;
+
+    var show = isCurrentUserSuperuser();
+    tab.style.display = show ? 'flex' : 'none';
+
+    if (!show && state.currentPage === 'user-management') {
+        navigate('home');
+    }
+}
+
+function showLoginScreen() {
+    var root = authRootEl();
+    var layout = layoutEl();
+    if (!root || !layout) return;
+
+    root.style.display = 'block';
+    layout.style.display = 'none';
+
+    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit">دخول</button></form><div class="auth-hint">الحساب الافتراضي للمشرف العام:<br />superuser@stepfitness.com</div></div></div></div>';
+
+    var form = document.getElementById('loginForm');
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var email = document.getElementById('loginEmail').value;
+            var password = document.getElementById('loginPassword').value;
+
+            API.login(email, password)
+                .then(function (res) {
+                    if (!res || !res.user) throw new Error('تعذر تسجيل الدخول');
+                    setCurrentUser(res.user);
+                    showAppAfterLogin();
+                    showToast('مرحباً بك', 'success');
+                })
+                .catch(function (err) {
+                    handleApiError(err);
+                });
+        });
+    }
+}
+
+function showAppAfterLogin() {
+    var root = authRootEl();
+    var layout = layoutEl();
+    if (!root || !layout) return;
+
+    root.style.display = 'none';
+    root.innerHTML = '';
+    layout.style.display = 'flex';
+
+    Promise.all([
+        API.getSettings().then(function (settings) {
+            state.settings = Object.assign({}, state.settings, settings || {});
+            applyNightModeOnLoad();
+        }).catch(function () {
+            applyNightModeOnLoad();
+        }),
+        API.syncAllData().then(function (res) {
+            if (!res || !res.success) {
+                throw new Error((res && res.error) ? res.error : 'تعذر مزامنة البيانات من Supabase');
+            }
+        }),
+        API.getUsers().catch(function () {
+            DATA.users = [];
+            return [];
+        })
+    ]).then(function () {
+        navigate('home');
+    }).catch(function (e) {
+        handleApiError(e);
+        navigate('home');
+    });
+}
+
+function initAuthFlow() {
+    return API.ensureSuperuser().then(function () {
+        var saved = getStoredSessionUser();
+        if (saved && saved.email) {
+            return API.validateSessionUser(saved).then(function (validUser) {
+                if (validUser) {
+                    setCurrentUser(validUser);
+                    showAppAfterLogin();
+                    return;
+                }
+
+                setCurrentUser(null);
+                showLoginScreen();
+            }).catch(function () {
+                setCurrentUser(null);
+                showLoginScreen();
+            });
+        }
+
+        setCurrentUser(null);
+        showLoginScreen();
+    }).catch(function (err) {
+        setCurrentUser(null);
+        showLoginScreen();
+        handleApiError(err);
+    });
+}
+
 // ============= NIGHT MODE =============
 function toggleNightMode(on) {
     document.documentElement.classList.toggle('dark-mode', on);
@@ -638,8 +871,10 @@ function openChangePasswordModal() {
 function handleLogout() {
     openDeleteConfirm('هل أنت متأكد من تسجيل الخروج؟', function () {
         API.logout().then(function () {
+            setCurrentUser(null);
+            DATA.users = [];
             showToast('تم تسجيل الخروج', 'success');
-            // In production, redirect: window.location.href = '/login';
+            showLoginScreen();
         }).catch(handleApiError);
     });
 }
@@ -660,7 +895,7 @@ function handleFilter() {
 
 // ============= SUBSCRIBER INFO =============
 function showSubscriberInfo(id) {
-    var s = DATA.subscribers.find(function (s) { return s.id === id });
+    var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); });
     if (!s) return;
     openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'عدد الاشتراكات': s.subs });
 }
@@ -680,7 +915,7 @@ function handleTopbarSearch() {
     if (found.length === 1) { showSubscriberInfo(found[0].id); return; }
     var body = '<div style="max-height:300px;overflow-y:auto">';
     found.forEach(function (s) {
-        body += '<div style="padding:0.5rem;border-bottom:1px solid #eee;cursor:pointer" onclick="closeModal();showSubscriberInfo(' + s.id + ')"><strong>' + esc(s.name) + '</strong> — ' + esc(s.phone) + '</div>';
+        body += '<div style="padding:0.5rem;border-bottom:1px solid #eee;cursor:pointer" onclick="closeModal();showSubscriberInfo(\'' + esc(s.id) + '\')"><strong>' + esc(s.name) + '</strong> — ' + esc(s.phone) + '</div>';
     });
     body += '</div>';
     openModal('نتائج البحث (' + found.length + ')', body, '<button class="btn-cancel" onclick="closeModal()">إغلاق</button>');
@@ -705,6 +940,7 @@ var PAGE_MAP = {
     'report-memberships': renderReportMemberships,
     'employees': renderEmployees,
     'roles': renderRoles,
+    'user-management': renderUserManagement,
     'definitions': renderDefinitions,
     'settings': renderSettings
 };
@@ -712,6 +948,12 @@ var PAGE_MAP = {
 function destroyCharts() { state.charts.forEach(function (c) { c.destroy() }); state.charts = []; }
 
 function navigate(page) {
+    if (!state.currentUser) return;
+    if (page === 'user-management' && !isCurrentUserSuperuser()) {
+        showToast('هذه الصفحة متاحة للمشرف العام فقط', 'error');
+        page = 'home';
+    }
+
     destroyCharts();
     state.currentPage = page;
     var fn = PAGE_MAP[page] || renderHome;
@@ -746,34 +988,45 @@ function renderCharts(page) {
 function handleActionClick(btn) {
     var action = btn.dataset.action;
     var type = btn.dataset.type;
-    var id = btn.dataset.id ? parseInt(btn.dataset.id) : null;
-    var idx = btn.dataset.idx != null ? parseInt(btn.dataset.idx) : null;
+    var id = btn.dataset.id != null ? String(btn.dataset.id) : null;
     var row = btn.closest('tr');
 
     if (action === 'delete') {
         openDeleteConfirm('هل أنت متأكد من حذف هذا العنصر؟', function () {
             if (type === 'subscriber') runApiAction(function () { return API.deleteSubscriber(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'checkin') runApiAction(function () { return API.deleteCheckin(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
-            else if (type === 'expense') runApiAction(function () { return API.deleteExpense(idx); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'expense') runApiAction(function () { return API.deleteExpense(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'employee') runApiAction(function () { return API.deleteEmployee(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'membership') runApiAction(function () { return API.deleteMembership(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
+            else if (type === 'user') runApiAction(function () { return API.deleteUser(id); }, function () { showToast('تم حذف المستخدم', 'success'); navigate('user-management'); });
             else { showToast('تم الحذف', 'success'); if (row) row.remove(); }
         });
     }
     else if (action === 'info') {
-        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return s.id === id }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date }); }
-        else if (type === 'checkin') { var c = DATA.checkins.find(function (c) { return c.id === id }); if (c) openInfoModal('تفاصيل الدخول', { 'الرقم': c.id, 'المشترك': c.name, 'التاريخ': c.date, 'الاشتراك': c.subDate, 'العضوية': c.membership, 'الحالة': c.status }); }
-        else if (type === 'expense') { var e = DATA.expenses[idx]; if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
-        else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return e.id === id }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—' }); }
-        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return m.id === id }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'السعر': Number(m.price || 0).toFixed(2), 'الأشهر': m.months, 'من': m.from, 'إلى': m.to }); }
+        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date }); }
+        else if (type === 'checkin') { var c = DATA.checkins.find(function (c) { return String(c.id) === String(id); }); if (c) openInfoModal('تفاصيل الدخول', { 'الرقم': c.id, 'المشترك': c.name, 'التاريخ': c.date, 'الاشتراك': c.subDate, 'العضوية': c.membership, 'الحالة': c.status }); }
+        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
+        else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—' }); }
+        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'السعر': Number(m.price || 0).toFixed(2), 'الأشهر': m.months, 'من': m.from, 'إلى': m.to }); }
+        else if (type === 'user') {
+            var u = DATA.users.find(function (x) { return String(x.id) === String(id); });
+            if (u) openInfoModal('تفاصيل المستخدم', {
+                'الاسم': u.name || '',
+                'البريد': u.email || '',
+                'الدور': u.role || '',
+                'الحالة': u.status || '',
+                'تاريخ الإنشاء': u.createdAt || '',
+                'آخر دخول': u.lastLogin || '—'
+            });
+        }
         else if (type === 'definition') { var cells = row.querySelectorAll('td'); openInfoModal('تعريف', { 'الكود': cells[0].textContent, 'الاسم': cells[1].textContent, 'التاريخ': cells[2].textContent }); }
         else if (type === 'role') { var cells = row.querySelectorAll('td'); openInfoModal('دور', { 'الإسم': cells[0].textContent, 'الوصف': cells[1].textContent }); }
         else { showToast('عرض التفاصيل', 'success'); }
     }
     else if (action === 'edit') {
-        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return s.id === id }); if (s) openEditSubscriberModal(s); }
+        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openEditSubscriberModal(s); }
         else if (type === 'employee') {
-            var emp = DATA.employees.find(function (e) { return e.id === id }); if (!emp) return;
+            var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
@@ -849,23 +1102,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btn && btn.dataset.action) { handleActionClick(btn); }
     });
 
-    Promise.all([
-        API.getSettings().then(function (settings) {
-            state.settings = Object.assign({}, state.settings, settings || {});
-            applyNightModeOnLoad();
-        }).catch(function () {
-            applyNightModeOnLoad();
-        }),
-        API.syncAllData().then(function (res) {
-            if (!res || !res.success) {
-                handleApiError({ message: (res && res.error) ? res.error : 'تعذر مزامنة البيانات من Supabase' });
-            }
-        }).catch(function (e) {
-            handleApiError(e);
-        })
-    ]).finally(function () {
-        navigate('home');
-    });
+    initAuthFlow();
 });
 
 

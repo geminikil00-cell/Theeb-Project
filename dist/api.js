@@ -11,7 +11,8 @@ var FALLBACK_ENV = {
     SUPABASE_TABLE_PAYMENTS: 'payments',
     SUPABASE_TABLE_DEBTS: 'debts',
     SUPABASE_TABLE_DEFINITIONS: 'definitions',
-    SUPABASE_TABLE_SETTINGS: 'app_settings'
+    SUPABASE_TABLE_SETTINGS: 'app_settings',
+    SUPABASE_TABLE_USERS: 'app_users'
 };
 
 function safeTableName(v, fallback) {
@@ -31,7 +32,8 @@ var SUPABASE = {
         payments: 'payments',
         debts: 'debts',
         definitions: 'definitions',
-        settings: 'app_settings'
+        settings: 'app_settings',
+        users: 'app_users'
     }
 };
 
@@ -57,6 +59,7 @@ function refreshSupabaseConfig() {
     SUPABASE.tables.debts = safeTableName(env.SUPABASE_TABLE_DEBTS, SUPABASE.tables.debts || 'debts');
     SUPABASE.tables.definitions = safeTableName(env.SUPABASE_TABLE_DEFINITIONS, SUPABASE.tables.definitions || 'definitions');
     SUPABASE.tables.settings = safeTableName(env.SUPABASE_TABLE_SETTINGS, SUPABASE.tables.settings || 'app_settings');
+    SUPABASE.tables.users = safeTableName(env.SUPABASE_TABLE_USERS, SUPABASE.tables.users || 'app_users');
 }
 
 function tryLoadEnvFromServer() {
@@ -343,12 +346,20 @@ function jsonStoreRequest(method, table, query, body, options) {
                 throw new Error('Delete requires id filter in fallback mode.');
             }
 
+            var removedItems = items.filter(function (x) {
+                return String(x && x.id) === String(deleteId);
+            });
+
             var nextItems = items.filter(function (x) {
                 return String(x && x.id) !== String(deleteId);
             });
 
+            if (!removedItems.length || nextItems.length === items.length) {
+                throw new Error('Delete target not found in fallback mode.');
+            }
+
             return saveJsonStore(store, nextItems).then(function () {
-                return [];
+                return removedItems;
             });
         }
 
@@ -413,6 +424,46 @@ function upsertSetting(key, value) {
     });
 }
 
+function normalizeUserEmail(v) {
+    return String(v || '').trim().toLowerCase();
+}
+
+function toPublicUser(user) {
+    return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        createdAt: user.createdAt,
+        lastLogin: user.lastLogin || ''
+    };
+}
+
+function usersFromRows(rows) {
+    return normalizeRows(rows).map(function (u) {
+        return {
+            id: u.id,
+            name: String(u.name || u.email || ''),
+            email: normalizeUserEmail(u.email),
+            password: String(u.password || ''),
+            role: String(u.role || 'staff').toLowerCase(),
+            status: String(u.status || 'active').toLowerCase(),
+            createdAt: String(u.createdAt || u.created_at || ''),
+            lastLogin: String(u.lastLogin || u.last_login || '')
+        };
+    });
+}
+
+function ensureDeleteAffected(rows, label) {
+    if (!normalizeRows(rows).length) {
+        throw new Error(label + ' غير موجود أو تم حذفه مسبقاً.');
+    }
+}
+
+var SUPERUSER_EMAIL = 'superuser@stepfitness.com';
+var SUPERUSER_PASSWORD = '00pp00pp';
+
 var API = {
     getToken: function () {
         return '';
@@ -463,8 +514,9 @@ var API = {
             });
     },
     deleteSubscriber: function (id) {
-        return supabaseRequest('DELETE', SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), null, { returnRows: false })
-            .then(function () {
+        return supabaseRequest('DELETE', SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'المشترك');
                 DATA.subscribers = DATA.subscribers.filter(function (s) { return String(s.id) !== String(id); });
                 return { success: true };
             });
@@ -503,8 +555,9 @@ var API = {
             });
     },
     deleteCheckin: function (id) {
-        return supabaseRequest('DELETE', SUPABASE.tables.checkins, '&id=eq.' + encodeURIComponent(id), null, { returnRows: false })
-            .then(function () {
+        return supabaseRequest('DELETE', SUPABASE.tables.checkins, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'عملية الدخول');
                 DATA.checkins = DATA.checkins.filter(function (c) { return String(c.id) !== String(id); });
                 return { success: true };
             });
@@ -536,8 +589,9 @@ var API = {
             });
     },
     deleteMembership: function (id) {
-        return supabaseRequest('DELETE', SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), null, { returnRows: false })
-            .then(function () {
+        return supabaseRequest('DELETE', SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'العضوية');
                 DATA.membershipTypes = DATA.membershipTypes.filter(function (m) { return String(m.id) !== String(id); });
                 return { success: true };
             });
@@ -566,15 +620,15 @@ var API = {
                 return saved;
             });
     },
-    deleteExpense: function (idx) {
-        var row = DATA.expenses[idx];
-        if (!row || row.id == null) {
-            return Promise.reject(new Error('Expense row not found for deletion.'));
+    deleteExpense: function (id) {
+        if (id == null || id === '') {
+            return Promise.reject(new Error('معرّف المصروف غير صالح.'));
         }
 
-        return supabaseRequest('DELETE', SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(row.id), null, { returnRows: false })
-            .then(function () {
-                DATA.expenses.splice(idx, 1);
+        return supabaseRequest('DELETE', SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'المصروف');
+                DATA.expenses = DATA.expenses.filter(function (x) { return String(x.id) !== String(id); });
                 return { success: true };
             });
     },
@@ -605,8 +659,9 @@ var API = {
             });
     },
     deleteEmployee: function (id) {
-        return supabaseRequest('DELETE', SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), null, { returnRows: false })
-            .then(function () {
+        return supabaseRequest('DELETE', SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'الموظف');
                 DATA.employees = DATA.employees.filter(function (e) { return String(e.id) !== String(id); });
                 return { success: true };
             });
@@ -653,8 +708,152 @@ var API = {
         return upsertSetting(key, value).then(function () { return { success: true }; });
     },
 
-    login: function (email) {
-        return Promise.resolve({ success: true, user: { name: email || '', email: email || '' } });
+    getUsers: function () {
+        return supabaseRequest('GET', SUPABASE.tables.users, '', null, { returnRows: false })
+            .then(function (rows) {
+                DATA.users = usersFromRows(rows);
+                return DATA.users;
+            });
+    },
+    ensureSuperuser: function () {
+        return API.getUsers().then(function (users) {
+            var email = normalizeUserEmail(SUPERUSER_EMAIL);
+            var found = users.find(function (u) { return normalizeUserEmail(u.email) === email; });
+
+            if (!found) {
+                var rec = {
+                    name: 'Superuser',
+                    email: email,
+                    password: SUPERUSER_PASSWORD,
+                    role: 'superuser',
+                    status: 'active',
+                    createdAt: new Date().toISOString(),
+                    lastLogin: ''
+                };
+
+                return supabaseRequest('POST', SUPABASE.tables.users, '', rec, { returnRows: true })
+                    .then(function () {
+                        return API.getUsers();
+                    });
+            }
+
+            if (found.role !== 'superuser' || found.status !== 'active' || found.password !== SUPERUSER_PASSWORD) {
+                return supabaseRequest(
+                    'PATCH',
+                    SUPABASE.tables.users,
+                    '&id=eq.' + encodeURIComponent(found.id),
+                    { role: 'superuser', status: 'active', password: SUPERUSER_PASSWORD },
+                    { returnRows: false }
+                ).then(function () {
+                    return API.getUsers();
+                });
+            }
+
+            return users;
+        });
+    },
+    createUser: function (data) {
+        var currentUser = state && state.currentUser ? state.currentUser : null;
+        if (!currentUser || String(currentUser.role || '').toLowerCase() !== 'superuser') {
+            return Promise.reject(new Error('فقط المشرف العام يمكنه إنشاء مستخدمين.'));
+        }
+
+        var email = normalizeUserEmail(data && data.email);
+        var password = String(data && data.password || '');
+        if (!email || email.indexOf('@') === -1) {
+            return Promise.reject(new Error('البريد الإلكتروني غير صالح.'));
+        }
+        if (!password || password.length < 6) {
+            return Promise.reject(new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.'));
+        }
+
+        return API.getUsers().then(function (users) {
+            var exists = users.some(function (u) { return normalizeUserEmail(u.email) === email; });
+            if (exists) {
+                throw new Error('البريد الإلكتروني مستخدم بالفعل.');
+            }
+
+            var rec = {
+                name: String(data.name || email),
+                email: email,
+                password: password,
+                role: String(data.role || 'staff').toLowerCase(),
+                status: String(data.status || 'active').toLowerCase(),
+                createdAt: new Date().toISOString(),
+                lastLogin: ''
+            };
+
+            return supabaseRequest('POST', SUPABASE.tables.users, '', rec, { returnRows: true })
+                .then(function () {
+                    return API.getUsers();
+                });
+        });
+    },
+    deleteUser: function (id) {
+        var currentUser = state && state.currentUser ? state.currentUser : null;
+        if (!currentUser || String(currentUser.role || '').toLowerCase() !== 'superuser') {
+            return Promise.reject(new Error('فقط المشرف العام يمكنه حذف المستخدمين.'));
+        }
+
+        return API.getUsers().then(function (users) {
+            var target = users.find(function (u) { return String(u.id) === String(id); });
+            if (!target) {
+                throw new Error('المستخدم غير موجود.');
+            }
+            if (normalizeUserEmail(target.email) === SUPERUSER_EMAIL) {
+                throw new Error('لا يمكن حذف حساب المشرف العام.');
+            }
+
+            return supabaseRequest('DELETE', SUPABASE.tables.users, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+                .then(function (rows) {
+                    ensureDeleteAffected(rows, 'المستخدم');
+                    DATA.users = DATA.users.filter(function (u) { return String(u.id) !== String(id); });
+                    return { success: true };
+                });
+        });
+    },
+    validateSessionUser: function (sessionUser) {
+        if (!sessionUser || !sessionUser.email) return Promise.resolve(null);
+
+        return API.getUsers().then(function (users) {
+            var email = normalizeUserEmail(sessionUser.email);
+            var found = users.find(function (u) { return normalizeUserEmail(u.email) === email; });
+            if (!found || found.status === 'frozen') return null;
+            return toPublicUser(found);
+        });
+    },
+    login: function (email, password) {
+        var normalizedEmail = normalizeUserEmail(email);
+        var pass = String(password || '');
+
+        return API.ensureSuperuser().then(function () {
+            return API.getUsers();
+        }).then(function (users) {
+            var found = users.find(function (u) {
+                return normalizeUserEmail(u.email) === normalizedEmail && String(u.password || '') === pass;
+            });
+
+            if (!found) {
+                throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+            }
+            if (found.status === 'frozen') {
+                throw new Error('هذا الحساب مجمّد.');
+            }
+
+            var loginTime = new Date().toISOString();
+            return supabaseRequest(
+                'PATCH',
+                SUPABASE.tables.users,
+                '&id=eq.' + encodeURIComponent(found.id),
+                { lastLogin: loginTime },
+                { returnRows: false }
+            ).catch(function () {
+                return [];
+            }).then(function () {
+                found.lastLogin = loginTime;
+                return { success: true, user: toPublicUser(found) };
+            });
+        });
     },
     logout: function () {
         return Promise.resolve({ success: true });

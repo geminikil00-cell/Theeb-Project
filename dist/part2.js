@@ -72,7 +72,8 @@ function renderSubscribersList() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم المشترك</th><th>الاسم</th><th>رقم الهاتف</th><th>العنوان</th><th>حالة المشترك</th><th>تاريخ الإنضمام</th><th>عدد الاشتراكات</th><th>العمليات</th></tr></thead><tbody>';
     DATA.subscribers.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="subscriber" data-id="' + r.id + '"><td>' + r.id + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(' + r.id + ')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + r.date + '</td><td>' + r.subs + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscriber" data-id="' + r.id + '"') + '</td></tr>';
+        var sid = esc(r.id);
+        html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.subscribers.length, 10) + '</div>';
     return html;
@@ -121,7 +122,8 @@ function renderExpenses() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th><th>الفئة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
     DATA.expenses.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="expense" data-idx="' + i + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + r.date + '</td><td>' + esc(r.category) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-idx="' + i + '"') + '</td></tr>';
+        var eid = esc(r.id != null ? r.id : '');
+        html += '<tr' + cls + ' data-type="expense" data-id="' + eid + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
     return html;
@@ -261,6 +263,35 @@ function renderRoles() {
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddRoleModal()">إضافة دور جديد</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الإسم</th><th>الوصف</th><th>العمليات</th></tr></thead><tbody>';
     html += '<tr><td colspan="3" style="padding:1.5rem;color:#999">لا توجد بيانات أدوار مخزنة</td></tr>';
+    html += '</tbody></table></div></div>';
+    return html;
+}
+
+function renderUserManagement() {
+    var html = '<h2 class="page-title">إدارة المستخدمين</h2>';
+
+    if (!isCurrentUserSuperuser()) {
+        html += '<div class="table-container"><div style="padding:1.6rem;color:#ef4444;font-weight:700;text-align:center">هذه الصفحة متاحة للمشرف العام فقط.</div></div>';
+        return html;
+    }
+
+    html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddUserModal()">إضافة مستخدم جديد</button></div>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>البريد الإلكتروني</th><th>الدور</th><th>الحالة</th><th>تاريخ الإنشاء</th><th>آخر دخول</th><th>العمليات</th></tr></thead><tbody>';
+
+    if (!DATA.users.length) {
+        html += '<tr><td colspan="7" style="padding:1.5rem;color:#999">لا توجد حسابات مستخدمين بعد</td></tr>';
+    }
+
+    DATA.users.forEach(function (u, i) {
+        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+        var uid = esc(u.id);
+        var statusLabel = String(u.status || 'active') === 'frozen' ? 'مجمد' : 'فعال';
+        var roleLabel = String(u.role || 'staff') === 'superuser' ? 'مشرف عام' : (String(u.role || 'staff') === 'manager' ? 'مدير' : 'موظف');
+        var actionSet = String(u.role || '').toLowerCase() === 'superuser' ? ['info'] : ['delete', 'info'];
+
+        html += '<tr' + cls + ' data-type="user" data-id="' + uid + '"><td>' + esc(u.name || '') + '</td><td>' + esc(u.email || '') + '</td><td>' + roleLabel + '</td><td>' + statusLabel + '</td><td>' + esc(u.createdAt || '') + '</td><td>' + esc(u.lastLogin || '—') + '</td><td>' + actionBtns(actionSet, 'data-type="user" data-id="' + uid + '"') + '</td></tr>';
+    });
+
     html += '</tbody></table></div></div>';
     return html;
 }
