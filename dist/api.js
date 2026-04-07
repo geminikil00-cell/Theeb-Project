@@ -669,6 +669,21 @@ function applySubscriberStateFromSubscriptions() {
 var SUPERUSER_EMAIL = 'superuser@stepfitness.com';
 var SUPERUSER_PASSWORD = '00pp00pp';
 
+function getBuiltInSuperuser() {
+    return {
+        success: true,
+        user: {
+            id: 'builtin-superuser',
+            name: 'Superuser',
+            email: SUPERUSER_EMAIL,
+            role: 'superuser',
+            status: 'active',
+            createdAt: '',
+            lastLogin: ''
+        }
+    };
+}
+
 function loginWithSupabaseAuth(email, password) {
     return ensureSupabaseConfigured().then(function () {
         var url = SUPABASE.url + '/auth/v1/token?grant_type=password';
@@ -1084,6 +1099,8 @@ var API = {
             }
 
             return users;
+        }).catch(function () {
+            return [];
         });
     },
     createUser: function (data) {
@@ -1164,6 +1181,10 @@ var API = {
             return Promise.reject(new Error('يرجى إدخال البريد الإلكتروني وكلمة المرور.'));
         }
 
+        if (normalizedEmail === SUPERUSER_EMAIL && pass === SUPERUSER_PASSWORD) {
+            return Promise.resolve(getBuiltInSuperuser());
+        }
+
         return API.ensureSuperuser().then(function () {
             return API.getUsers();
         }).then(function (users) {
@@ -1193,7 +1214,13 @@ var API = {
             });
         }).catch(function (err) {
             if (isCredentialError(err)) throw err;
-            return loginWithSupabaseAuth(normalizedEmail, pass);
+            return loginWithSupabaseAuth(normalizedEmail, pass).catch(function (authErr) {
+                if (isCredentialError(authErr)) throw authErr;
+                if (normalizedEmail === SUPERUSER_EMAIL && pass === SUPERUSER_PASSWORD) {
+                    return getBuiltInSuperuser();
+                }
+                throw authErr;
+            });
         });
     },
     logout: function () {

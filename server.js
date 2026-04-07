@@ -130,6 +130,12 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (requestUrl.pathname === "/favicon.ico") {
+    res.writeHead(302, { Location: "/favicon.svg", "Cache-Control": "public, max-age=86400" });
+    res.end();
+    return;
+  }
+
   const response = await readFileFromDist(requestUrl.pathname);
   res.writeHead(response.statusCode, { "Content-Type": response.contentType, "Cache-Control": "no-store" });
   res.end(method === "HEAD" ? undefined : response.body);
