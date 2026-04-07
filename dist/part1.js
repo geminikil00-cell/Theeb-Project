@@ -59,7 +59,7 @@ function pagination(page, total, perPage) {
 
 // Filter options from live data
 function getFilterOptions(key) {
-    var opts = { 'gender': ['الكل', 'ذكر', 'أنثى'], 'status': ['الكل', 'فعال', 'غير فعال', 'مجمد'], 'hasDebt': ['الكل', 'نعم', 'لا'], 'todayAttend': ['الكل', 'نعم', 'لا'], 'priceSame': ['الكل', 'نعم', 'لا'], 'duplication': ['الكل', 'بدون تكرار', 'مكرر'], 'hasPhone': ['الكل', 'نعم', 'لا'], 'howKnow': ['الكل', 'إنستغرام', 'صديق', 'إعلان', 'أخرى'], 'payType': ['الكل', 'نقدي', 'كليك', 'تحويل بنكي'], 'moveType': ['الكل', 'دائن', 'مدين'], 'bank': ['الكل', 'بنك القاهرة عمان', 'البنك العربي', 'بنك الإسكان'], 'source': ['الكل', 'إشتراك', 'مبيعات'], 'shiftType': ['الكل', 'دوام كامل', 'دوام جزئي'], 'role': ['الكل', 'مدير', 'موظف'], 'subStatus': ['الكل', 'فعال', 'منتهي', 'مجمد'] };
+    var opts = { 'gender': ['الكل', 'ذكر', 'أنثى'], 'status': ['الكل', 'فعال', 'غير فعال', 'مجمد'], 'hasDebt': ['الكل', 'نعم', 'لا'], 'todayAttend': ['الكل', 'نعم', 'لا'], 'priceSame': ['الكل', 'نعم', 'لا'], 'duplication': ['الكل', 'بدون تكرار', 'مكرر'], 'hasPhone': ['الكل', 'نعم', 'لا'], 'howKnow': ['الكل', 'إنستغرام', 'صديق', 'إعلان', 'أخرى'], 'payType': ['الكل', 'نقدي', 'كليك', 'فيزا'], 'paymentType': ['الكل', 'أول مرة', 'تجديد', 'دين'], 'moveType': ['الكل', 'دائن', 'مدين'], 'bank': ['الكل', 'بدون بنك', 'بنك القاهرة عمان', 'البنك العربي', 'بنك الإسكان'], 'source': ['الكل', 'إشتراك', 'مبيعات'], 'shiftType': ['الكل', 'دوام كامل', 'دوام جزئي'], 'role': ['الكل', 'مدير', 'موظف'], 'subStatus': ['الكل', 'فعال', 'منتهي', 'مجمد'] };
     if (key === 'subscriber') { var names = ['الكل']; DATA.subscribers.forEach(function (s) { names.push(s.name) }); return names; }
     if (key === 'employee') { var names = ['الكل']; DATA.employees.forEach(function (e) { names.push(e.name) }); return names; }
     if (key === 'membership') { var names = ['الكل']; DATA.membershipTypes.forEach(function (m) { names.push(m.name) }); return names; }
@@ -207,6 +207,24 @@ function applySubscribersFilters(rows, filters) {
     });
 }
 
+function membershipDisplayLabel(m) {
+    var isDeal = String(m.membership_kind || 'normal').toLowerCase() === 'deal';
+    var discount = Number(m.discount_percent || 0);
+    var basePrice = Number(m.price || 0);
+    var finalPrice = isDeal ? Math.max(basePrice - (basePrice * discount / 100), 0) : basePrice;
+    var icon = isDeal ? (String(m.badge_icon || '').trim() || '🏷') + ' ' : '';
+    var suffix = isDeal ? ' (عرض - خصم ' + discount.toFixed(0) + '% - ' + finalPrice.toFixed(2) + ' د.أ)' : ' (' + finalPrice.toFixed(2) + ' د.أ)';
+    return icon + String(m.name || '') + suffix;
+}
+
+function buildMembershipOptionsHtml() {
+    var html = '';
+    DATA.membershipTypes.forEach(function (m) {
+        html += '<option value="' + esc(m.id) + '" data-name="' + esc(m.name) + '">' + esc(membershipDisplayLabel(m)) + '</option>';
+    });
+    return html;
+}
+
 // ============= MODAL SYSTEM =============
 function openModal(title, bodyHtml, footerHtml) {
     var c = document.getElementById('modalContainer');
@@ -248,7 +266,7 @@ function runApiAction(action, onSuccess) {
 
 // ============= MODAL FORMS =============
 function openAddSubscriberModal() {
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + Number(m.price || 0).toFixed(2) + ' د.أ)</option>'; });
+    var membOpts = buildMembershipOptionsHtml();
     var cityOptions = ['عمّان', 'الزرقاء', 'إربد', 'العقبة', 'السلط', 'الكرك', 'المفرق', 'مادبا', 'جرش', 'عجلون', 'الطفيلة', 'معان'];
     var cityHtml = '';
     cityOptions.forEach(function (city, i) {
@@ -257,9 +275,11 @@ function openAddSubscriberModal() {
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="mf_name" required /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="mf_phone" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>الجنس</label><select class="form-control" id="mf_gender"><option>أنثى</option><option>ذكر</option></select></div><div class="form-group"><label>المدينة</label><select class="form-control" id="mf_city">' + cityHtml + '</select></div></div>';
     body += '<div class="form-group"><label>العنوان التفصيلي (اختياري)</label><input class="form-control" id="mf_addr_details" placeholder="الحي / الشارع / وصف إضافي" /></div>';
-    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="mf_membership">' + membOpts + '</select></div>';
+    body += '<div class="form-group"><label>العضوية</label><div style="display:flex;gap:8px"><select class="form-control" id="mf_membership" style="flex:1">' + membOpts + '</select><button type="button" class="add-new-btn" id="mf_add_membership" style="white-space:nowrap">+ نوع عضوية</button></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="mf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="mf_to" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="mf_fee" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="mf_paid" value="0" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control" id="mf_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control" id="mf_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>';
+    body += '<div class="form-group"><label>نوع الدفع</label><select class="form-control" id="mf_payment_type"><option>أول مرة</option><option>تجديد</option><option>دين</option></select></div>';
     var footer = '<button class="btn-save" id="mf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة مشترك واشتراك', body, footer);
     var membSelect = document.getElementById('mf_membership');
@@ -284,6 +304,10 @@ function openAddSubscriberModal() {
     membSelect.onchange = syncAddFormFromMembership;
     fromInput.onchange = syncAddFormFromMembership;
     syncAddFormFromMembership();
+    document.getElementById('mf_add_membership').onclick = function () {
+        closeModal();
+        openAddMembershipModal();
+    };
 
     document.getElementById('mf_save').onclick = function () {
         var name = document.getElementById('mf_name').value.trim();
@@ -300,6 +324,7 @@ function openAddSubscriberModal() {
         if (fee <= 0) { showToast('سعر الاشتراك يجب أن يكون أكبر من صفر', 'error'); return; }
         if (paid < 0) { showToast('المبلغ المدفوع لا يمكن أن يكون سالباً', 'error'); return; }
         runApiAction(function () {
+            var selectedOption = membSelect.options[membSelect.selectedIndex];
             return API.addSubscriber({
                 name: name,
                 phone: phone,
@@ -308,10 +333,14 @@ function openAddSubscriberModal() {
                 address_details: addrDetails,
                 addr: finalAddress,
                 membershipId: membershipId,
+                membershipName: selectedOption ? (selectedOption.dataset.name || selectedOption.textContent || '') : '',
                 from: document.getElementById('mf_from').value,
                 to: document.getElementById('mf_to').value,
                 fee: fee,
-                paid: paid
+                paid: paid,
+                payMethod: document.getElementById('mf_pay_method').value,
+                bank: document.getElementById('mf_bank').value,
+                paymentType: document.getElementById('mf_payment_type').value
             });
         }, function () {
             showToast('تم إضافة المشترك بنجاح', 'success');
@@ -323,11 +352,13 @@ function openAddSubscriberModal() {
 
 function openRenewModal() {
     var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.id + ')</option>'; });
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + Number(m.price || 0).toFixed(2) + ' د.أ)</option>'; });
+    var membOpts = buildMembershipOptionsHtml();
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
-    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="rf_memb">' + membOpts + '</select></div>';
+    body += '<div class="form-group"><label>العضوية</label><div style="display:flex;gap:8px"><select class="form-control" id="rf_memb" style="flex:1">' + membOpts + '</select><button type="button" class="add-new-btn" id="rf_add_membership" style="white-space:nowrap">+ نوع عضوية</button></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="rf_to" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="rf_fee" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="rf_paid" value="0" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control" id="rf_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control" id="rf_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>';
+    body += '<div class="form-group"><label>نوع الدفع</label><select class="form-control" id="rf_payment_type"><option>تجديد</option><option>أول مرة</option><option>دين</option></select></div>';
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
     var renewMembSelect = document.getElementById('rf_memb');
@@ -352,6 +383,10 @@ function openRenewModal() {
     renewMembSelect.onchange = syncRenewFormFromMembership;
     renewFromInput.onchange = syncRenewFormFromMembership;
     syncRenewFormFromMembership();
+    document.getElementById('rf_add_membership').onclick = function () {
+        closeModal();
+        openAddMembershipModal();
+    };
 
     document.getElementById('rf_save').onclick = function () {
         var fee = Number(document.getElementById('rf_fee').value || 0);
@@ -359,7 +394,8 @@ function openRenewModal() {
         if (fee <= 0) { showToast('سعر الاشتراك يجب أن يكون أكبر من صفر', 'error'); return; }
         if (paid < 0) { showToast('المبلغ المدفوع لا يمكن أن يكون سالباً', 'error'); return; }
         runApiAction(function () {
-            return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: fee, paid: paid });
+            var selectedOption = renewMembSelect.options[renewMembSelect.selectedIndex];
+            return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, membershipName: selectedOption ? (selectedOption.dataset.name || selectedOption.textContent || '') : '', from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: fee, paid: paid, payMethod: document.getElementById('rf_pay_method').value, bank: document.getElementById('rf_bank').value, paymentType: document.getElementById('rf_payment_type').value });
         }, function () {
             showToast('تم تجديد الاشتراك بنجاح', 'success');
             closeModal();
@@ -470,17 +506,53 @@ function openAddEmployeeModal() {
 function openAddMembershipModal() {
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="mbf_name" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="mbf_months" value="1" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="mbf_kind"><option value="normal">عادية</option><option value="deal">عرض</option></select></div><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="mbf_discount" value="0" min="0" max="100" /></div></div>';
+    body += '<div class="form-group"><label>رمز العرض (اختياري)</label><input class="form-control" id="mbf_badge" value="🏷" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="mbf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="mbf_to" value="2030-12-31" /></div></div>';
     var footer = '<button class="btn-save" id="mbf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة عضوية جديدة', body, footer);
     document.getElementById('mbf_save').onclick = function () {
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        var kind = document.getElementById('mbf_kind').value;
+        var discount = Number(document.getElementById('mbf_discount').value || 0);
+        if (kind === 'deal' && (discount <= 0 || discount > 100)) { showToast('يرجى إدخال نسبة خصم صحيحة', 'error'); return; }
         runApiAction(function () {
-            return API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value });
+            return API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, membership_kind: kind, discount_percent: discount, badge_icon: document.getElementById('mbf_badge').value, from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value });
         }, function () {
             showToast('تم إضافة العضوية', 'success');
             closeModal();
             navigate(state.currentPage);
+        });
+    };
+}
+
+function openEditMembershipModal(m) {
+    var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="embf_name" value="' + esc(m.name || '') + '" /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="embf_price" value="' + Number(m.price || 0) + '" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="embf_months" value="' + Number(m.months || 1) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="embf_kind"><option value="normal"' + (String(m.membership_kind || 'normal') === 'normal' ? ' selected' : '') + '>عادية</option><option value="deal"' + (String(m.membership_kind || 'normal') === 'deal' ? ' selected' : '') + '>عرض</option></select></div><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="embf_discount" value="' + Number(m.discount_percent || 0) + '" min="0" max="100" /></div></div>';
+    body += '<div class="form-group"><label>رمز العرض (اختياري)</label><input class="form-control" id="embf_badge" value="' + esc(m.badge_icon || '🏷') + '" /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="embf_from" value="' + esc(m.from || '') + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="embf_to" value="' + esc(m.to || '') + '" /></div></div>';
+    openModal('تعديل نوع العضوية', body, '<button class="btn-save" id="embf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+
+    document.getElementById('embf_save').onclick = function () {
+        var kind = document.getElementById('embf_kind').value;
+        var discount = Number(document.getElementById('embf_discount').value || 0);
+        if (kind === 'deal' && (discount <= 0 || discount > 100)) { showToast('يرجى إدخال نسبة خصم صحيحة', 'error'); return; }
+        runApiAction(function () {
+            return API.updateMembership(m.id, {
+                name: document.getElementById('embf_name').value,
+                price: Number(document.getElementById('embf_price').value || 0),
+                months: Number(document.getElementById('embf_months').value || 1),
+                membership_kind: kind,
+                discount_percent: discount,
+                badge_icon: document.getElementById('embf_badge').value,
+                from: document.getElementById('embf_from').value,
+                to: document.getElementById('embf_to').value
+            });
+        }, function () {
+            showToast('تم تعديل نوع العضوية', 'success');
+            closeModal();
+            navigate('memberships');
         });
     };
 }

@@ -498,6 +498,34 @@ function getMembershipById(id) {
     return normalizeRows(DATA.membershipTypes).find(function (m) { return String(m.id) === String(id); }) || null;
 }
 
+function getMembershipByAny(membershipId, membershipName) {
+    var list = normalizeRows(DATA.membershipTypes);
+    var idText = String(membershipId == null ? '' : membershipId).trim();
+    var nameText = String(membershipName || '').trim().toLowerCase();
+
+    if (idText) {
+        var byId = list.find(function (m) { return String(m.id).trim() === idText; });
+        if (byId) return byId;
+    }
+
+    if (nameText) {
+        var byName = list.find(function (m) {
+            return String(m.name || '').trim().toLowerCase() === nameText;
+        });
+        if (byName) return byName;
+    }
+
+    return null;
+}
+
+function getEffectiveMembershipPrice(membership, fallbackFee) {
+    var base = toMoney(membership && membership.price != null ? membership.price : fallbackFee);
+    var isDeal = String(membership && membership.membership_kind || 'normal').toLowerCase() === 'deal';
+    var discountPercent = toMoney(membership && membership.discount_percent != null ? membership.discount_percent : 0);
+    if (!isDeal || discountPercent <= 0) return base;
+    return Math.max(base - (base * discountPercent / 100), 0);
+}
+
 function toMoney(v) {
     var n = Number(v);
     return isNaN(n) ? 0 : n;
@@ -522,7 +550,7 @@ function resolveSubscriptionDates(fromValue, toValue, membership) {
 }
 
 function resolveSubscriptionAmounts(data, membership) {
-    var baseFee = toMoney(membership && membership.price != null ? membership.price : data.fee);
+    var baseFee = getEffectiveMembershipPrice(membership, data.fee);
     var paid = toMoney(data.paid);
     if (paid < 0) paid = 0;
     var remaining = Math.max(baseFee - paid, 0);
@@ -658,9 +686,9 @@ var API = {
             subs: 1
         };
 
-        var membershipId = data.membershipId ? Number(data.membershipId) : null;
-        var membership = membershipId ? getMembershipById(membershipId) : null;
-        if (!membershipId || !membership) {
+        var membership = getMembershipByAny(data.membershipId, data.membershipName);
+        var membershipId = membership && membership.id != null ? Number(membership.id) : null;
+        if (!membership) {
             return Promise.reject(new Error('يرجى اختيار نوع العضوية.'));
         }
 
@@ -676,7 +704,7 @@ var API = {
                     subscriber_id: saved.id,
                     subscriber_name: saved.name,
                     membership_id: membershipId,
-                    membership_name: getMembershipNameById(membershipId),
+                    membership_name: String(membership.name || getMembershipNameById(membershipId) || ''),
                     from_date: fromDate,
                     to_date: toDate,
                     fee: amounts.fee,
@@ -693,7 +721,9 @@ var API = {
                                 source: 'إشتراك',
                                 desc: '(' + fromDate + ' - ' + toDate + ')',
                                 amount: amounts.paid,
-                                type: 'نقدي',
+                                type: data.payMethod || 'نقدي',
+                                bank: data.bank || 'بدون بنك',
+                                payment_type: data.paymentType || 'أول مرة',
                                 moveType: 'دائن',
                                 date: new Date().toISOString().replace('T', ' ').substring(0, 19),
                                 by: state.currentUser ? String(state.currentUser.email || 'system') : 'system'
@@ -768,6 +798,9 @@ var API = {
         var rec = {
             name: data.name,
             price: parseFloat(data.price || 0),
+            membership_kind: String(data.membership_kind || 'normal'),
+            discount_percent: parseFloat(data.discount_percent || 0),
+            badge_icon: String(data.badge_icon || ''),
             months: parseInt(data.months || 1, 10),
             extra: parseInt(data.extra || 0, 10),
             from: data.from || new Date().toISOString().split('T')[0],
@@ -788,6 +821,15 @@ var API = {
                 ensureDeleteAffected(rows, 'العضوية');
                 DATA.membershipTypes = DATA.membershipTypes.filter(function (m) { return String(m.id) !== String(id); });
                 return { success: true };
+            });
+    },
+    updateMembership: function (id, data) {
+        return supabaseRequest('PATCH', SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), data, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || data;
+                var idx = DATA.membershipTypes.findIndex(function (m) { return String(m.id) === String(id); });
+                if (idx !== -1) DATA.membershipTypes[idx] = Object.assign({}, DATA.membershipTypes[idx], saved);
+                return saved;
             });
     },
 
@@ -1092,9 +1134,9 @@ var API = {
     renewSubscription: function (data) {
         var subId = Number(data.subId || 0);
         var subscriber = normalizeRows(DATA.subscribers).find(function (s) { return String(s.id) === String(subId); });
-        var membershipId = data.membId ? Number(data.membId) : null;
-        var membership = membershipId ? getMembershipById(membershipId) : null;
-        if (!membershipId || !membership) {
+        var membership = getMembershipByAny(data.membId, data.membershipName);
+        var membershipId = membership && membership.id != null ? Number(membership.id) : null;
+        if (!membership) {
             return Promise.reject(new Error('يرجى اختيار نوع العضوية.'));
         }
         var dates = resolveSubscriptionDates(data.from, data.to, membership);
@@ -1106,7 +1148,7 @@ var API = {
             subscriber_id: subId,
             subscriber_name: subscriber ? String(subscriber.name || '') : '',
             membership_id: membershipId,
-            membership_name: getMembershipNameById(membershipId),
+            membership_name: String(membership.name || getMembershipNameById(membershipId) || ''),
             from_date: fromDate,
             to_date: toDate,
             fee: amounts.fee,
@@ -1120,7 +1162,9 @@ var API = {
             source: 'إشتراك',
             desc: '(' + String(fromDate || '') + ' - ' + String(toDate || '') + ')',
             amount: amounts.paid,
-            type: 'نقدي',
+            type: data.payMethod || 'نقدي',
+            bank: data.bank || 'بدون بنك',
+            payment_type: data.paymentType || 'تجديد',
             moveType: 'دائن',
             date: new Date().toISOString().replace('T', ' ').substring(0, 19),
             by: state.currentUser ? String(state.currentUser.email || 'system') : 'system'
