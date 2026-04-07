@@ -433,7 +433,22 @@ function handleActionClick(btn) {
         openChangePasswordModal();
     }
     else if (action === 'freeze') {
-        openDeleteConfirm('هل تريد تجميد هذا الحساب؟', function () { showToast('تم تجميد الحساب', 'success'); });
+        if (type === 'subscriber') {
+            openDeleteConfirm('هل تريد تجميد هذا الاشتراك؟', function () {
+                runApiAction(function () {
+                    return API.freezeSubscription(id, true);
+                }, function () {
+                    showToast('تم تجميد الاشتراك', 'success');
+                    navigate(state.currentPage);
+                });
+            });
+        } else if (type === 'employee') {
+            openDeleteConfirm('هل تريد تجميد هذا الموظف؟', function () {
+                showToast('تجميد الموظف غير مفعل حالياً', 'info');
+            });
+        } else {
+            showToast('تجميد غير متاح', 'warning');
+        }
     }
     else if (action === 'print') {
         window.print();

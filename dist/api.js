@@ -519,11 +519,22 @@ function applySubscriberStateFromSubscriptions() {
         if (latest) {
             var toDate = parseDateOnly(latest.to_date || latest.to || latest.subscription_to);
             var fromDate = parseDateOnly(latest.from_date || latest.from || latest.subscription_from);
-            var frozen = String(latest.status || '').toLowerCase() === 'مجمد' || String(latest.status || '').toLowerCase() === 'frozen';
-            var isActive = !!(toDate && toDate.getTime() >= today.getTime() && !frozen);
-
-            sub.status = isActive ? 'فعال' : 'غير فعال';
-            sub.subs = isActive ? 1 : 0;
+            var isFrozenManual = latest.is_frozen_manual === true || latest.is_frozen_manual === 'true';
+            
+            if (isFrozenManual) {
+                sub.status = 'مجمد';
+                sub.subs = 0;
+            } else if (toDate && fromDate && fromDate.getTime() <= today.getTime() && today.getTime() <= toDate.getTime()) {
+                sub.status = 'فعال';
+                sub.subs = 1;
+            } else if (toDate && toDate.getTime() < today.getTime()) {
+                sub.status = 'غير فعال';
+                sub.subs = 0;
+            } else {
+                sub.status = 'غير فعال';
+                sub.subs = 0;
+            }
+            
             sub.membership = String(latest.membership_name || latest.membership || getMembershipNameById(latest.membership_id) || '');
             sub.subscription_from = formatYmd(fromDate);
             sub.subscription_to = formatYmd(toDate);
@@ -1057,5 +1068,20 @@ var API = {
     },
     addSubscription: function (data) {
         return API.renewSubscription(data || {});
+    },
+    freezeSubscription: function (subscriberId, isFrozen) {
+        var latest = findLatestSubscription(subscriberId);
+        if (!latest || !latest.id) {
+            return Promise.reject(new Error('No active subscription found'));
+        }
+        var updateData = { is_frozen_manual: isFrozen === true };
+        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '?id=eq.' + Number(latest.id), updateData, { returnRows: true })
+            .then(function () {
+                return API.getSubscriptions().then(function () {
+                    return API.getSubscribers().then(function () {
+                        return { success: true, message: isFrozen ? 'تم تجميد الاشتراك' : 'تم إلغاء التجميد' };
+                    });
+                });
+            });
     }
 };
