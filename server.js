@@ -32,6 +32,7 @@ function parseDotEnv(filePath) {
 
 parseDotEnv(path.join(__dirname, ".env"));
 parseDotEnv(path.join(__dirname, "..", ".env"));
+parseDotEnv(path.join(DIST_DIR, ".env"));
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",

@@ -40,10 +40,19 @@ var SUPABASE = {
 };
 
 function runtimeEnv() {
-    if (typeof window !== 'undefined' && window.__ENV__) {
-        return Object.assign({}, FALLBACK_ENV, window.__ENV__);
+    var env = Object.assign({}, FALLBACK_ENV);
+    if (typeof window === 'undefined' || !window.__ENV__) {
+        return env;
     }
-    return Object.assign({}, FALLBACK_ENV);
+
+    Object.keys(window.__ENV__).forEach(function (key) {
+        var value = window.__ENV__[key];
+        if (value == null) return;
+        if (typeof value === 'string' && value.trim() === '') return;
+        env[key] = value;
+    });
+
+    return env;
 }
 
 function refreshSupabaseConfig() {
