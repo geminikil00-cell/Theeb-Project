@@ -13,6 +13,7 @@
 </head>
 
 <body>
+  <div id="authRoot"></div>
   <div class="layout" id="layout">
     <!-- Mobile Overlay -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -133,6 +134,10 @@
         <button class="nav-item" data-page="settings">
           <span class="nav-icon">⚙</span> الإعدادات
         </button>
+
+        <button class="nav-item superuser-only" id="navUserManagement" data-page="user-management" style="display:none">
+          <span class="nav-icon">👑</span> إدارة المستخدمين
+        </button>
       </nav>
     </aside>
 
@@ -142,7 +147,7 @@
       <header class="topbar">
         <div class="topbar-right">
           <button id="toggleSidebar" class="hamburger-btn" aria-label="تبديل القائمة">☰</button>
-          <span class="welcome-text">أهلاً سلام اليونس (<span id="today"></span>)</span>
+          <span class="welcome-text">أهلاً بك <span id="currentUserLabel">—</span> (<span id="today"></span>)</span>
         </div>
         <div class="topbar-center">
           <div class="topbar-search-wrapper">
@@ -170,9 +175,9 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script src="/env.js"></script>
-  <script src="api.js"></script>
-  <script src="app.js"></script>
+  <script src="/env.js?v=20260407e"></script>
+  <script src="api.js?v=20260407e"></script>
+  <script src="app.js?v=20260407e"></script>
 </body>
 
 </html>

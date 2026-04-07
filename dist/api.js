@@ -1,5 +1,19 @@
-// ============= API SERVICE LAYER (Supabase + Local Fallback) =============
-var ENV = (typeof window !== 'undefined' && window.__ENV__) ? window.__ENV__ : {};
+// ============= API SERVICE LAYER (Supabase Only) =============
+
+var FALLBACK_ENV = {
+    SUPABASE_URL: 'https://qedkrrsjuwmhbvqdlrgb.supabase.co',
+    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlZGtycnNqdXdtaGJ2cWRscmdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0NzAzMzUsImV4cCI6MjA4OTA0NjMzNX0.GJfVkXYTMy7qxKd9CsgJRm1vpOPpFXu1zgTzQ0uuo7E',
+    SUPABASE_TABLE_SUBSCRIBERS: 'subscribers',
+    SUPABASE_TABLE_CHECKINS: 'checkins',
+    SUPABASE_TABLE_MEMBERSHIPS: 'membership_types',
+    SUPABASE_TABLE_EXPENSES: 'expenses',
+    SUPABASE_TABLE_EMPLOYEES: 'employees',
+    SUPABASE_TABLE_PAYMENTS: 'payments',
+    SUPABASE_TABLE_DEBTS: 'debts',
+    SUPABASE_TABLE_DEFINITIONS: 'definitions',
+    SUPABASE_TABLE_SETTINGS: 'app_settings',
+    SUPABASE_TABLE_USERS: 'app_users'
+};
 
 function safeTableName(v, fallback) {
     var raw = String(v || fallback || '').trim();
@@ -7,22 +21,86 @@ function safeTableName(v, fallback) {
 }
 
 var SUPABASE = {
-    url: (ENV.SUPABASE_URL || '').replace(/\/+$/, ''),
-    anonKey: ENV.SUPABASE_ANON_KEY || '',
+    url: '',
+    anonKey: '',
     tables: {
-        subscribers: safeTableName(ENV.SUPABASE_TABLE_SUBSCRIBERS, 'subscribers'),
-        checkins: safeTableName(ENV.SUPABASE_TABLE_CHECKINS, 'checkins'),
-        memberships: safeTableName(ENV.SUPABASE_TABLE_MEMBERSHIPS, 'membership_types'),
-        expenses: safeTableName(ENV.SUPABASE_TABLE_EXPENSES, 'expenses'),
-        employees: safeTableName(ENV.SUPABASE_TABLE_EMPLOYEES, 'employees'),
-        payments: safeTableName(ENV.SUPABASE_TABLE_PAYMENTS, 'payments'),
-        debts: safeTableName(ENV.SUPABASE_TABLE_DEBTS, 'debts'),
-        definitions: safeTableName(ENV.SUPABASE_TABLE_DEFINITIONS, 'definitions')
+        subscribers: 'subscribers',
+        checkins: 'checkins',
+        memberships: 'membership_types',
+        expenses: 'expenses',
+        employees: 'employees',
+        payments: 'payments',
+        debts: 'debts',
+        definitions: 'definitions',
+        settings: 'app_settings',
+        users: 'app_users'
     }
 };
 
+function runtimeEnv() {
+    if (typeof window !== 'undefined' && window.__ENV__) {
+        return Object.assign({}, FALLBACK_ENV, window.__ENV__);
+    }
+    return Object.assign({}, FALLBACK_ENV);
+}
+
+function refreshSupabaseConfig() {
+    var env = runtimeEnv();
+
+    SUPABASE.url = String(env.SUPABASE_URL || SUPABASE.url || '').trim().replace(/\/+$/, '');
+    SUPABASE.anonKey = String(env.SUPABASE_ANON_KEY || SUPABASE.anonKey || '').trim();
+
+    SUPABASE.tables.subscribers = safeTableName(env.SUPABASE_TABLE_SUBSCRIBERS, SUPABASE.tables.subscribers || 'subscribers');
+    SUPABASE.tables.checkins = safeTableName(env.SUPABASE_TABLE_CHECKINS, SUPABASE.tables.checkins || 'checkins');
+    SUPABASE.tables.memberships = safeTableName(env.SUPABASE_TABLE_MEMBERSHIPS, SUPABASE.tables.memberships || 'membership_types');
+    SUPABASE.tables.expenses = safeTableName(env.SUPABASE_TABLE_EXPENSES, SUPABASE.tables.expenses || 'expenses');
+    SUPABASE.tables.employees = safeTableName(env.SUPABASE_TABLE_EMPLOYEES, SUPABASE.tables.employees || 'employees');
+    SUPABASE.tables.payments = safeTableName(env.SUPABASE_TABLE_PAYMENTS, SUPABASE.tables.payments || 'payments');
+    SUPABASE.tables.debts = safeTableName(env.SUPABASE_TABLE_DEBTS, SUPABASE.tables.debts || 'debts');
+    SUPABASE.tables.definitions = safeTableName(env.SUPABASE_TABLE_DEFINITIONS, SUPABASE.tables.definitions || 'definitions');
+    SUPABASE.tables.settings = safeTableName(env.SUPABASE_TABLE_SETTINGS, SUPABASE.tables.settings || 'app_settings');
+    SUPABASE.tables.users = safeTableName(env.SUPABASE_TABLE_USERS, SUPABASE.tables.users || 'app_users');
+}
+
+function tryLoadEnvFromServer() {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve();
+
+    return fetch('/env.js', { cache: 'no-store' })
+        .then(function (r) {
+            if (!r.ok) return '';
+            return r.text();
+        })
+        .then(function (txt) {
+            if (!txt) return;
+
+            var m = txt.match(/window\.__ENV__\s*=\s*(\{[\s\S]*\})\s*;/);
+            if (!m) return;
+
+            try {
+                window.__ENV__ = JSON.parse(m[1]);
+            } catch {
+                // Ignore parse failures; we'll fail with a clear config error if still missing.
+            }
+        })
+        .catch(function () {
+            // Ignore network failures here; caller validates config after this attempt.
+        });
+}
+
 function supabaseEnabled() {
+    refreshSupabaseConfig();
     return !!(SUPABASE.url && SUPABASE.anonKey);
+}
+
+function ensureSupabaseConfigured() {
+    if (supabaseEnabled()) return Promise.resolve();
+
+    return tryLoadEnvFromServer().then(function () {
+        refreshSupabaseConfig();
+        if (!SUPABASE.url || !SUPABASE.anonKey) {
+            throw new Error('Supabase configuration could not be resolved at runtime.');
+        }
+    });
 }
 
 function toQuery(filters) {
@@ -36,14 +114,76 @@ function toQuery(filters) {
     return q.length ? '&' + q.join('&') : '';
 }
 
-function supabaseRequest(method, table, query, body, returnRows) {
-    var url = SUPABASE.url + '/rest/v1/' + table + '?select=*' + (query || '');
+function normalizeRows(rows) {
+    return Array.isArray(rows) ? rows : [];
+}
+
+var JSON_STORAGE_TABLE = 'system_config';
+var JSON_STORAGE_PREFIX = 'theeb_gym_';
+var TABLE_MODE = {};
+
+function cloneJson(value) {
+    try {
+        return JSON.parse(JSON.stringify(value));
+    } catch {
+        return value;
+    }
+}
+
+function parseQueryMeta(query) {
+    var out = { filters: {}, onConflict: '' };
+    var raw = String(query || '').replace(/^&+/, '');
+    if (!raw) return out;
+
+    raw.split('&').forEach(function (part) {
+        if (!part) return;
+        var idx = part.indexOf('=');
+        if (idx === -1) return;
+
+        var key = decodeURIComponent(part.slice(0, idx));
+        var value = part.slice(idx + 1);
+
+        if (key === 'on_conflict') {
+            out.onConflict = decodeURIComponent(value);
+            return;
+        }
+
+        if (String(value).indexOf('eq.') === 0) {
+            out.filters[key] = decodeURIComponent(value.slice(3));
+        }
+    });
+
+    return out;
+}
+
+function matchesFilters(row, filters) {
+    if (!filters) return true;
+
+    return Object.keys(filters).every(function (k) {
+        return String(row && row[k]) === String(filters[k]);
+    });
+}
+
+function storageKeyForTable(table) {
+    return JSON_STORAGE_PREFIX + String(table || '').trim();
+}
+
+function nativeSupabaseRequest(method, table, query, body, options) {
+    var opts = options || {};
+    var select = opts.select || '*';
+    var url = SUPABASE.url + '/rest/v1/' + table + '?select=' + encodeURIComponent(select) + (query || '');
+
     var headers = {
-        'apikey': SUPABASE.anonKey,
-        'Authorization': 'Bearer ' + SUPABASE.anonKey,
+        apikey: SUPABASE.anonKey,
+        Authorization: 'Bearer ' + SUPABASE.anonKey,
         'Content-Type': 'application/json'
     };
-    if (returnRows) headers.Prefer = 'return=representation';
+
+    if (opts.prefer) {
+        headers.Prefer = opts.prefer;
+    } else if (opts.returnRows) {
+        headers.Prefer = 'return=representation';
+    }
 
     return fetch(url, {
         method: method,
@@ -55,14 +195,278 @@ function supabaseRequest(method, table, query, body, returnRows) {
                 throw new Error('Supabase ' + method + ' failed (' + r.status + '): ' + t);
             });
         }
+
         if (r.status === 204) return [];
-        return r.json();
+
+        return r.text().then(function (txt) {
+            if (!txt) return [];
+            try {
+                return JSON.parse(txt);
+            } catch {
+                return [];
+            }
+        });
     });
 }
 
+function loadJsonStore(table) {
+    var key = storageKeyForTable(table);
+
+    return nativeSupabaseRequest(
+        'GET',
+        JSON_STORAGE_TABLE,
+        '&config_type=eq.' + encodeURIComponent(key),
+        null,
+        { returnRows: false, select: 'id,config_type,config_data' }
+    ).then(function (rows) {
+        var row = normalizeRows(rows)[0] || null;
+        var items = row && Array.isArray(row.config_data) ? row.config_data : [];
+
+        return {
+            key: key,
+            rowId: row ? row.id : null,
+            items: normalizeRows(items).map(function (item) {
+                return cloneJson(item);
+            })
+        };
+    });
+}
+
+function saveJsonStore(store, items) {
+    var payload = {
+        config_type: store.key,
+        config_data: cloneJson(items)
+    };
+
+    if (!store.rowId) {
+        return nativeSupabaseRequest('POST', JSON_STORAGE_TABLE, '', payload, {
+            returnRows: true,
+            select: 'id,config_type,config_data'
+        }).then(function (rows) {
+            var saved = normalizeRows(rows)[0] || {};
+            store.rowId = saved.id || store.rowId;
+            return items;
+        });
+    }
+
+    return nativeSupabaseRequest(
+        'PATCH',
+        JSON_STORAGE_TABLE,
+        '&id=eq.' + encodeURIComponent(store.rowId),
+        { config_data: cloneJson(items) },
+        { returnRows: false }
+    ).then(function () {
+        return items;
+    });
+}
+
+function buildStoredRecord(body) {
+    var rec = cloneJson(body || {});
+    if (rec == null || typeof rec !== 'object' || Array.isArray(rec)) {
+        rec = {};
+    }
+
+    if (rec.id == null || rec.id === '') {
+        rec.id = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+    }
+
+    return rec;
+}
+
+function jsonStoreRequest(method, table, query, body, options) {
+    var opts = options || {};
+    var meta = parseQueryMeta(query);
+
+    return loadJsonStore(table).then(function (store) {
+        var items = normalizeRows(store.items);
+
+        if (method === 'GET') {
+            return items.filter(function (row) {
+                return matchesFilters(row, meta.filters);
+            });
+        }
+
+        if (method === 'POST') {
+            if (meta.onConflict === 'key') {
+                var settingRec = cloneJson(body || {});
+                var settingKey = String(settingRec.key || '').trim();
+                if (!settingKey) return [];
+
+                var sIdx = items.findIndex(function (x) {
+                    return String(x && x.key) === settingKey;
+                });
+
+                if (sIdx === -1) {
+                    items.push(settingRec);
+                } else {
+                    items[sIdx] = Object.assign({}, items[sIdx], settingRec);
+                }
+
+                return saveJsonStore(store, items).then(function () {
+                    return [settingRec];
+                });
+            }
+
+            var inserted = buildStoredRecord(body);
+            items.unshift(inserted);
+
+            return saveJsonStore(store, items).then(function () {
+                if (opts.returnRows || (opts.prefer && String(opts.prefer).indexOf('return=representation') !== -1)) {
+                    return [inserted];
+                }
+                return [];
+            });
+        }
+
+        if (method === 'PATCH') {
+            var patchId = meta.filters.id;
+            if (patchId == null) {
+                throw new Error('Patch requires id filter in fallback mode.');
+            }
+
+            var pIdx = items.findIndex(function (x) {
+                return String(x && x.id) === String(patchId);
+            });
+
+            if (pIdx === -1) {
+                return [];
+            }
+
+            items[pIdx] = Object.assign({}, items[pIdx], cloneJson(body || {}));
+            var patched = items[pIdx];
+
+            return saveJsonStore(store, items).then(function () {
+                return opts.returnRows ? [patched] : [];
+            });
+        }
+
+        if (method === 'DELETE') {
+            var deleteId = meta.filters.id;
+            if (deleteId == null) {
+                throw new Error('Delete requires id filter in fallback mode.');
+            }
+
+            var removedItems = items.filter(function (x) {
+                return String(x && x.id) === String(deleteId);
+            });
+
+            var nextItems = items.filter(function (x) {
+                return String(x && x.id) !== String(deleteId);
+            });
+
+            if (!removedItems.length || nextItems.length === items.length) {
+                throw new Error('Delete target not found in fallback mode.');
+            }
+
+            return saveJsonStore(store, nextItems).then(function () {
+                return removedItems;
+            });
+        }
+
+        throw new Error('Fallback mode does not support method ' + method + '.');
+    });
+}
+
+function shouldUseJsonFallback(err) {
+    return String(err && err.message || '').indexOf('PGRST205') !== -1;
+}
+
+function supabaseRequest(method, table, query, body, options) {
+    return ensureSupabaseConfigured().then(function () {
+        if (TABLE_MODE[table] === 'json') {
+            return jsonStoreRequest(method, table, query, body, options);
+        }
+
+        return nativeSupabaseRequest(method, table, query, body, options)
+            .catch(function (err) {
+                if (table !== JSON_STORAGE_TABLE && shouldUseJsonFallback(err)) {
+                    TABLE_MODE[table] = 'json';
+                    return jsonStoreRequest(method, table, query, body, options);
+                }
+                throw err;
+            });
+    });
+}
+
+function settingsFromRows(rows) {
+    var settings = {
+        nightMode: false,
+        gymName: '',
+        gymPhone: '',
+        gymAddress: '',
+        language: 'ar',
+        smsEnabled: true,
+        autoLogout: '30'
+    };
+
+    normalizeRows(rows).forEach(function (row) {
+        var key = String(row.key || '').trim();
+        var value = row.value;
+        if (!key) return;
+
+        if (key === 'nightMode') settings.nightMode = String(value) === 'true';
+        else if (key === 'smsEnabled') settings.smsEnabled = String(value) !== 'false';
+        else if (key === 'autoLogout') settings.autoLogout = String(value || '30');
+        else if (key === 'language') settings.language = String(value || 'ar');
+        else if (key === 'gymName') settings.gymName = String(value || '');
+        else if (key === 'gymPhone') settings.gymPhone = String(value || '');
+        else if (key === 'gymAddress') settings.gymAddress = String(value || '');
+    });
+
+    return settings;
+}
+
+function upsertSetting(key, value) {
+    var rec = { key: key, value: String(value) };
+    return supabaseRequest('POST', SUPABASE.tables.settings, '&on_conflict=key', rec, {
+        returnRows: true,
+        prefer: 'resolution=merge-duplicates,return=representation'
+    });
+}
+
+function normalizeUserEmail(v) {
+    return String(v || '').trim().toLowerCase();
+}
+
+function toPublicUser(user) {
+    return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        createdAt: user.createdAt,
+        lastLogin: user.lastLogin || ''
+    };
+}
+
+function usersFromRows(rows) {
+    return normalizeRows(rows).map(function (u) {
+        return {
+            id: u.id,
+            name: String(u.name || u.email || ''),
+            email: normalizeUserEmail(u.email),
+            password: String(u.password || ''),
+            role: String(u.role || 'staff').toLowerCase(),
+            status: String(u.status || 'active').toLowerCase(),
+            createdAt: String(u.createdAt || u.created_at || ''),
+            lastLogin: String(u.lastLogin || u.last_login || '')
+        };
+    });
+}
+
+function ensureDeleteAffected(rows, label) {
+    if (!normalizeRows(rows).length) {
+        throw new Error(label + ' غير موجود أو تم حذفه مسبقاً.');
+    }
+}
+
+var SUPERUSER_EMAIL = 'superuser@stepfitness.com';
+var SUPERUSER_PASSWORD = '00pp00pp';
+
 var API = {
     getToken: function () {
-        return localStorage.getItem('auth_token') || '';
+        return '';
     },
 
     syncAllData: function () {
@@ -76,94 +480,98 @@ var API = {
             API.getDebts(),
             API.getDefinitions()
         ];
+
         return Promise.all(calls).then(function () {
-            return { success: true, source: supabaseEnabled() ? 'supabase' : 'local' };
-        }).catch(function () {
-            return { success: false, source: 'local' };
+            return { success: true, source: 'supabase' };
+        }).catch(function (err) {
+            return { success: false, source: 'supabase', error: err && err.message ? err.message : 'sync failed' };
         });
     },
 
     getSubscribers: function (filters) {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.subscribers);
-        return supabaseRequest('GET', SUPABASE.tables.subscribers, toQuery(filters), null, false)
-            .then(function (rows) { DATA.subscribers = Array.isArray(rows) ? rows : []; return DATA.subscribers; })
-            .catch(function () { return DATA.subscribers; });
+        return supabaseRequest('GET', SUPABASE.tables.subscribers, toQuery(filters), null, { returnRows: false })
+            .then(function (rows) {
+                DATA.subscribers = normalizeRows(rows);
+                return DATA.subscribers;
+            });
     },
     addSubscriber: function (data) {
         var rec = {
-            id: Date.now(),
             name: data.name,
             phone: data.phone || '',
             gender: data.gender || 'أنثى',
-            addr: data.addr || 'مز',
+            addr: data.addr || '',
             status: data.status || 'فعال',
-            date: new Date().toISOString().split('T')[0],
+            date: data.date || new Date().toISOString().split('T')[0],
             subs: data.subs || 0
         };
-        if (!supabaseEnabled()) {
-            DATA.subscribers.unshift(rec);
-            return Promise.resolve(rec);
-        }
-        return supabaseRequest('POST', SUPABASE.tables.subscribers, '', rec, true)
-            .then(function (rows) { var saved = rows[0] || rec; DATA.subscribers.unshift(saved); return saved; })
-            .catch(function () { DATA.subscribers.unshift(rec); return rec; });
+
+        return supabaseRequest('POST', SUPABASE.tables.subscribers, '', rec, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || rec;
+                DATA.subscribers.unshift(saved);
+                return saved;
+            });
     },
     deleteSubscriber: function (id) {
-        DATA.subscribers = DATA.subscribers.filter(function (s) { return String(s.id) !== String(id); });
-        if (!supabaseEnabled()) return Promise.resolve({ success: true });
-        return supabaseRequest('DELETE', SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), null, false)
-            .then(function () { return { success: true }; })
-            .catch(function () { return { success: true }; });
+        return supabaseRequest('DELETE', SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'المشترك');
+                DATA.subscribers = DATA.subscribers.filter(function (s) { return String(s.id) !== String(id); });
+                return { success: true };
+            });
     },
     updateSubscriber: function (id, data) {
-        var s = DATA.subscribers.find(function (x) { return String(x.id) === String(id); });
-        if (s) Object.assign(s, data);
-        if (!supabaseEnabled()) return Promise.resolve(s || data);
-        return supabaseRequest('PATCH', SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), data, true)
-            .then(function (rows) { return rows[0] || s || data; })
-            .catch(function () { return s || data; });
+        return supabaseRequest('PATCH', SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), data, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || data;
+                var idx = DATA.subscribers.findIndex(function (x) { return String(x.id) === String(id); });
+                if (idx !== -1) DATA.subscribers[idx] = Object.assign({}, DATA.subscribers[idx], saved);
+                return saved;
+            });
     },
 
     getCheckins: function (filters) {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.checkins);
-        return supabaseRequest('GET', SUPABASE.tables.checkins, toQuery(filters), null, false)
-            .then(function (rows) { DATA.checkins = Array.isArray(rows) ? rows : []; return DATA.checkins; })
-            .catch(function () { return DATA.checkins; });
+        return supabaseRequest('GET', SUPABASE.tables.checkins, toQuery(filters), null, { returnRows: false })
+            .then(function (rows) {
+                DATA.checkins = normalizeRows(rows);
+                return DATA.checkins;
+            });
     },
     addCheckin: function (data) {
         var rec = {
-            id: Date.now(),
             name: data.name,
             date: new Date().toISOString().replace('T', ' ').substring(0, 19),
             subDate: data.subDate || '',
             membership: data.membership || '',
             status: 'فعال'
         };
-        if (!supabaseEnabled()) {
-            DATA.checkins.unshift(rec);
-            return Promise.resolve(rec);
-        }
-        return supabaseRequest('POST', SUPABASE.tables.checkins, '', rec, true)
-            .then(function (rows) { var saved = rows[0] || rec; DATA.checkins.unshift(saved); return saved; })
-            .catch(function () { DATA.checkins.unshift(rec); return rec; });
+
+        return supabaseRequest('POST', SUPABASE.tables.checkins, '', rec, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || rec;
+                DATA.checkins.unshift(saved);
+                return saved;
+            });
     },
     deleteCheckin: function (id) {
-        DATA.checkins = DATA.checkins.filter(function (c) { return String(c.id) !== String(id); });
-        if (!supabaseEnabled()) return Promise.resolve({ success: true });
-        return supabaseRequest('DELETE', SUPABASE.tables.checkins, '&id=eq.' + encodeURIComponent(id), null, false)
-            .then(function () { return { success: true }; })
-            .catch(function () { return { success: true }; });
+        return supabaseRequest('DELETE', SUPABASE.tables.checkins, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'عملية الدخول');
+                DATA.checkins = DATA.checkins.filter(function (c) { return String(c.id) !== String(id); });
+                return { success: true };
+            });
     },
 
     getMemberships: function () {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.membershipTypes);
-        return supabaseRequest('GET', SUPABASE.tables.memberships, '', null, false)
-            .then(function (rows) { DATA.membershipTypes = Array.isArray(rows) ? rows : []; return DATA.membershipTypes; })
-            .catch(function () { return DATA.membershipTypes; });
+        return supabaseRequest('GET', SUPABASE.tables.memberships, '', null, { returnRows: false })
+            .then(function (rows) {
+                DATA.membershipTypes = normalizeRows(rows);
+                return DATA.membershipTypes;
+            });
     },
     addMembership: function (data) {
         var rec = {
-            id: Date.now(),
             name: data.name,
             price: parseFloat(data.price || 0),
             months: parseInt(data.months || 1, 10),
@@ -172,63 +580,68 @@ var API = {
             to: data.to || '2030-12-31',
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
-        if (!supabaseEnabled()) {
-            DATA.membershipTypes.unshift(rec);
-            return Promise.resolve(rec);
-        }
-        return supabaseRequest('POST', SUPABASE.tables.memberships, '', rec, true)
-            .then(function (rows) { var saved = rows[0] || rec; DATA.membershipTypes.unshift(saved); return saved; })
-            .catch(function () { DATA.membershipTypes.unshift(rec); return rec; });
+
+        return supabaseRequest('POST', SUPABASE.tables.memberships, '', rec, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || rec;
+                DATA.membershipTypes.unshift(saved);
+                return saved;
+            });
     },
     deleteMembership: function (id) {
-        DATA.membershipTypes = DATA.membershipTypes.filter(function (m) { return String(m.id) !== String(id); });
-        if (!supabaseEnabled()) return Promise.resolve({ success: true });
-        return supabaseRequest('DELETE', SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), null, false)
-            .then(function () { return { success: true }; })
-            .catch(function () { return { success: true }; });
+        return supabaseRequest('DELETE', SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'العضوية');
+                DATA.membershipTypes = DATA.membershipTypes.filter(function (m) { return String(m.id) !== String(id); });
+                return { success: true };
+            });
     },
 
     getExpenses: function () {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.expenses);
-        return supabaseRequest('GET', SUPABASE.tables.expenses, '', null, false)
-            .then(function (rows) { DATA.expenses = Array.isArray(rows) ? rows : []; return DATA.expenses; })
-            .catch(function () { return DATA.expenses; });
+        return supabaseRequest('GET', SUPABASE.tables.expenses, '', null, { returnRows: false })
+            .then(function (rows) {
+                DATA.expenses = normalizeRows(rows);
+                return DATA.expenses;
+            });
     },
     addExpense: function (data) {
         var rec = {
-            id: Date.now(),
             name: data.name,
             amount: parseFloat(data.amount || 0),
             date: data.date || new Date().toISOString().split('T')[0],
             category: data.category || '',
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
-        if (!supabaseEnabled()) {
-            DATA.expenses.unshift(rec);
-            return Promise.resolve(rec);
-        }
-        return supabaseRequest('POST', SUPABASE.tables.expenses, '', rec, true)
-            .then(function (rows) { var saved = rows[0] || rec; DATA.expenses.unshift(saved); return saved; })
-            .catch(function () { DATA.expenses.unshift(rec); return rec; });
+
+        return supabaseRequest('POST', SUPABASE.tables.expenses, '', rec, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || rec;
+                DATA.expenses.unshift(saved);
+                return saved;
+            });
     },
-    deleteExpense: function (idx) {
-        var row = DATA.expenses[idx];
-        if (idx >= 0) DATA.expenses.splice(idx, 1);
-        if (!supabaseEnabled() || !row || row.id == null) return Promise.resolve({ success: true });
-        return supabaseRequest('DELETE', SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(row.id), null, false)
-            .then(function () { return { success: true }; })
-            .catch(function () { return { success: true }; });
+    deleteExpense: function (id) {
+        if (id == null || id === '') {
+            return Promise.reject(new Error('معرّف المصروف غير صالح.'));
+        }
+
+        return supabaseRequest('DELETE', SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'المصروف');
+                DATA.expenses = DATA.expenses.filter(function (x) { return String(x.id) !== String(id); });
+                return { success: true };
+            });
     },
 
     getEmployees: function () {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.employees);
-        return supabaseRequest('GET', SUPABASE.tables.employees, '', null, false)
-            .then(function (rows) { DATA.employees = Array.isArray(rows) ? rows : []; return DATA.employees; })
-            .catch(function () { return DATA.employees; });
+        return supabaseRequest('GET', SUPABASE.tables.employees, '', null, { returnRows: false })
+            .then(function (rows) {
+                DATA.employees = normalizeRows(rows);
+                return DATA.employees;
+            });
     },
     addEmployee: function (data) {
         var rec = {
-            id: Date.now(),
             name: data.name,
             phone: data.phone || '',
             email: data.email || '',
@@ -237,93 +650,262 @@ var API = {
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
         };
-        if (!supabaseEnabled()) {
-            DATA.employees.unshift(rec);
-            return Promise.resolve(rec);
-        }
-        return supabaseRequest('POST', SUPABASE.tables.employees, '', rec, true)
-            .then(function (rows) { var saved = rows[0] || rec; DATA.employees.unshift(saved); return saved; })
-            .catch(function () { DATA.employees.unshift(rec); return rec; });
+
+        return supabaseRequest('POST', SUPABASE.tables.employees, '', rec, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || rec;
+                DATA.employees.unshift(saved);
+                return saved;
+            });
     },
     deleteEmployee: function (id) {
-        DATA.employees = DATA.employees.filter(function (e) { return String(e.id) !== String(id); });
-        if (!supabaseEnabled()) return Promise.resolve({ success: true });
-        return supabaseRequest('DELETE', SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), null, false)
-            .then(function () { return { success: true }; })
-            .catch(function () { return { success: true }; });
+        return supabaseRequest('DELETE', SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+            .then(function (rows) {
+                ensureDeleteAffected(rows, 'الموظف');
+                DATA.employees = DATA.employees.filter(function (e) { return String(e.id) !== String(id); });
+                return { success: true };
+            });
     },
     updateEmployee: function (id, data) {
-        var e = DATA.employees.find(function (x) { return String(x.id) === String(id); });
-        if (e) Object.assign(e, data);
-        if (!supabaseEnabled()) return Promise.resolve(e || data);
-        return supabaseRequest('PATCH', SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), data, true)
-            .then(function (rows) { return rows[0] || e || data; })
-            .catch(function () { return e || data; });
+        return supabaseRequest('PATCH', SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), data, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || data;
+                var idx = DATA.employees.findIndex(function (x) { return String(x.id) === String(id); });
+                if (idx !== -1) DATA.employees[idx] = Object.assign({}, DATA.employees[idx], saved);
+                return saved;
+            });
     },
 
     getPayments: function (filters) {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.payments);
-        return supabaseRequest('GET', SUPABASE.tables.payments, toQuery(filters), null, false)
-            .then(function (rows) { DATA.payments = Array.isArray(rows) ? rows : []; return DATA.payments; })
-            .catch(function () { return DATA.payments; });
+        return supabaseRequest('GET', SUPABASE.tables.payments, toQuery(filters), null, { returnRows: false })
+            .then(function (rows) {
+                DATA.payments = normalizeRows(rows);
+                return DATA.payments;
+            });
     },
 
     getDebts: function (filters) {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.debts);
-        return supabaseRequest('GET', SUPABASE.tables.debts, toQuery(filters), null, false)
-            .then(function (rows) { DATA.debts = Array.isArray(rows) ? rows : []; return DATA.debts; })
-            .catch(function () { return DATA.debts; });
+        return supabaseRequest('GET', SUPABASE.tables.debts, toQuery(filters), null, { returnRows: false })
+            .then(function (rows) {
+                DATA.debts = normalizeRows(rows);
+                return DATA.debts;
+            });
     },
 
     getDefinitions: function () {
-        if (!supabaseEnabled()) return Promise.resolve(DATA.definitions);
-        return supabaseRequest('GET', SUPABASE.tables.definitions, '', null, false)
-            .then(function (rows) { DATA.definitions = Array.isArray(rows) ? rows : []; return DATA.definitions; })
-            .catch(function () { return DATA.definitions; });
+        return supabaseRequest('GET', SUPABASE.tables.definitions, '', null, { returnRows: false })
+            .then(function (rows) {
+                DATA.definitions = normalizeRows(rows);
+                return DATA.definitions;
+            });
     },
 
     getSettings: function () {
-        return Promise.resolve({
-            gymName: localStorage.getItem('setting_gymName') || 'Step Fitness Gym',
-            gymPhone: localStorage.getItem('setting_gymPhone') || '077-000-0000',
-            gymAddress: localStorage.getItem('setting_gymAddress') || 'المزار الجنوبي',
-            nightMode: localStorage.getItem('setting_nightMode') === 'true',
-            language: localStorage.getItem('setting_language') || 'ar',
-            smsEnabled: localStorage.getItem('setting_smsEnabled') !== 'false',
-            autoLogoutMin: parseInt(localStorage.getItem('setting_autoLogout'), 10) || 30
-        });
+        return supabaseRequest('GET', SUPABASE.tables.settings, '', null, { returnRows: false })
+            .then(function (rows) { return settingsFromRows(rows); });
     },
     updateSetting: function (key, value) {
-        localStorage.setItem('setting_' + key, value);
-        return Promise.resolve({ success: true });
+        return upsertSetting(key, value).then(function () { return { success: true }; });
     },
 
-    login: function (email) {
-        localStorage.setItem('auth_token', 'placeholder_token_' + Date.now());
-        return Promise.resolve({ success: true, user: { name: 'سلام اليونس', email: email } });
+    getUsers: function () {
+        return supabaseRequest('GET', SUPABASE.tables.users, '', null, { returnRows: false })
+            .then(function (rows) {
+                DATA.users = usersFromRows(rows);
+                return DATA.users;
+            });
+    },
+    ensureSuperuser: function () {
+        return API.getUsers().then(function (users) {
+            var email = normalizeUserEmail(SUPERUSER_EMAIL);
+            var found = users.find(function (u) { return normalizeUserEmail(u.email) === email; });
+
+            if (!found) {
+                var rec = {
+                    name: 'Superuser',
+                    email: email,
+                    password: SUPERUSER_PASSWORD,
+                    role: 'superuser',
+                    status: 'active',
+                    createdAt: new Date().toISOString(),
+                    lastLogin: ''
+                };
+
+                return supabaseRequest('POST', SUPABASE.tables.users, '', rec, { returnRows: true })
+                    .then(function () {
+                        return API.getUsers();
+                    });
+            }
+
+            if (found.role !== 'superuser' || found.status !== 'active' || found.password !== SUPERUSER_PASSWORD) {
+                return supabaseRequest(
+                    'PATCH',
+                    SUPABASE.tables.users,
+                    '&id=eq.' + encodeURIComponent(found.id),
+                    { role: 'superuser', status: 'active', password: SUPERUSER_PASSWORD },
+                    { returnRows: false }
+                ).then(function () {
+                    return API.getUsers();
+                });
+            }
+
+            return users;
+        });
+    },
+    createUser: function (data) {
+        var currentUser = state && state.currentUser ? state.currentUser : null;
+        if (!currentUser || String(currentUser.role || '').toLowerCase() !== 'superuser') {
+            return Promise.reject(new Error('فقط المشرف العام يمكنه إنشاء مستخدمين.'));
+        }
+
+        var email = normalizeUserEmail(data && data.email);
+        var password = String(data && data.password || '');
+        if (!email || email.indexOf('@') === -1) {
+            return Promise.reject(new Error('البريد الإلكتروني غير صالح.'));
+        }
+        if (!password || password.length < 6) {
+            return Promise.reject(new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.'));
+        }
+
+        return API.getUsers().then(function (users) {
+            var exists = users.some(function (u) { return normalizeUserEmail(u.email) === email; });
+            if (exists) {
+                throw new Error('البريد الإلكتروني مستخدم بالفعل.');
+            }
+
+            var rec = {
+                name: String(data.name || email),
+                email: email,
+                password: password,
+                role: String(data.role || 'staff').toLowerCase(),
+                status: String(data.status || 'active').toLowerCase(),
+                createdAt: new Date().toISOString(),
+                lastLogin: ''
+            };
+
+            return supabaseRequest('POST', SUPABASE.tables.users, '', rec, { returnRows: true })
+                .then(function () {
+                    return API.getUsers();
+                });
+        });
+    },
+    deleteUser: function (id) {
+        var currentUser = state && state.currentUser ? state.currentUser : null;
+        if (!currentUser || String(currentUser.role || '').toLowerCase() !== 'superuser') {
+            return Promise.reject(new Error('فقط المشرف العام يمكنه حذف المستخدمين.'));
+        }
+
+        return API.getUsers().then(function (users) {
+            var target = users.find(function (u) { return String(u.id) === String(id); });
+            if (!target) {
+                throw new Error('المستخدم غير موجود.');
+            }
+            if (normalizeUserEmail(target.email) === SUPERUSER_EMAIL) {
+                throw new Error('لا يمكن حذف حساب المشرف العام.');
+            }
+
+            return supabaseRequest('DELETE', SUPABASE.tables.users, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+                .then(function (rows) {
+                    ensureDeleteAffected(rows, 'المستخدم');
+                    DATA.users = DATA.users.filter(function (u) { return String(u.id) !== String(id); });
+                    return { success: true };
+                });
+        });
+    },
+    validateSessionUser: function (sessionUser) {
+        if (!sessionUser || !sessionUser.email) return Promise.resolve(null);
+
+        return API.getUsers().then(function (users) {
+            var email = normalizeUserEmail(sessionUser.email);
+            var found = users.find(function (u) { return normalizeUserEmail(u.email) === email; });
+            if (!found || found.status === 'frozen') return null;
+            return toPublicUser(found);
+        });
+    },
+    login: function (email, password) {
+        var normalizedEmail = normalizeUserEmail(email);
+        var pass = String(password || '');
+
+        return API.ensureSuperuser().then(function () {
+            return API.getUsers();
+        }).then(function (users) {
+            var found = users.find(function (u) {
+                return normalizeUserEmail(u.email) === normalizedEmail && String(u.password || '') === pass;
+            });
+
+            if (!found) {
+                throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+            }
+            if (found.status === 'frozen') {
+                throw new Error('هذا الحساب مجمّد.');
+            }
+
+            var loginTime = new Date().toISOString();
+            return supabaseRequest(
+                'PATCH',
+                SUPABASE.tables.users,
+                '&id=eq.' + encodeURIComponent(found.id),
+                { lastLogin: loginTime },
+                { returnRows: false }
+            ).catch(function () {
+                return [];
+            }).then(function () {
+                found.lastLogin = loginTime;
+                return { success: true, user: toPublicUser(found) };
+            });
+        });
     },
     logout: function () {
-        localStorage.removeItem('auth_token');
         return Promise.resolve({ success: true });
     },
 
     getDashboardStats: function () {
+        var activeSubscribers = DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }).length;
+        var totalSubscribers = DATA.subscribers.length;
+        var totalEmployees = DATA.employees.length;
+        var totalSubscriptions = DATA.membershipTypes.length;
+        var expenses = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+        var credits = DATA.payments.reduce(function (sum, p) {
+            if (String(p.moveType || 'دائن') === 'دائن') return sum + Number(p.amount || 0);
+            return sum;
+        }, 0);
+        var budget = credits - expenses;
+        var debts = DATA.debts.reduce(function (sum, d) { return sum + Number(d.amount || 0); }, 0);
+        var today = new Date().toISOString().split('T')[0];
+        var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
+
         return Promise.resolve({
-            activeSubscribers: DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }).length,
-            totalSubscribers: DATA.subscribers.length,
-            totalSubscriptions: 38,
-            totalEmployees: DATA.employees.length,
-            budget: 72.00,
-            expenses: 279.00,
-            todayVisits: 5,
-            debts: 45.00
+            activeSubscribers: activeSubscribers,
+            totalSubscribers: totalSubscribers,
+            totalSubscriptions: totalSubscriptions,
+            totalEmployees: totalEmployees,
+            budget: budget,
+            expenses: expenses,
+            todayVisits: todayVisits,
+            debts: debts
         });
     },
 
-    renewSubscription: function () {
-        return Promise.resolve({ success: true, message: 'تم تجديد الاشتراك بنجاح' });
+    renewSubscription: function (data) {
+        var rec = {
+            subId: Number(data.subId || 0),
+            source: 'إشتراك',
+            desc: '(' + String(data.from || '') + ' - ' + String(data.to || '') + ')',
+            amount: Number(data.paid || 0),
+            type: 'نقدي',
+            moveType: 'دائن',
+            date: new Date().toISOString().replace('T', ' ').substring(0, 19),
+            by: 'system'
+        };
+
+        return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true })
+            .then(function () {
+                return API.getPayments().then(function () {
+                    return { success: true, message: 'تم تجديد الاشتراك بنجاح' };
+                });
+            });
     },
-    addSubscription: function () {
-        return Promise.resolve({ success: true, message: 'تم إضافة الاشتراك بنجاح' });
+    addSubscription: function (data) {
+        return API.renewSubscription(data || {});
     }
 };
