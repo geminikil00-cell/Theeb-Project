@@ -112,16 +112,35 @@ function showLoginScreen() {
     root.style.display = 'block';
     layout.style.display = 'none';
 
-    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit">دخول</button></form><div class="auth-hint">الحساب الافتراضي للمشرف العام:<br />superuser@stepfitness.com</div></div></div></div>';
+    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit" id="loginSubmitBtn">دخول</button></form><div class="auth-hint">الحساب الافتراضي للمشرف العام:<br />superuser@stepfitness.com</div></div></div></div>';
 
     var form = document.getElementById('loginForm');
     if (form) {
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            var email = document.getElementById('loginEmail').value;
-            var password = document.getElementById('loginPassword').value;
+            var emailInput = document.getElementById('loginEmail');
+            var passwordInput = document.getElementById('loginPassword');
+            var submitBtn = document.getElementById('loginSubmitBtn');
 
-            API.login(email, password)
+            var email = emailInput ? String(emailInput.value || '').trim() : '';
+            var password = passwordInput ? String(passwordInput.value || '') : '';
+
+            if (!email || !password) {
+                showToast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'error');
+                return;
+            }
+
+            if (!API || typeof API.login !== 'function') {
+                showToast('تعذر تهيئة تسجيل الدخول. أعد تحميل الصفحة.', 'error');
+                return;
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = '...جاري الدخول';
+            }
+
+            Promise.resolve(API.login(email, password))
                 .then(function (res) {
                     if (!res || !res.user) throw new Error('تعذر تسجيل الدخول');
                     setCurrentUser(res.user);
@@ -130,6 +149,12 @@ function showLoginScreen() {
                 })
                 .catch(function (err) {
                     handleApiError(err);
+                })
+                .finally(function () {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'دخول';
+                    }
                 });
         });
     }
