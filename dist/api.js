@@ -494,6 +494,41 @@ function getMembershipNameById(id) {
     return found ? String(found.name || '') : '';
 }
 
+function getMembershipById(id) {
+    return normalizeRows(DATA.membershipTypes).find(function (m) { return String(m.id) === String(id); }) || null;
+}
+
+function toMoney(v) {
+    var n = Number(v);
+    return isNaN(n) ? 0 : n;
+}
+
+function addMonthsToDate(date, months) {
+    var d = new Date(date.getTime());
+    d.setMonth(d.getMonth() + Math.max(1, Number(months || 1)));
+    return d;
+}
+
+function resolveSubscriptionDates(fromValue, toValue, membership) {
+    var fromDate = parseDateOnly(fromValue) || todayDateOnly();
+    var toDate = parseDateOnly(toValue);
+    if (!toDate) {
+        toDate = addMonthsToDate(fromDate, membership ? membership.months : 1);
+    }
+    if (toDate.getTime() < fromDate.getTime()) {
+        toDate = addMonthsToDate(fromDate, membership ? membership.months : 1);
+    }
+    return { fromDate: fromDate, toDate: toDate };
+}
+
+function resolveSubscriptionAmounts(data, membership) {
+    var baseFee = toMoney(membership && membership.price != null ? membership.price : data.fee);
+    var paid = toMoney(data.paid);
+    if (paid < 0) paid = 0;
+    var remaining = Math.max(baseFee - paid, 0);
+    return { fee: baseFee, paid: paid, remaining: remaining };
+}
+
 function findLatestSubscription(subscriberId) {
     var rows = normalizeRows(DATA.subscriptions).filter(function (s) {
         return String(s.subscriber_id || s.subId || '') === String(subscriberId || '');
@@ -520,6 +555,9 @@ function applySubscriberStateFromSubscriptions() {
             var toDate = parseDateOnly(latest.to_date || latest.to || latest.subscription_to);
             var fromDate = parseDateOnly(latest.from_date || latest.from || latest.subscription_from);
             var isFrozenManual = latest.is_frozen_manual === true || latest.is_frozen_manual === 'true';
+            var fee = toMoney(latest.fee);
+            var paid = toMoney(latest.paid);
+            var remaining = Math.max(fee - paid, 0);
             
             if (isFrozenManual) {
                 sub.status = 'مجمد';
@@ -536,12 +574,22 @@ function applySubscriberStateFromSubscriptions() {
             }
             
             sub.membership = String(latest.membership_name || latest.membership || getMembershipNameById(latest.membership_id) || '');
+            sub.membership_price = fee;
+            sub.subscription_fee = fee;
+            sub.paid = paid;
+            sub.remaining = remaining;
+            sub.debt = remaining;
             sub.subscription_from = formatYmd(fromDate);
             sub.subscription_to = formatYmd(toDate);
             if (sub.subscription_from) sub.date = sub.subscription_from;
         } else {
             sub.status = 'غير فعال';
             sub.subs = 0;
+            sub.membership_price = 0;
+            sub.subscription_fee = 0;
+            sub.paid = 0;
+            sub.remaining = 0;
+            sub.debt = 0;
         }
 
         return sub;
@@ -602,12 +650,20 @@ var API = {
             subs: 1
         };
 
+        var membershipId = data.membershipId ? Number(data.membershipId) : null;
+        var membership = membershipId ? getMembershipById(membershipId) : null;
+        if (!membershipId || !membership) {
+            return Promise.reject(new Error('يرجى اختيار نوع العضوية.'));
+        }
+
+        var dates = resolveSubscriptionDates(data.from, data.to, membership);
+        var amounts = resolveSubscriptionAmounts(data, membership);
+
         return supabaseRequest('POST', SUPABASE.tables.subscribers, '', rec, { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
-                var fromDate = data.from || new Date().toISOString().split('T')[0];
-                var toDate = data.to || fromDate;
-                var membershipId = data.membershipId ? Number(data.membershipId) : null;
+                var fromDate = formatYmd(dates.fromDate);
+                var toDate = formatYmd(dates.toDate);
                 var subscriptionRec = {
                     subscriber_id: saved.id,
                     subscriber_name: saved.name,
@@ -615,20 +671,20 @@ var API = {
                     membership_name: getMembershipNameById(membershipId),
                     from_date: fromDate,
                     to_date: toDate,
-                    fee: Number(data.fee || 0),
-                    paid: Number(data.paid || 0),
+                    fee: amounts.fee,
+                    paid: amounts.paid,
                     status: 'فعال'
                 };
 
                 return supabaseRequest('POST', SUPABASE.tables.subscriptions, '', subscriptionRec, { returnRows: true })
                     .then(function () {
-                        if (Number(data.paid || 0) > 0) {
+                        if (amounts.paid > 0) {
                             var payRec = {
                                 subId: saved.id,
                                 name: saved.name,
                                 source: 'إشتراك',
                                 desc: '(' + fromDate + ' - ' + toDate + ')',
-                                amount: Number(data.paid || 0),
+                                amount: amounts.paid,
                                 type: 'نقدي',
                                 moveType: 'دائن',
                                 date: new Date().toISOString().replace('T', ' ').substring(0, 19),
@@ -1027,10 +1083,16 @@ var API = {
 
     renewSubscription: function (data) {
         var subId = Number(data.subId || 0);
-        var fromDate = data.from || new Date().toISOString().split('T')[0];
-        var toDate = data.to || fromDate;
         var subscriber = normalizeRows(DATA.subscribers).find(function (s) { return String(s.id) === String(subId); });
         var membershipId = data.membId ? Number(data.membId) : null;
+        var membership = membershipId ? getMembershipById(membershipId) : null;
+        if (!membershipId || !membership) {
+            return Promise.reject(new Error('يرجى اختيار نوع العضوية.'));
+        }
+        var dates = resolveSubscriptionDates(data.from, data.to, membership);
+        var fromDate = formatYmd(dates.fromDate);
+        var toDate = formatYmd(dates.toDate);
+        var amounts = resolveSubscriptionAmounts(data, membership);
 
         var subscriptionRec = {
             subscriber_id: subId,
@@ -1039,8 +1101,8 @@ var API = {
             membership_name: getMembershipNameById(membershipId),
             from_date: fromDate,
             to_date: toDate,
-            fee: Number(data.fee || 0),
-            paid: Number(data.paid || 0),
+            fee: amounts.fee,
+            paid: amounts.paid,
             status: 'فعال'
         };
 
@@ -1049,7 +1111,7 @@ var API = {
             name: subscriber ? String(subscriber.name || '') : '',
             source: 'إشتراك',
             desc: '(' + String(fromDate || '') + ' - ' + String(toDate || '') + ')',
-            amount: Number(data.paid || 0),
+            amount: amounts.paid,
             type: 'نقدي',
             moveType: 'دائن',
             date: new Date().toISOString().replace('T', ' ').substring(0, 19),
@@ -1058,7 +1120,10 @@ var API = {
 
         return supabaseRequest('POST', SUPABASE.tables.subscriptions, '', subscriptionRec, { returnRows: true })
             .then(function () {
-                return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true });
+                if (amounts.paid > 0) {
+                    return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true });
+                }
+                return [];
             })
             .then(function () {
                 return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]).then(function () {

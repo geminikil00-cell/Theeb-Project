@@ -279,9 +279,20 @@ function renderReportSubscriptions() {
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }]);
     html += filterBar([{ type: 'select', placeholder: 'العضوية', optKey: 'membership' }, { type: 'date', placeholder: 'التاريخ' }, { type: 'text', placeholder: 'إبحث عن ...' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
-    html += '<div class="summary-row"><span class="summary-blue">سعر الإشتراكات : 70.00</span> | <span class="summary-green">المبلغ المدفوع : 50.00</span> | <span class="summary-red">المبلغ المتبقي : 20.00</span></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers, pageFilters);
+    var totalFee = 0;
+    var totalPaid = 0;
+    var totalRemaining = 0;
+    rows.forEach(function (r) {
+        var fee = Number(r.subscription_fee != null ? r.subscription_fee : r.membership_price || 0);
+        var paid = Number(r.paid || 0);
+        var remaining = Math.max(fee - paid, 0);
+        totalFee += fee;
+        totalPaid += paid;
+        totalRemaining += remaining;
+    });
+    html += '<div class="summary-row"><span class="summary-blue">سعر الإشتراكات : ' + totalFee.toFixed(2) + '</span> | <span class="summary-green">المبلغ المدفوع : ' + totalPaid.toFixed(2) + '</span> | <span class="summary-red">المبلغ المتبقي : ' + totalRemaining.toFixed(2) + '</span></div>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     rows.slice(0, 100).forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '1999-07-12') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
@@ -303,19 +314,59 @@ function renderReportFrozenSubscriptions() {
 
 function renderReportMemberships() {
     var pageFilters = getPageFilters();
-    var membershipTotal = DATA.membershipTypes.reduce(function (sum, m) { return sum + Number(m.price || 0); }, 0);
-
     var html = '<h2 class="page-title">تقرير العضويات</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'إختر العضوية', optKey: 'membership' }, { type: 'select', placeholder: 'حالة الإشتراك', optKey: 'subStatus' }]);
     html += filterBar([{ type: 'date', placeholder: 'التاريخ' }, { type: 'select', placeholder: 'سعر الاشتراك = سعر العضوية؟', optKey: 'priceSame' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
-    html += '<div class="summary-row"><span class="summary-green">سعر العضوية : ' + membershipTotal.toFixed(2) + '</span> | <span class="summary-blue">سعر الاشتراك : ' + membershipTotal.toFixed(2) + '</span> | <span class="summary-green">المبلغ المدفوع : ' + membershipTotal.toFixed(2) + '</span> | <span class="summary-red">المبلغ المتبقي : 0.00</span></div>';
+
+    var subscriberMap = {};
+    normalizeRows(DATA.subscribers).forEach(function (s) { subscriberMap[String(s.id)] = s; });
+
+    var rows = normalizeRows(DATA.subscriptions).map(function (sub) {
+        var sid = String(sub.subscriber_id || sub.subId || '');
+        var person = subscriberMap[sid] || {};
+        var fee = Number(sub.fee || 0);
+        var paid = Number(sub.paid || 0);
+        var membershipType = normalizeRows(DATA.membershipTypes).find(function (m) {
+            return String(m.id) === String(sub.membership_id || '') || normalizeText(m.name) === normalizeText(sub.membership_name || '');
+        }) || null;
+        var membershipBasePrice = Number(membershipType ? membershipType.price : fee || 0);
+        return {
+            id: sub.id,
+            subscriberId: sid,
+            name: sub.subscriber_name || person.name || '',
+            phone: person.phone || '',
+            addr: person.addr || '',
+            gender: person.gender || '',
+            status: person.status || '',
+            membership: sub.membership_name || person.membership || '',
+            membership_price: membershipBasePrice,
+            subscription_fee: fee,
+            paid: paid,
+            remaining: Math.max(fee - paid, 0),
+            debt: Math.max(fee - paid, 0),
+            subscription_from: sub.from_date || sub.from || '',
+            subscription_to: sub.to_date || sub.to || ''
+        };
+    });
+
+    rows = applySubscribersFilters(rows, pageFilters);
+
+    var membershipTotal = 0;
+    var paidTotal = 0;
+    var remainingTotal = 0;
+    rows.forEach(function (r) {
+        membershipTotal += Number(r.subscription_fee || 0);
+        paidTotal += Number(r.paid || 0);
+        remainingTotal += Number(r.remaining || 0);
+    });
+
+    html += '<div class="summary-row"><span class="summary-green">سعر العضوية : ' + membershipTotal.toFixed(2) + '</span> | <span class="summary-blue">سعر الاشتراك : ' + membershipTotal.toFixed(2) + '</span> | <span class="summary-green">المبلغ المدفوع : ' + paidTotal.toFixed(2) + '</span> | <span class="summary-red">المبلغ المتبقي : ' + remainingTotal.toFixed(2) + '</span></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>إسم العضوية</th><th>سعر العضوية</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th><th>تاريخ الإشتراك</th></tr></thead><tbody>';
-    var rows = applySubscribersFilters(DATA.subscribers, pageFilters);
     rows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        var membershipPrice = Number(r.membership_price || 0);
-        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.membership || '') + '</td><td>' + membershipPrice.toFixed(2) + '</td><td>' + membershipPrice.toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td></tr>';
+        var membershipPrice = Number(r.membership_price || r.subscription_fee || 0);
+        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.membership || '') + '</td><td>' + membershipPrice.toFixed(2) + '</td><td>' + Number(r.subscription_fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;

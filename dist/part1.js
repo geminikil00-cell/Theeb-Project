@@ -133,6 +133,11 @@ function getSubscriberDebt(name) {
     DATA.debts.forEach(function (d) {
         if (normalizeText(d.name) === normalizeText(name)) total += Number(d.amount || 0);
     });
+    var latest = getSubscriberLastSubscription(name);
+    if (latest) {
+        var subscriptionDebt = Math.max(Number(latest.fee || 0) - Number(latest.paid || 0), 0);
+        total = Math.max(total, subscriptionDebt);
+    }
     return total;
 }
 
@@ -156,6 +161,10 @@ function applySubscribersFilters(rows, filters) {
     return rows.filter(function (r) {
         if (f.gender && f.gender !== 'الكل' && normalizeText(r.gender) !== normalizeText(f.gender)) return false;
         if (f.status && f.status !== 'الكل' && normalizeText(r.status) !== normalizeText(f.status)) return false;
+        if (f.subStatus && f.subStatus !== 'الكل') {
+            var wanted = f.subStatus === 'منتهي' ? 'غير فعال' : f.subStatus;
+            if (normalizeText(r.status) !== normalizeText(wanted)) return false;
+        }
         if (f.subscriber && f.subscriber !== 'الكل' && normalizeText(r.name) !== normalizeText(f.subscriber)) return false;
         if (f.hasPhone && f.hasPhone !== 'الكل') {
             var hasPhone = isValidJordanPhone(r.phone);
@@ -176,6 +185,12 @@ function applySubscribersFilters(rows, filters) {
                 membershipName = ls ? String(ls.membership_name || ls.membership || '') : '';
             }
             if (normalizeText(membershipName) !== normalizeText(f.membership)) return false;
+        }
+        if (f.priceSame && f.priceSame !== 'الكل') {
+            var membershipPrice = Number(r.membership_price || 0);
+            var subscriptionPrice = Number(r.subscription_fee != null ? r.subscription_fee : r.membership_price || 0);
+            var same = Math.abs(membershipPrice - subscriptionPrice) < 0.0001;
+            if ((f.priceSame === 'نعم' && !same) || (f.priceSame === 'لا' && same)) return false;
         }
         if (dateFilter) {
             var rowDate = parseDateSafe(r.birthDate || r.date || r.subscription_to || r.subscription_from);
@@ -244,6 +259,29 @@ function openAddSubscriberModal() {
     body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="mf_fee" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="mf_paid" value="0" /></div></div>';
     var footer = '<button class="btn-save" id="mf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة مشترك واشتراك', body, footer);
+    var membSelect = document.getElementById('mf_membership');
+    var feeInput = document.getElementById('mf_fee');
+    var fromInput = document.getElementById('mf_from');
+    var toInput = document.getElementById('mf_to');
+
+    function syncAddFormFromMembership() {
+        var selectedId = String(membSelect.value || '');
+        var selected = DATA.membershipTypes.find(function (m) { return String(m.id) === selectedId; }) || null;
+        if (!selected) return;
+        feeInput.value = Number(selected.price || 0);
+        if (fromInput.value && !toInput.value) {
+            var fromDate = parseDateSafe(fromInput.value);
+            if (fromDate) {
+                fromDate.setMonth(fromDate.getMonth() + Math.max(1, Number(selected.months || 1)));
+                toInput.value = toYmd(fromDate);
+            }
+        }
+    }
+
+    membSelect.onchange = syncAddFormFromMembership;
+    fromInput.onchange = syncAddFormFromMembership;
+    syncAddFormFromMembership();
+
     document.getElementById('mf_save').onclick = function () {
         var name = document.getElementById('mf_name').value.trim();
         var phone = document.getElementById('mf_phone').value.trim();
@@ -252,6 +290,12 @@ function openAddSubscriberModal() {
         var finalAddress = city + (addrDetails ? ' - ' + addrDetails : '');
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
         if (!isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
+        var membershipId = document.getElementById('mf_membership').value;
+        if (!membershipId) { showToast('يرجى اختيار نوع العضوية', 'error'); return; }
+        var fee = Number(document.getElementById('mf_fee').value || 0);
+        var paid = Number(document.getElementById('mf_paid').value || 0);
+        if (fee <= 0) { showToast('سعر الاشتراك يجب أن يكون أكبر من صفر', 'error'); return; }
+        if (paid < 0) { showToast('المبلغ المدفوع لا يمكن أن يكون سالباً', 'error'); return; }
         runApiAction(function () {
             return API.addSubscriber({
                 name: name,
@@ -260,11 +304,11 @@ function openAddSubscriberModal() {
                 city: city,
                 address_details: addrDetails,
                 addr: finalAddress,
-                membershipId: document.getElementById('mf_membership').value,
+                membershipId: membershipId,
                 from: document.getElementById('mf_from').value,
                 to: document.getElementById('mf_to').value,
-                fee: document.getElementById('mf_fee').value,
-                paid: document.getElementById('mf_paid').value
+                fee: fee,
+                paid: paid
             });
         }, function () {
             showToast('تم إضافة المشترك بنجاح', 'success');
@@ -283,9 +327,36 @@ function openRenewModal() {
     body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="rf_fee" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="rf_paid" value="0" /></div></div>';
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
+    var renewMembSelect = document.getElementById('rf_memb');
+    var renewFeeInput = document.getElementById('rf_fee');
+    var renewFromInput = document.getElementById('rf_from');
+    var renewToInput = document.getElementById('rf_to');
+
+    function syncRenewFormFromMembership() {
+        var selectedId = String(renewMembSelect.value || '');
+        var selected = DATA.membershipTypes.find(function (m) { return String(m.id) === selectedId; }) || null;
+        if (!selected) return;
+        renewFeeInput.value = Number(selected.price || 0);
+        if (renewFromInput.value && !renewToInput.value) {
+            var fromDate = parseDateSafe(renewFromInput.value);
+            if (fromDate) {
+                fromDate.setMonth(fromDate.getMonth() + Math.max(1, Number(selected.months || 1)));
+                renewToInput.value = toYmd(fromDate);
+            }
+        }
+    }
+
+    renewMembSelect.onchange = syncRenewFormFromMembership;
+    renewFromInput.onchange = syncRenewFormFromMembership;
+    syncRenewFormFromMembership();
+
     document.getElementById('rf_save').onclick = function () {
+        var fee = Number(document.getElementById('rf_fee').value || 0);
+        var paid = Number(document.getElementById('rf_paid').value || 0);
+        if (fee <= 0) { showToast('سعر الاشتراك يجب أن يكون أكبر من صفر', 'error'); return; }
+        if (paid < 0) { showToast('المبلغ المدفوع لا يمكن أن يكون سالباً', 'error'); return; }
         runApiAction(function () {
-            return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: document.getElementById('rf_fee').value, paid: document.getElementById('rf_paid').value });
+            return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: fee, paid: paid });
         }, function () {
             showToast('تم تجديد الاشتراك بنجاح', 'success');
             closeModal();
