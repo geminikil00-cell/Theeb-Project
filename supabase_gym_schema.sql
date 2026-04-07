@@ -149,3 +149,25 @@ create policy definitions_anon_all on public.definitions for all to anon using (
 
 drop policy if exists app_settings_anon_all on public.app_settings;
 create policy app_settings_anon_all on public.app_settings for all to anon using (true) with check (true);
+
+-- Grant table and sequence permissions required by PostgREST roles.
+grant usage on schema public to anon, authenticated;
+
+grant all on table public.subscribers to anon, authenticated;
+grant all on table public.checkins to anon, authenticated;
+grant all on table public.membership_types to anon, authenticated;
+grant all on table public.expenses to anon, authenticated;
+grant all on table public.employees to anon, authenticated;
+grant all on table public.payments to anon, authenticated;
+grant all on table public.debts to anon, authenticated;
+grant all on table public.definitions to anon, authenticated;
+grant all on table public.app_settings to anon, authenticated;
+
+grant usage, select on sequence public.subscribers_id_seq to anon, authenticated;
+grant usage, select on sequence public.checkins_id_seq to anon, authenticated;
+grant usage, select on sequence public.membership_types_id_seq to anon, authenticated;
+grant usage, select on sequence public.expenses_id_seq to anon, authenticated;
+grant usage, select on sequence public.employees_id_seq to anon, authenticated;
+grant usage, select on sequence public.payments_id_seq to anon, authenticated;
+grant usage, select on sequence public.debts_id_seq to anon, authenticated;
+grant usage, select on sequence public.definitions_id_seq to anon, authenticated;
