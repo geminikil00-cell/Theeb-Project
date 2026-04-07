@@ -130,7 +130,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   const response = await readFileFromDist(requestUrl.pathname);
-  res.writeHead(response.statusCode, { "Content-Type": response.contentType });
+  res.writeHead(response.statusCode, { "Content-Type": response.contentType, "Cache-Control": "no-store" });
   res.end(method === "HEAD" ? undefined : response.body);
 });
 

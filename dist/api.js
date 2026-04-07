@@ -1,5 +1,19 @@
 // ============= API SERVICE LAYER (Supabase Only) =============
 
+var FALLBACK_ENV = {
+    SUPABASE_URL: 'https://yqmgjxvsuccizgpweuqd.supabase.co',
+    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlxbWdqeHZzdWNjaXpncHdldXFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAyMTI1MjgsImV4cCI6MjA4NTc4ODUyOH0.sP1CT5JhhmxVw16NwVYoWomahIoL0j8iDIzgNxXmWl0',
+    SUPABASE_TABLE_SUBSCRIBERS: 'subscribers',
+    SUPABASE_TABLE_CHECKINS: 'checkins',
+    SUPABASE_TABLE_MEMBERSHIPS: 'membership_types',
+    SUPABASE_TABLE_EXPENSES: 'expenses',
+    SUPABASE_TABLE_EMPLOYEES: 'employees',
+    SUPABASE_TABLE_PAYMENTS: 'payments',
+    SUPABASE_TABLE_DEBTS: 'debts',
+    SUPABASE_TABLE_DEFINITIONS: 'definitions',
+    SUPABASE_TABLE_SETTINGS: 'app_settings'
+};
+
 function safeTableName(v, fallback) {
     var raw = String(v || fallback || '').trim();
     return /^[a-zA-Z0-9_]+$/.test(raw) ? raw : fallback;
@@ -22,8 +36,10 @@ var SUPABASE = {
 };
 
 function runtimeEnv() {
-    if (typeof window !== 'undefined' && window.__ENV__) return window.__ENV__;
-    return {};
+    if (typeof window !== 'undefined' && window.__ENV__) {
+        return Object.assign({}, FALLBACK_ENV, window.__ENV__);
+    }
+    return Object.assign({}, FALLBACK_ENV);
 }
 
 function refreshSupabaseConfig() {
@@ -79,7 +95,7 @@ function ensureSupabaseConfigured() {
     return tryLoadEnvFromServer().then(function () {
         refreshSupabaseConfig();
         if (!SUPABASE.url || !SUPABASE.anonKey) {
-            throw new Error('Supabase is not configured. Check SUPABASE_URL and SUPABASE_ANON_KEY in .env.');
+            throw new Error('Supabase configuration could not be resolved at runtime.');
         }
     });
 }
