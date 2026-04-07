@@ -1,81 +1,30 @@
 // ============= GLOBAL STATE =============
-var state = { currentPage: 'home', charts: [] };
+var state = {
+    currentPage: 'home',
+    charts: [],
+    settings: {
+        nightMode: false,
+        gymName: '',
+        gymPhone: '',
+        gymAddress: '',
+        language: 'ar',
+        smsEnabled: true,
+        autoLogout: '30'
+    }
+};
 
-// ============= SAMPLE DATA =============
+// ============= APP DATA CACHE =============
 var DATA = {
-    memberships: [
-        { id: 1, name: 'غدير القصير', phone: '0791839104', from: '2026-03-03', to: '2026-04-04', fee: 10, paid: 0, left: null },
-        { id: 2, name: 'رغدا العيسمي', phone: '0788081032', from: '2026-03-05', to: '2026-04-05', fee: 20, paid: 20, left: null }
-    ],
-    visits: [
-        { id: 1, name: 'عبير نادر', phone: '0798597940', from: '2026-03-11', to: '2026-04-11', fee: 15, paid: 15, left: 2 },
-        { id: 2, name: 'لورا ابو عاشي', phone: '0791033083', from: '2026-03-10', to: '2026-04-10', fee: 15, paid: 15, left: 1 },
-        { id: 3, name: 'غرام عامر', phone: '—', from: '2026-03-09', to: '2026-04-09', fee: 15, paid: 15, left: 1 },
-        { id: 4, name: 'سهاد العكري', phone: '—', from: '2026-03-09', to: '2026-04-10', fee: 20, paid: 20, left: 3 },
-        { id: 5, name: 'سوسن قرباغ', phone: '', from: '2026-03-08', to: '2026-04-09', fee: 15, paid: 15, left: 1 },
-        { id: 6, name: 'ايه + اكرام', phone: '', from: '2026-03-08', to: '2026-04-09', fee: 20, paid: 20, left: 2 },
-        { id: 7, name: 'اسراء ابو لطيف', phone: '0780882016', from: '2026-03-08', to: '2026-04-08', fee: 15, paid: 15, left: 1 },
-        { id: 8, name: 'رهام اسعيد', phone: '0776865713', from: '2026-03-03', to: '2026-04-04', fee: 10, paid: 10, left: 2 },
-        { id: 9, name: 'مرح المغير', phone: '0798149009', from: '2026-03-03', to: '2026-04-03', fee: 15, paid: 15, left: 1 }
-    ],
-    subscribers: [
-        { id: 12215, name: 'محبة حرب', phone: '0797465747', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-04-01', subs: 1 },
-        { id: 12214, name: 'هناله عطا', phone: '0790754748', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-04-01', subs: 1 },
-        { id: 12163, name: 'نسرين القيسي', phone: '0777989490', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-03-31', subs: 1 },
-        { id: 12005, name: 'تلا علاء', phone: '0789556613', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-03-29', subs: 1 },
-        { id: 12000, name: 'فرح العبد', phone: '0782396411', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-03-29', subs: 1 },
-        { id: 11977, name: 'منال الصفدي', phone: '0791320633', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-03-29', subs: 1 },
-        { id: 11976, name: 'نراء عطا', phone: '0788669081', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-03-29', subs: 1 },
-        { id: 11975, name: 'كاتيا المقبلي', phone: '0779275212', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2025-04-08', subs: 1 },
-        { id: 11974, name: 'غرام البلعوس', phone: '0777441549', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2026-03-29', subs: 1 },
-        { id: 11895, name: 'فدوى كيوان', phone: '0791063350', gender: 'أنثى', addr: 'مز', status: 'فعال', date: '2025-08-14', subs: 1 }
-    ],
-    checkins: [
-        { id: 20227, name: 'حهينت طرابيه', date: '2026-04-02 10:37:02', subDate: '2026-03-17 - 2026-04-17', membership: 'اشتراك ايروبك + اجهزة', status: 'فعال' },
-        { id: 20226, name: 'منال الصفدي', date: '2026-04-02 10:36:54', subDate: '2026-03-29 - 2026-04-28', membership: 'اشتراك الصباحي ايروبك + اجهزة', status: 'فعال' },
-        { id: 20225, name: 'نراء عطا', date: '2026-04-02 10:36:45', subDate: '2026-03-29 - 2026-04-28', membership: 'اشتراك الصباحي ايروبك + اجهزة', status: 'فعال' },
-        { id: 20224, name: 'كاتيا المقبلي', date: '2026-04-02 10:36:35', subDate: '2026-03-29 - 2026-04-28', membership: 'اشتراك الصباحي ايروبك + اجهزة', status: 'فعال' },
-        { id: 20223, name: 'غرام البلعوس', date: '2026-04-02 10:36:26', subDate: '2026-03-29 - 2026-05-29', membership: 'اشتراك الصباحي ايروبك + اجهزة', status: 'فعال' }
-    ],
-    debts: [
-        { name: 'محبة حرب', addr: 'مز', type: 'إشتراك', amount: 20, date: '2026-04-01 - 2026-04-30' },
-        { name: 'فرح العبد', addr: 'مز', type: 'إشتراك', amount: 15, date: '2026-03-29 - 2026-04-28' },
-        { name: 'غدير القصير', addr: 'مز', type: 'إشتراك', amount: 10, date: '2026-03-03 - 2026-04-04' }
-    ],
-    expenses: [
-        { name: 'دامبلز', amount: 41, date: '2026-04-01', category: 'صيانة', addDate: '16:59:46 2026-04-01' },
-        { name: 'راتب', amount: 10, date: '2026-03-30', category: 'صيانه', addDate: '17:29:22 2026-03-30' },
-        { name: 'اجتماع', amount: 55, date: '2026-03-28', category: 'صيانه', addDate: '16:48:20 2026-03-28' },
-        { name: 'كولر', amount: 55, date: '2026-03-26', category: 'صيانه', addDate: '16:51:13 2026-03-26' },
-        { name: 'الحفله', amount: 28, date: '2026-03-26', category: 'صيانه', addDate: '16:50:41 2026-03-26' },
-        { name: 'ايجار شهر2', amount: 90, date: '2026-03-25', category: 'ايجار', addDate: '16:46:19 2026-03-26' }
-    ],
-    membershipTypes: [
-        { id: 184, name: 'اشتراك الصباحي ايروبك + اجهزة', price: 15, months: 1, extra: 0, from: '2026-03-29', to: '2050-03-29', addDate: '11:21:08 2026-03-29' },
-        { id: 182, name: 'اشتاك يومي + حديد سلم', price: 20, months: 1, extra: 0, from: '2026-03-26', to: '2042-12-26', addDate: '17:06:55 2026-03-26' },
-        { id: 177, name: 'اشتراك ايروبك + اجهزة', price: 15, months: 1, extra: 0, from: '2026-03-23', to: '2030-12-23', addDate: '20:47:45 2026-03-23' },
-        { id: 176, name: 'اشتراك يومي', price: 25, months: 1, extra: 0, from: '2026-03-23', to: '2030-12-23', addDate: '20:41:50 2026-03-23' },
-        { id: 175, name: 'اشتراك يومي + برنامج الاء', price: 20, months: 1, extra: 0, from: '2026-03-23', to: '2030-12-23', addDate: '20:41:02 2026-03-23' }
-    ],
-    employees: [
-        { id: 8849, name: 'الاء الراعب', phone: '', email: '', addDate: '21:14:46 2026-03-23', lastLogin: '' },
-        { id: 8848, name: 'دانيا الصالح', phone: '', email: 'daniasaleh75@gmail.com', addDate: '21:10:10 2026-03-23', lastLogin: '21:12:05 2026-03-23' },
-        { id: 8841, name: 'سلام اليونس', phone: '', email: 'salamalyounis09@gmail.com', addDate: '12:04:44 2026-03-23', lastLogin: '10:56:37 2026-04-02' }
-    ],
-    definitions: [
-        { code: 'Job', name: 'الوظائف', addDate: '11:20:02 2026-03-23' },
-        { code: 'ExpenseGainCategory', name: 'فئات المصاريف والمبيعات', addDate: '11:20:02 2026-03-23' },
-        { code: 'Bank', name: 'البنوك', addDate: '11:20:02 2026-03-23' },
-        { code: 'HowToKnowAboutUs', name: 'كيف تعرف عنا ؟', addDate: '11:20:02 2026-03-23' },
-        { code: 'Gender', name: 'الجنس', addDate: '11:20:02 2026-03-23' }
-    ],
-    payments: [
-        { id: 23114, subId: 22263, name: 'محبة حرب', source: 'إشتراك', desc: '(2026-04-01 - 2026-04-30)', amount: 20, type: 'نقدي', moveType: 'دائن', date: '2026-04-01 10:29:55', by: 'سلام اليونس' },
-        { id: 22993, subId: 22163, name: 'رغدا العيسمي', source: 'إشتراك', desc: '(2026-04-05 - 2026-05-05)', amount: 15, type: 'كليك', moveType: 'دائن', date: '2026-03-31 17:05:34', by: 'سلام اليونس' },
-        { id: 22992, subId: 22162, name: 'مرح المغير', source: 'إشتراك', desc: '(2026-04-05 - 2026-05-04)', amount: 10, type: 'نقدي', moveType: 'دائن', date: '2026-03-31 16:57:42', by: 'سلام اليونس' },
-        { id: 22991, subId: 22161, name: 'لورا ابو عاشي', source: 'إشتراك', desc: '(2026-04-05 - 2026-05-04)', amount: 15, type: 'نقدي', moveType: 'دائن', date: '2026-03-31 16:56:32', by: 'سلام اليونس' },
-        { id: 22907, subId: 22082, name: 'رغدا العيسمي', source: 'إشتراك', desc: '(2026-03-30 - 2026-04-29)', amount: 15, type: 'كليك', moveType: 'دائن', date: '2026-03-30 17:49:43', by: 'سلام اليونس' }
-    ]
+    memberships: [],
+    visits: [],
+    subscribers: [],
+    checkins: [],
+    debts: [],
+    expenses: [],
+    membershipTypes: [],
+    employees: [],
+    definitions: [],
+    payments: []
 };
 
 // ============= HELPERS =============

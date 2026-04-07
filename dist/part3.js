@@ -1,33 +1,33 @@
 // ============= SETTINGS PAGE =============
 function renderSettings() {
-    var settings = {
-        nightMode: localStorage.getItem('setting_nightMode') === 'true',
-        gymName: localStorage.getItem('setting_gymName') || 'Step Fitness Gym',
-        gymPhone: localStorage.getItem('setting_gymPhone') || '077-000-0000',
-        gymAddress: localStorage.getItem('setting_gymAddress') || 'المزار الجنوبي',
-        language: localStorage.getItem('setting_language') || 'ar',
-        smsEnabled: localStorage.getItem('setting_smsEnabled') !== 'false',
-        autoLogout: localStorage.getItem('setting_autoLogout') || '30'
+    var settings = state.settings || {
+        nightMode: false,
+        gymName: '',
+        gymPhone: '',
+        gymAddress: '',
+        language: 'ar',
+        smsEnabled: true,
+        autoLogout: '30'
     };
     var html = '<h2 class="page-title">الإعدادات</h2>';
 
     // Appearance
     html += '<div class="settings-section"><div class="settings-section-title">🎨 المظهر</div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">الوضع الليلي</div><div class="settings-row-desc">تبديل بين الوضع الفاتح والداكن</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_nightMode" ' + (settings.nightMode ? 'checked' : '') + ' onchange="toggleNightMode(this.checked)" /><span class="toggle-slider"></span></label></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">اللغة</div><div class="settings-row-desc">لغة واجهة المستخدم</div></div><div class="settings-row-value"><select class="settings-select" id="set_language" onchange="API.updateSetting(\'language\',this.value);showToast(\'تم تحديث اللغة\',\'success\')"><option value="ar" ' + (settings.language === 'ar' ? 'selected' : '') + '>العربية</option><option value="en" ' + (settings.language === 'en' ? 'selected' : '') + '>English</option></select></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">اللغة</div><div class="settings-row-desc">لغة واجهة المستخدم</div></div><div class="settings-row-value"><select class="settings-select" id="set_language" onchange="state.settings.language=this.value;API.updateSetting(\'language\',this.value).then(function(){showToast(\'تم تحديث اللغة\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})"><option value="ar" ' + (settings.language === 'ar' ? 'selected' : '') + '>العربية</option><option value="en" ' + (settings.language === 'en' ? 'selected' : '') + '>English</option></select></div></div>';
     html += '</div>';
 
     // Gym Info
     html += '<div class="settings-section"><div class="settings-section-title">🏢 معلومات النادي</div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">اسم النادي</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymName" value="' + esc(settings.gymName) + '" onchange="API.updateSetting(\'gymName\',this.value);showToast(\'تم الحفظ\',\'success\')" /></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">رقم الهاتف</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymPhone" value="' + esc(settings.gymPhone) + '" onchange="API.updateSetting(\'gymPhone\',this.value);showToast(\'تم الحفظ\',\'success\')" /></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">العنوان</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymAddress" value="' + esc(settings.gymAddress) + '" onchange="API.updateSetting(\'gymAddress\',this.value);showToast(\'تم الحفظ\',\'success\')" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">اسم النادي</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymName" value="' + esc(settings.gymName) + '" onchange="state.settings.gymName=this.value;API.updateSetting(\'gymName\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">رقم الهاتف</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymPhone" value="' + esc(settings.gymPhone) + '" onchange="state.settings.gymPhone=this.value;API.updateSetting(\'gymPhone\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">العنوان</div></div><div class="settings-row-value"><input class="settings-input" id="set_gymAddress" value="' + esc(settings.gymAddress) + '" onchange="state.settings.gymAddress=this.value;API.updateSetting(\'gymAddress\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
     html += '</div>';
 
     // System
     html += '<div class="settings-section"><div class="settings-section-title">⚙ إعدادات النظام</div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="API.updateSetting(\'smsEnabled\',this.checked);showToast(\'تم التحديث\',\'success\')" /><span class="toggle-slider"></span></label></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="API.updateSetting(\'autoLogout\',this.value);showToast(\'تم الحفظ\',\'success\')" /></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="state.settings.smsEnabled=this.checked;API.updateSetting(\'smsEnabled\',this.checked).then(function(){showToast(\'تم التحديث\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /><span class="toggle-slider"></span></label></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="state.settings.autoLogout=this.value;API.updateSetting(\'autoLogout\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(function(e){showToast(e.message || \'تعذر الحفظ\',\'error\')})" /></div></div>';
     html += '</div>';
 
     // Account
@@ -48,13 +48,16 @@ function renderReportAccounting() {
 // ============= NIGHT MODE =============
 function toggleNightMode(on) {
     document.documentElement.classList.toggle('dark-mode', on);
-    API.updateSetting('nightMode', on);
+    state.settings.nightMode = !!on;
+    API.updateSetting('nightMode', on).catch(function (e) { showToast(e.message || 'تعذر الحفظ', 'error'); });
     showToast(on ? 'تم تفعيل الوضع الليلي' : 'تم إيقاف الوضع الليلي', 'success');
 }
 
 function applyNightModeOnLoad() {
-    if (localStorage.getItem('setting_nightMode') === 'true') {
+    if (state.settings && state.settings.nightMode) {
         document.documentElement.classList.add('dark-mode');
+    } else {
+        document.documentElement.classList.remove('dark-mode');
     }
 }
 
@@ -110,7 +113,11 @@ function handleTopbarSearch() {
     if (!input) return;
     var q = input.value.trim().toLowerCase();
     if (!q) { showToast('يرجى إدخال اسم للبحث', 'error'); return; }
-    var found = DATA.subscribers.filter(function (s) { return s.name.toLowerCase().indexOf(q) !== -1 || s.phone.indexOf(q) !== -1; });
+    var found = DATA.subscribers.filter(function (s) {
+        var name = String(s.name || '').toLowerCase();
+        var phone = String(s.phone || '');
+        return name.indexOf(q) !== -1 || phone.indexOf(q) !== -1;
+    });
     if (found.length === 0) { showToast('لم يتم العثور على نتائج', 'error'); return; }
     if (found.length === 1) { showSubscriberInfo(found[0].id); return; }
     var body = '<div style="max-height:300px;overflow-y:auto">';
@@ -232,9 +239,6 @@ function handleActionClick(btn) {
 
 // ============= INIT =============
 document.addEventListener('DOMContentLoaded', function () {
-    // Apply saved night mode
-    applyNightModeOnLoad();
-
     // Date
     document.getElementById('today').textContent = new Date().toLocaleDateString('ar-EG');
 
@@ -279,6 +283,21 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btn && btn.dataset.action) { handleActionClick(btn); }
     });
 
-    // Navigate to home
-    navigate('home');
+    Promise.all([
+        API.getSettings().then(function (settings) {
+            state.settings = Object.assign({}, state.settings, settings || {});
+            applyNightModeOnLoad();
+        }).catch(function () {
+            applyNightModeOnLoad();
+        }),
+        API.syncAllData().then(function (res) {
+            if (!res || !res.success) {
+                showToast((res && res.error) ? res.error : 'تعذر مزامنة البيانات من Supabase', 'error');
+            }
+        }).catch(function (e) {
+            showToast(e.message || 'تعذر مزامنة البيانات من Supabase', 'error');
+        })
+    ]).finally(function () {
+        navigate('home');
+    });
 });
