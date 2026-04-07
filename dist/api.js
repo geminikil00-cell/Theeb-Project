@@ -1,8 +1,8 @@
 // ============= API SERVICE LAYER (Supabase Only) =============
 
 var FALLBACK_ENV = {
-    SUPABASE_URL: 'https://yqmgjxvsuccizgpweuqd.supabase.co',
-    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlxbWdqeHZzdWNjaXpncHdldXFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAyMTI1MjgsImV4cCI6MjA4NTc4ODUyOH0.sP1CT5JhhmxVw16NwVYoWomahIoL0j8iDIzgNxXmWl0',
+    SUPABASE_URL: 'https://qedkrrsjuwmhbvqdlrgb.supabase.co',
+    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlZGtycnNqdXdtaGJ2cWRscmdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0NzAzMzUsImV4cCI6MjA4OTA0NjMzNX0.GJfVkXYTMy7qxKd9CsgJRm1vpOPpFXu1zgTzQ0uuo7E',
     SUPABASE_TABLE_SUBSCRIBERS: 'subscribers',
     SUPABASE_TABLE_CHECKINS: 'checkins',
     SUPABASE_TABLE_MEMBERSHIPS: 'membership_types',
@@ -115,46 +115,265 @@ function normalizeRows(rows) {
     return Array.isArray(rows) ? rows : [];
 }
 
-function supabaseRequest(method, table, query, body, options) {
-    return ensureSupabaseConfigured().then(function () {
-        var opts = options || {};
-        var select = opts.select || '*';
-        var url = SUPABASE.url + '/rest/v1/' + table + '?select=' + encodeURIComponent(select) + (query || '');
+var JSON_STORAGE_TABLE = 'system_config';
+var JSON_STORAGE_PREFIX = 'theeb_gym_';
+var TABLE_MODE = {};
 
-        var headers = {
-            apikey: SUPABASE.anonKey,
-            Authorization: 'Bearer ' + SUPABASE.anonKey,
-            'Content-Type': 'application/json'
-        };
+function cloneJson(value) {
+    try {
+        return JSON.parse(JSON.stringify(value));
+    } catch {
+        return value;
+    }
+}
 
-        if (opts.prefer) {
-            headers.Prefer = opts.prefer;
-        } else if (opts.returnRows) {
-            headers.Prefer = 'return=representation';
+function parseQueryMeta(query) {
+    var out = { filters: {}, onConflict: '' };
+    var raw = String(query || '').replace(/^&+/, '');
+    if (!raw) return out;
+
+    raw.split('&').forEach(function (part) {
+        if (!part) return;
+        var idx = part.indexOf('=');
+        if (idx === -1) return;
+
+        var key = decodeURIComponent(part.slice(0, idx));
+        var value = part.slice(idx + 1);
+
+        if (key === 'on_conflict') {
+            out.onConflict = decodeURIComponent(value);
+            return;
         }
 
-        return fetch(url, {
-            method: method,
-            headers: headers,
-            body: body ? JSON.stringify(body) : undefined
-        }).then(function (r) {
-            if (!r.ok) {
-                return r.text().then(function (t) {
-                    throw new Error('Supabase ' + method + ' failed (' + r.status + '): ' + t);
+        if (String(value).indexOf('eq.') === 0) {
+            out.filters[key] = decodeURIComponent(value.slice(3));
+        }
+    });
+
+    return out;
+}
+
+function matchesFilters(row, filters) {
+    if (!filters) return true;
+
+    return Object.keys(filters).every(function (k) {
+        return String(row && row[k]) === String(filters[k]);
+    });
+}
+
+function storageKeyForTable(table) {
+    return JSON_STORAGE_PREFIX + String(table || '').trim();
+}
+
+function nativeSupabaseRequest(method, table, query, body, options) {
+    var opts = options || {};
+    var select = opts.select || '*';
+    var url = SUPABASE.url + '/rest/v1/' + table + '?select=' + encodeURIComponent(select) + (query || '');
+
+    var headers = {
+        apikey: SUPABASE.anonKey,
+        Authorization: 'Bearer ' + SUPABASE.anonKey,
+        'Content-Type': 'application/json'
+    };
+
+    if (opts.prefer) {
+        headers.Prefer = opts.prefer;
+    } else if (opts.returnRows) {
+        headers.Prefer = 'return=representation';
+    }
+
+    return fetch(url, {
+        method: method,
+        headers: headers,
+        body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+        if (!r.ok) {
+            return r.text().then(function (t) {
+                throw new Error('Supabase ' + method + ' failed (' + r.status + '): ' + t);
+            });
+        }
+
+        if (r.status === 204) return [];
+
+        return r.text().then(function (txt) {
+            if (!txt) return [];
+            try {
+                return JSON.parse(txt);
+            } catch {
+                return [];
+            }
+        });
+    });
+}
+
+function loadJsonStore(table) {
+    var key = storageKeyForTable(table);
+
+    return nativeSupabaseRequest(
+        'GET',
+        JSON_STORAGE_TABLE,
+        '&config_type=eq.' + encodeURIComponent(key),
+        null,
+        { returnRows: false, select: 'id,config_type,config_data' }
+    ).then(function (rows) {
+        var row = normalizeRows(rows)[0] || null;
+        var items = row && Array.isArray(row.config_data) ? row.config_data : [];
+
+        return {
+            key: key,
+            rowId: row ? row.id : null,
+            items: normalizeRows(items).map(function (item) {
+                return cloneJson(item);
+            })
+        };
+    });
+}
+
+function saveJsonStore(store, items) {
+    var payload = {
+        config_type: store.key,
+        config_data: cloneJson(items)
+    };
+
+    if (!store.rowId) {
+        return nativeSupabaseRequest('POST', JSON_STORAGE_TABLE, '', payload, {
+            returnRows: true,
+            select: 'id,config_type,config_data'
+        }).then(function (rows) {
+            var saved = normalizeRows(rows)[0] || {};
+            store.rowId = saved.id || store.rowId;
+            return items;
+        });
+    }
+
+    return nativeSupabaseRequest(
+        'PATCH',
+        JSON_STORAGE_TABLE,
+        '&id=eq.' + encodeURIComponent(store.rowId),
+        { config_data: cloneJson(items) },
+        { returnRows: false }
+    ).then(function () {
+        return items;
+    });
+}
+
+function buildStoredRecord(body) {
+    var rec = cloneJson(body || {});
+    if (rec == null || typeof rec !== 'object' || Array.isArray(rec)) {
+        rec = {};
+    }
+
+    if (rec.id == null || rec.id === '') {
+        rec.id = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+    }
+
+    return rec;
+}
+
+function jsonStoreRequest(method, table, query, body, options) {
+    var opts = options || {};
+    var meta = parseQueryMeta(query);
+
+    return loadJsonStore(table).then(function (store) {
+        var items = normalizeRows(store.items);
+
+        if (method === 'GET') {
+            return items.filter(function (row) {
+                return matchesFilters(row, meta.filters);
+            });
+        }
+
+        if (method === 'POST') {
+            if (meta.onConflict === 'key') {
+                var settingRec = cloneJson(body || {});
+                var settingKey = String(settingRec.key || '').trim();
+                if (!settingKey) return [];
+
+                var sIdx = items.findIndex(function (x) {
+                    return String(x && x.key) === settingKey;
+                });
+
+                if (sIdx === -1) {
+                    items.push(settingRec);
+                } else {
+                    items[sIdx] = Object.assign({}, items[sIdx], settingRec);
+                }
+
+                return saveJsonStore(store, items).then(function () {
+                    return [settingRec];
                 });
             }
 
-            if (r.status === 204) return [];
+            var inserted = buildStoredRecord(body);
+            items.unshift(inserted);
 
-            return r.text().then(function (txt) {
-                if (!txt) return [];
-                try {
-                    return JSON.parse(txt);
-                } catch {
-                    return [];
+            return saveJsonStore(store, items).then(function () {
+                if (opts.returnRows || (opts.prefer && String(opts.prefer).indexOf('return=representation') !== -1)) {
+                    return [inserted];
                 }
+                return [];
             });
-        });
+        }
+
+        if (method === 'PATCH') {
+            var patchId = meta.filters.id;
+            if (patchId == null) {
+                throw new Error('Patch requires id filter in fallback mode.');
+            }
+
+            var pIdx = items.findIndex(function (x) {
+                return String(x && x.id) === String(patchId);
+            });
+
+            if (pIdx === -1) {
+                return [];
+            }
+
+            items[pIdx] = Object.assign({}, items[pIdx], cloneJson(body || {}));
+            var patched = items[pIdx];
+
+            return saveJsonStore(store, items).then(function () {
+                return opts.returnRows ? [patched] : [];
+            });
+        }
+
+        if (method === 'DELETE') {
+            var deleteId = meta.filters.id;
+            if (deleteId == null) {
+                throw new Error('Delete requires id filter in fallback mode.');
+            }
+
+            var nextItems = items.filter(function (x) {
+                return String(x && x.id) !== String(deleteId);
+            });
+
+            return saveJsonStore(store, nextItems).then(function () {
+                return [];
+            });
+        }
+
+        throw new Error('Fallback mode does not support method ' + method + '.');
+    });
+}
+
+function shouldUseJsonFallback(err) {
+    return String(err && err.message || '').indexOf('PGRST205') !== -1;
+}
+
+function supabaseRequest(method, table, query, body, options) {
+    return ensureSupabaseConfigured().then(function () {
+        if (TABLE_MODE[table] === 'json') {
+            return jsonStoreRequest(method, table, query, body, options);
+        }
+
+        return nativeSupabaseRequest(method, table, query, body, options)
+            .catch(function (err) {
+                if (table !== JSON_STORAGE_TABLE && shouldUseJsonFallback(err)) {
+                    TABLE_MODE[table] = 'json';
+                    return jsonStoreRequest(method, table, query, body, options);
+                }
+                throw err;
+            });
     });
 }
 
