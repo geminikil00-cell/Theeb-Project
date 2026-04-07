@@ -305,7 +305,7 @@ function renderReportSubscribers() {
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }), pageFilters);
-    rows.slice(0, 50).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '1999-07-12') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['excel']) + '</td></tr>' });
+    rows.slice(0, 50).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['excel']) + '</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -320,7 +320,7 @@ function renderReportInactiveSubscribers() {
     var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status !== 'فعال'; }), pageFilters);
     rows.slice(0, 10).forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || 'مز') + '</td><td>' + esc(r.birthDate || '1995-11-20') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['excel']) + '</td></tr>';
+        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || 'مز') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['excel']) + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length || 1, 10) + '</div>';
     return html;
@@ -348,7 +348,7 @@ function renderReportSubscriptions() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     rows.slice(0, 100).forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '1999-07-12') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
