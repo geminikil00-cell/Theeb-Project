@@ -423,10 +423,11 @@ function handleActionClick(btn) {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
+            body += '<div class="form-row"><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
             document.getElementById('eef_save').onclick = function () {
                 runApiAction(function () {
-                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value });
+                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, job_title: document.getElementById('eef_job').value });
                 }, function () {
                     showToast('تم التعديل', 'success');
                     closeModal();

@@ -63,7 +63,7 @@ function getFilterOptions(key) {
     if (key === 'subscriber') { var names = ['الكل']; DATA.subscribers.forEach(function (s) { names.push(s.name) }); return names; }
     if (key === 'employee') { var names = ['الكل']; DATA.employees.forEach(function (e) { names.push(e.name) }); return names; }
     if (key === 'membership') { var names = ['الكل']; DATA.membershipTypes.forEach(function (m) { names.push(m.name) }); return names; }
-    if (key === 'expenseCategory') { var cats = ['الكل']; var seen = {}; DATA.expenses.forEach(function (e) { if (!seen[e.category]) { seen[e.category] = 1; cats.push(e.category) } }); return cats; }
+    if (key === 'expenseCategory') { return ['الكل', 'صيانة', 'تنظيف', 'قانوني', 'فواتير ثابتة', 'إعلانات أونلاين', 'إعلانات ميدانية', 'رسوم', 'إيجار', 'رواتب', 'مستلزمات', 'قرطاسية', 'ضيافة', 'توصيل', 'مصاريف بنكية', 'أخرى']; }
     if (key === 'salesType') return ['الكل', 'يومي', 'شهري', 'سنوي'];
     if (key === 'job') { var jobs = ['الكل', 'مدرب', 'موظف استقبال', 'مدير', 'فني صيانة']; return jobs; }
     return opts[key] || ['الكل'];
@@ -221,6 +221,28 @@ function buildMembershipOptionsHtml() {
     var html = '';
     DATA.membershipTypes.forEach(function (m) {
         html += '<option value="' + esc(m.id) + '" data-name="' + esc(m.name) + '">' + esc(membershipDisplayLabel(m)) + '</option>';
+    });
+    return html;
+}
+
+function getMembershipPromoPresets() {
+    return [
+        { id: 'summer', label: 'عرض صيفي', icon: '☀️', discount: 20 },
+        { id: 'ramadan', label: 'عرض رمضان', icon: '🌙', discount: 30 },
+        { id: 'opening', label: 'افتتاح خاص', icon: '🎉', discount: 50 },
+        { id: 'family', label: 'عرض عائلي', icon: '👨‍👩‍👧‍👦', discount: 25 },
+        { id: 'student', label: 'عرض طلاب', icon: '🎓', discount: 15 }
+    ];
+}
+
+function getMembershipPromoPresetById(id) {
+    return getMembershipPromoPresets().find(function (p) { return String(p.id) === String(id); }) || null;
+}
+
+function buildMembershipPromoPresetHtml(selectedId) {
+    var html = '<option value="">قالب جاهز</option>';
+    getMembershipPromoPresets().forEach(function (p) {
+        html += '<option value="' + esc(p.id) + '"' + (String(selectedId || '') === String(p.id) ? ' selected' : '') + '>' + esc(p.label + ' - ' + p.discount + '% - ' + p.icon) + '</option>';
     });
     return html;
 }
@@ -489,12 +511,13 @@ function openAddEmployeeModal() {
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="empf_name" /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="empf_phone" /></div></div>';
     body += '<div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="empf_email" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>الدور</label><select class="form-control" id="empf_role"><option>موظف</option><option>مدير</option></select></div><div class="form-group"><label>نوع الدوام</label><select class="form-control" id="empf_shift"><option>دوام كامل</option><option>دوام جزئي</option></select></div></div>';
+    body += '<div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="empf_job"><option>مدرب</option><option>موظف استقبال</option><option>مدير</option><option>فني صيانة</option><option>تنظيف</option><option>مبيعات</option></select></div>';
     var footer = '<button class="btn-save" id="empf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة موظف جديد', body, footer);
     document.getElementById('empf_save').onclick = function () {
         var n = document.getElementById('empf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
         runApiAction(function () {
-            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value });
+            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value, job_title: document.getElementById('empf_job').value });
         }, function () {
             showToast('تم إضافة الموظف', 'success');
             closeModal();
@@ -506,18 +529,40 @@ function openAddEmployeeModal() {
 function openAddMembershipModal() {
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="mbf_name" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="mbf_months" value="1" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="mbf_kind"><option value="normal">عادية</option><option value="deal">عرض</option></select></div><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="mbf_discount" value="0" min="0" max="100" /></div></div>';
-    body += '<div class="form-group"><label>رمز العرض (اختياري)</label><input class="form-control" id="mbf_badge" value="🏷" /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="mbf_kind"><option value="normal">عادية</option><option value="deal">عرض</option></select></div><div class="form-group"><label>قالب العرض</label><select class="form-control" id="mbf_preset">' + buildMembershipPromoPresetHtml() + '</select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="mbf_discount" value="0" min="0" max="100" /></div><div class="form-group"><label>أيقونة العرض</label><input class="form-control" id="mbf_badge" value="🏷" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="mbf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="mbf_to" value="2030-12-31" /></div></div>';
     var footer = '<button class="btn-save" id="mbf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة عضوية جديدة', body, footer);
+    var kindEl = document.getElementById('mbf_kind');
+    var presetEl = document.getElementById('mbf_preset');
+    var discountEl = document.getElementById('mbf_discount');
+    var badgeEl = document.getElementById('mbf_badge');
+
+    function syncMembershipPreset() {
+        var preset = getMembershipPromoPresetById(presetEl.value);
+        if (!preset) return;
+        kindEl.value = 'deal';
+        discountEl.value = preset.discount;
+        badgeEl.value = preset.icon;
+    }
+
+    presetEl.onchange = syncMembershipPreset;
+    kindEl.onchange = function () {
+        if (kindEl.value === 'normal') {
+            presetEl.value = '';
+            discountEl.value = 0;
+            badgeEl.value = '🏷';
+        }
+    };
     document.getElementById('mbf_save').onclick = function () {
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        var kind = document.getElementById('mbf_kind').value;
-        var discount = Number(document.getElementById('mbf_discount').value || 0);
+        var kind = kindEl.value;
+        var preset = getMembershipPromoPresetById(presetEl.value);
+        var discount = Number(discountEl.value || 0);
         if (kind === 'deal' && (discount <= 0 || discount > 100)) { showToast('يرجى إدخال نسبة خصم صحيحة', 'error'); return; }
         runApiAction(function () {
-            return API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, membership_kind: kind, discount_percent: discount, badge_icon: document.getElementById('mbf_badge').value, from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value });
+            return API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, membership_kind: kind, discount_percent: discount, badge_icon: document.getElementById('mbf_badge').value, membership_preset: preset ? preset.id : '', from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value });
         }, function () {
             showToast('تم إضافة العضوية', 'success');
             closeModal();
@@ -529,14 +574,37 @@ function openAddMembershipModal() {
 function openEditMembershipModal(m) {
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="embf_name" value="' + esc(m.name || '') + '" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="embf_price" value="' + Number(m.price || 0) + '" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="embf_months" value="' + Number(m.months || 1) + '" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="embf_kind"><option value="normal"' + (String(m.membership_kind || 'normal') === 'normal' ? ' selected' : '') + '>عادية</option><option value="deal"' + (String(m.membership_kind || 'normal') === 'deal' ? ' selected' : '') + '>عرض</option></select></div><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="embf_discount" value="' + Number(m.discount_percent || 0) + '" min="0" max="100" /></div></div>';
-    body += '<div class="form-group"><label>رمز العرض (اختياري)</label><input class="form-control" id="embf_badge" value="' + esc(m.badge_icon || '🏷') + '" /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="embf_kind"><option value="normal"' + (String(m.membership_kind || 'normal') === 'normal' ? ' selected' : '') + '>عادية</option><option value="deal"' + (String(m.membership_kind || 'normal') === 'deal' ? ' selected' : '') + '>عرض</option></select></div><div class="form-group"><label>قالب العرض</label><select class="form-control" id="embf_preset">' + buildMembershipPromoPresetHtml(m.membership_preset || '') + '</select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="embf_discount" value="' + Number(m.discount_percent || 0) + '" min="0" max="100" /></div><div class="form-group"><label>أيقونة العرض</label><input class="form-control" id="embf_badge" value="' + esc(m.badge_icon || '🏷') + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="embf_from" value="' + esc(m.from || '') + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="embf_to" value="' + esc(m.to || '') + '" /></div></div>';
     openModal('تعديل نوع العضوية', body, '<button class="btn-save" id="embf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
 
+    var kindEl = document.getElementById('embf_kind');
+    var presetEl = document.getElementById('embf_preset');
+    var discountEl = document.getElementById('embf_discount');
+    var badgeEl = document.getElementById('embf_badge');
+
+    function syncEditMembershipPreset() {
+        var preset = getMembershipPromoPresetById(presetEl.value);
+        if (!preset) return;
+        kindEl.value = 'deal';
+        discountEl.value = preset.discount;
+        badgeEl.value = preset.icon;
+    }
+
+    presetEl.onchange = syncEditMembershipPreset;
+    kindEl.onchange = function () {
+        if (kindEl.value === 'normal') {
+            presetEl.value = '';
+            discountEl.value = 0;
+            badgeEl.value = '🏷';
+        }
+    };
+
     document.getElementById('embf_save').onclick = function () {
-        var kind = document.getElementById('embf_kind').value;
-        var discount = Number(document.getElementById('embf_discount').value || 0);
+        var kind = kindEl.value;
+        var preset = getMembershipPromoPresetById(presetEl.value);
+        var discount = Number(discountEl.value || 0);
         if (kind === 'deal' && (discount <= 0 || discount > 100)) { showToast('يرجى إدخال نسبة خصم صحيحة', 'error'); return; }
         runApiAction(function () {
             return API.updateMembership(m.id, {
@@ -546,6 +614,7 @@ function openEditMembershipModal(m) {
                 membership_kind: kind,
                 discount_percent: discount,
                 badge_icon: document.getElementById('embf_badge').value,
+                membership_preset: preset ? preset.id : '',
                 from: document.getElementById('embf_from').value,
                 to: document.getElementById('embf_to').value
             });
@@ -1552,10 +1621,11 @@ function handleActionClick(btn) {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
+            body += '<div class="form-row"><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
             document.getElementById('eef_save').onclick = function () {
                 runApiAction(function () {
-                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value });
+                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, job_title: document.getElementById('eef_job').value });
                 }, function () {
                     showToast('تم التعديل', 'success');
                     closeModal();

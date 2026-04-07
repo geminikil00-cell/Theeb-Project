@@ -801,6 +801,7 @@ var API = {
             membership_kind: String(data.membership_kind || 'normal'),
             discount_percent: parseFloat(data.discount_percent || 0),
             badge_icon: String(data.badge_icon || ''),
+            membership_preset: String(data.membership_preset || ''),
             months: parseInt(data.months || 1, 10),
             extra: parseInt(data.extra || 0, 10),
             from: data.from || new Date().toISOString().split('T')[0],
@@ -883,6 +884,7 @@ var API = {
             email: data.email || '',
             role: data.role || '',
             shiftType: data.shiftType || '',
+            job_title: data.job_title || '',
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
         };
