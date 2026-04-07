@@ -629,6 +629,7 @@ function openPayDebtModal(subscriptionId) {
     var body = '<div class="form-group"><label>المشترك</label><input class="form-control" value="' + esc(sub.subscriber_name || '') + '" disabled /></div>';
     body += '<div class="form-group"><label>العضوية</label><input class="form-control" value="' + esc(sub.membership_name || '') + '" disabled /></div>';
     body += '<div class="form-group"><label>المبلغ المتبقي</label><input class="form-control" id="debt_remaining" value="' + remaining.toFixed(2) + '" disabled /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control" id="debt_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control" id="debt_pay_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>';
     body += '<div class="form-group"><label>المبلغ المدفوع الآن</label><input type="number" class="form-control" id="debt_pay_now" min="0.01" step="0.01" value="' + remaining.toFixed(2) + '" /></div>';
 
     openModal('دفع الدين', body, '<button class="btn-save" id="debt_pay_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
@@ -644,7 +645,23 @@ function openPayDebtModal(subscriptionId) {
         }
 
         runApiAction(function () {
-            return API.updateSubscriptionDebt(subscriptionId, { fee: fee, paid: paid + payNow });
+            var method = document.getElementById('debt_pay_method').value;
+            var bank = document.getElementById('debt_pay_bank').value;
+            return Promise.all([
+                API.updateSubscriptionDebt(subscriptionId, { fee: fee, paid: paid + payNow }),
+                API.addPayment({
+                    subId: sub.subscriber_id || sub.subId || '',
+                    name: sub.subscriber_name || '',
+                    source: 'تسديد دين',
+                    desc: 'سداد دين اشتراك: ' + (sub.membership_name || ''),
+                    amount: payNow,
+                    type: method,
+                    bank: bank,
+                    payment_type: 'سداد دين',
+                    moveType: 'دائن',
+                    by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system'
+                })
+            ]);
         }, function () {
             showToast('تم تسديد جزء من الدين بنجاح', 'success');
             closeModal();
@@ -669,6 +686,7 @@ function openPayEmployeeSalaryModal(employeeId) {
     var today = toYmd(new Date());
     var body = '<div class="form-group"><label>الموظف</label><input class="form-control" value="' + esc(emp.name || '') + '" disabled /></div>';
     body += '<div class="form-group"><label>الراتب المحدد</label><input class="form-control" value="' + salary.toFixed(2) + '" disabled /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control" id="salary_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control" id="salary_pay_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>';
     body += '<div class="form-group"><label>المبلغ المدفوع الآن</label><input type="number" class="form-control" id="salary_pay_now" min="0.01" step="0.01" value="' + salary.toFixed(2) + '" /></div>';
 
     openModal('دفع راتب الموظف', body, '<button class="btn-save" id="salary_pay_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
@@ -680,12 +698,28 @@ function openPayEmployeeSalaryModal(employeeId) {
         }
 
         runApiAction(function () {
-            return API.addExpense({
-                name: 'راتب - ' + emp.name,
-                amount: payNow,
-                date: today,
-                category: 'رواتب موظفين'
-            });
+            var method = document.getElementById('salary_pay_method').value;
+            var bank = document.getElementById('salary_pay_bank').value;
+            return Promise.all([
+                API.addExpense({
+                    name: 'راتب - ' + emp.name,
+                    amount: payNow,
+                    date: today,
+                    category: 'رواتب موظفين'
+                }),
+                API.addPayment({
+                    subId: emp.id,
+                    name: emp.name || '',
+                    source: 'راتب موظف',
+                    desc: 'دفع راتب موظف: ' + (emp.name || ''),
+                    amount: payNow,
+                    type: method,
+                    bank: bank,
+                    payment_type: 'راتب',
+                    moveType: 'مدين',
+                    by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system'
+                })
+            ]);
         }, function () {
             showToast('تم دفع الراتب وتسجيله ضمن المصاريف', 'success');
             closeModal();

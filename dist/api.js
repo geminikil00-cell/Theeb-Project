@@ -417,6 +417,34 @@ function shouldUseJsonFallback(err) {
     return String(err && err.message || '').indexOf('PGRST205') !== -1;
 }
 
+function extractMissingColumnName(err) {
+    var msg = String(err && err.message || '');
+    var m = msg.match(/Could not find the '([^']+)' column/i);
+    if (m && m[1]) return m[1];
+    m = msg.match(/column ['\"]?([A-Za-z0-9_]+)['\"]?/i);
+    if (m && m[1]) return m[1];
+    return '';
+}
+
+function insertWithColumnFallback(table, record, fallbackColumns, options) {
+    var payload = Object.assign({}, record || {});
+    var allowed = Array.isArray(fallbackColumns) ? fallbackColumns.slice() : [];
+
+    function attempt() {
+        return supabaseRequest('POST', table, '', payload, options).catch(function (err) {
+            var missing = extractMissingColumnName(err);
+            if (missing && allowed.indexOf(missing) !== -1 && Object.prototype.hasOwnProperty.call(payload, missing)) {
+                delete payload[missing];
+                allowed = allowed.filter(function (c) { return c !== missing; });
+                return attempt();
+            }
+            throw err;
+        });
+    }
+
+    return attempt();
+}
+
 function supabaseRequest(method, table, query, body, options) {
     return ensureSupabaseConfigured().then(function () {
         if (TABLE_MODE[table] === 'json') {
@@ -793,6 +821,7 @@ var API = {
             city: data.city || '',
             address_details: data.address_details || '',
             birthDate: data.birthDate || '',
+            by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system',
             status: data.status || 'فعال',
             date: data.date || new Date().toISOString().split('T')[0],
             subs: 1
@@ -807,7 +836,7 @@ var API = {
         var dates = resolveSubscriptionDates(data.from, data.to, membership);
         var amounts = resolveSubscriptionAmounts(data, membership);
 
-        return supabaseRequest('POST', SUPABASE.tables.subscribers, '', rec, { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.subscribers, rec, ['birthDate', 'by', 'city', 'address_details'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 var fromDate = formatYmd(dates.fromDate);
@@ -840,7 +869,7 @@ var API = {
                                 date: new Date().toISOString().replace('T', ' ').substring(0, 19),
                                 by: state.currentUser ? String(state.currentUser.email || 'system') : 'system'
                             };
-                            return supabaseRequest('POST', SUPABASE.tables.payments, '', payRec, { returnRows: true });
+                            return API.addPayment(payRec);
                         }
                         return [];
                     })
@@ -959,10 +988,11 @@ var API = {
             amount: parseFloat(data.amount || 0),
             date: data.date || new Date().toISOString().split('T')[0],
             category: data.category || '',
+            by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system',
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
 
-        return supabaseRequest('POST', SUPABASE.tables.expenses, '', rec, { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 DATA.expenses.unshift(saved);
@@ -998,11 +1028,12 @@ var API = {
             shiftType: data.shiftType || '',
             job_title: data.job_title || '',
             salary: data.salary ? Number(data.salary) : 0,
+            by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system',
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
         };
 
-        return supabaseRequest('POST', SUPABASE.tables.employees, '', rec, { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.employees, rec, ['salary', 'by'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 DATA.employees.unshift(saved);
@@ -1032,6 +1063,27 @@ var API = {
             .then(function (rows) {
                 DATA.payments = normalizeRows(rows);
                 return DATA.payments;
+            });
+    },
+    addPayment: function (data) {
+        var rec = {
+            subId: data.subId != null ? data.subId : null,
+            name: data.name || '',
+            source: data.source || '',
+            desc: data.desc || '',
+            amount: Number(data.amount || 0),
+            type: data.type || 'نقدي',
+            bank: data.bank || 'بدون بنك',
+            payment_type: data.payment_type || '',
+            moveType: data.moveType || 'دائن',
+            date: data.date || new Date().toISOString().replace('T', ' ').substring(0, 19),
+            by: data.by || (state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system')
+        };
+        return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || rec;
+                DATA.payments.unshift(saved);
+                return saved;
             });
     },
 
@@ -1307,7 +1359,7 @@ var API = {
         return supabaseRequest('POST', SUPABASE.tables.subscriptions, '', subscriptionRec, { returnRows: true })
             .then(function () {
                 if (amounts.paid > 0) {
-                    return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true });
+                    return API.addPayment(rec);
                 }
                 return [];
             })
