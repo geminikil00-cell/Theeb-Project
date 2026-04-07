@@ -558,6 +558,14 @@ function applySubscriberStateFromSubscriptions() {
             var fee = toMoney(latest.fee);
             var paid = toMoney(latest.paid);
             var remaining = Math.max(fee - paid, 0);
+            var totalDebt = 0;
+            normalizeRows(DATA.subscriptions).forEach(function (row) {
+                var sameSubscriber = String(row.subscriber_id || row.subId || '') === String(sub.id || '');
+                if (!sameSubscriber) return;
+                var fromDateRow = parseDateOnly(row.from_date || row.from || row.subscription_from);
+                if (fromDateRow && fromDateRow.getTime() > today.getTime()) return;
+                totalDebt += Math.max(toMoney(row.fee) - toMoney(row.paid), 0);
+            });
             
             if (isFrozenManual) {
                 sub.status = 'مجمد';
@@ -578,7 +586,7 @@ function applySubscriberStateFromSubscriptions() {
             sub.subscription_fee = fee;
             sub.paid = paid;
             sub.remaining = remaining;
-            sub.debt = remaining;
+            sub.debt = totalDebt;
             sub.subscription_from = formatYmd(fromDate);
             sub.subscription_to = formatYmd(toDate);
             if (sub.subscription_from) sub.date = sub.subscription_from;
@@ -1133,6 +1141,27 @@ var API = {
     },
     addSubscription: function (data) {
         return API.renewSubscription(data || {});
+    },
+    updateSubscriptionDebt: function (subscriptionId, data) {
+        var idNum = Number(subscriptionId || 0);
+        if (!idNum) {
+            return Promise.reject(new Error('معرف الاشتراك غير صالح'));
+        }
+
+        var fee = Number(data && data.fee != null ? data.fee : 0);
+        var paid = Number(data && data.paid != null ? data.paid : 0);
+        if (fee < 0 || paid < 0) {
+            return Promise.reject(new Error('القيم لا يمكن أن تكون سالبة'));
+        }
+
+        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '?id=eq.' + idNum, {
+            fee: fee,
+            paid: paid
+        }, { returnRows: true }).then(function () {
+            return Promise.all([API.getSubscriptions(), API.getSubscribers()]).then(function () {
+                return { success: true };
+            });
+        });
     },
     freezeSubscription: function (subscriberId, isFrozen) {
         var latest = findLatestSubscription(subscriberId);

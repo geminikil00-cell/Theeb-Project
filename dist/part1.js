@@ -130,14 +130,17 @@ function hasTodayCheckinByName(name) {
 
 function getSubscriberDebt(name) {
     var total = 0;
+    var today = toYmd(new Date());
+    DATA.subscriptions.forEach(function (s) {
+        var sameByName = normalizeText(s.subscriber_name || s.name) === normalizeText(name);
+        if (!sameByName) return;
+        var fromDate = String(s.from_date || s.from || '').slice(0, 10);
+        if (fromDate && fromDate > today) return;
+        total += Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0);
+    });
     DATA.debts.forEach(function (d) {
         if (normalizeText(d.name) === normalizeText(name)) total += Number(d.amount || 0);
     });
-    var latest = getSubscriberLastSubscription(name);
-    if (latest) {
-        var subscriptionDebt = Math.max(Number(latest.fee || 0) - Number(latest.paid || 0), 0);
-        total = Math.max(total, subscriptionDebt);
-    }
     return total;
 }
 
@@ -359,6 +362,38 @@ function openRenewModal() {
             return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: fee, paid: paid });
         }, function () {
             showToast('تم تجديد الاشتراك بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
+        });
+    };
+}
+
+function openEditDebtModal(subscriptionId) {
+    var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(subscriptionId); });
+    if (!sub) {
+        showToast('تعذر العثور على سجل الدين', 'error');
+        return;
+    }
+
+    var fee = Number(sub.fee || 0);
+    var paid = Number(sub.paid || 0);
+    var body = '<div class="form-group"><label>المشترك</label><input class="form-control" value="' + esc(sub.subscriber_name || '') + '" disabled /></div>';
+    body += '<div class="form-group"><label>العضوية</label><input class="form-control" value="' + esc(sub.membership_name || '') + '" disabled /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control" id="debt_fee" value="' + fee + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="debt_paid" value="' + paid + '" /></div></div>';
+    body += '<div class="form-group"><label>المتبقي الحالي</label><input class="form-control" value="' + Math.max(fee - paid, 0).toFixed(2) + '" disabled /></div>';
+
+    openModal('تعديل الدين', body, '<button class="btn-save" id="debt_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+    document.getElementById('debt_save').onclick = function () {
+        var newFee = Number(document.getElementById('debt_fee').value || 0);
+        var newPaid = Number(document.getElementById('debt_paid').value || 0);
+        if (newFee < 0 || newPaid < 0) {
+            showToast('القيم لا يمكن أن تكون سالبة', 'error');
+            return;
+        }
+        runApiAction(function () {
+            return API.updateSubscriptionDebt(subscriptionId, { fee: newFee, paid: newPaid });
+        }, function () {
+            showToast('تم تعديل الدين بنجاح', 'success');
             closeModal();
             navigate(state.currentPage);
         });

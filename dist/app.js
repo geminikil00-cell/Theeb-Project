@@ -130,14 +130,17 @@ function hasTodayCheckinByName(name) {
 
 function getSubscriberDebt(name) {
     var total = 0;
+    var today = toYmd(new Date());
+    DATA.subscriptions.forEach(function (s) {
+        var sameByName = normalizeText(s.subscriber_name || s.name) === normalizeText(name);
+        if (!sameByName) return;
+        var fromDate = String(s.from_date || s.from || '').slice(0, 10);
+        if (fromDate && fromDate > today) return;
+        total += Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0);
+    });
     DATA.debts.forEach(function (d) {
         if (normalizeText(d.name) === normalizeText(name)) total += Number(d.amount || 0);
     });
-    var latest = getSubscriberLastSubscription(name);
-    if (latest) {
-        var subscriptionDebt = Math.max(Number(latest.fee || 0) - Number(latest.paid || 0), 0);
-        total = Math.max(total, subscriptionDebt);
-    }
     return total;
 }
 
@@ -359,6 +362,38 @@ function openRenewModal() {
             return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: fee, paid: paid });
         }, function () {
             showToast('تم تجديد الاشتراك بنجاح', 'success');
+            closeModal();
+            navigate(state.currentPage);
+        });
+    };
+}
+
+function openEditDebtModal(subscriptionId) {
+    var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(subscriptionId); });
+    if (!sub) {
+        showToast('تعذر العثور على سجل الدين', 'error');
+        return;
+    }
+
+    var fee = Number(sub.fee || 0);
+    var paid = Number(sub.paid || 0);
+    var body = '<div class="form-group"><label>المشترك</label><input class="form-control" value="' + esc(sub.subscriber_name || '') + '" disabled /></div>';
+    body += '<div class="form-group"><label>العضوية</label><input class="form-control" value="' + esc(sub.membership_name || '') + '" disabled /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control" id="debt_fee" value="' + fee + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="debt_paid" value="' + paid + '" /></div></div>';
+    body += '<div class="form-group"><label>المتبقي الحالي</label><input class="form-control" value="' + Math.max(fee - paid, 0).toFixed(2) + '" disabled /></div>';
+
+    openModal('تعديل الدين', body, '<button class="btn-save" id="debt_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+    document.getElementById('debt_save').onclick = function () {
+        var newFee = Number(document.getElementById('debt_fee').value || 0);
+        var newPaid = Number(document.getElementById('debt_paid').value || 0);
+        if (newFee < 0 || newPaid < 0) {
+            showToast('القيم لا يمكن أن تكون سالبة', 'error');
+            return;
+        }
+        runApiAction(function () {
+            return API.updateSubscriptionDebt(subscriptionId, { fee: newFee, paid: newPaid });
+        }, function () {
+            showToast('تم تعديل الدين بنجاح', 'success');
             closeModal();
             navigate(state.currentPage);
         });
@@ -675,14 +710,60 @@ function renderExpenses() {
 }
 
 function renderReportDebts() {
+    var pageFilters = getPageFilters();
     var html = '<h2 class="page-title">تقرير الديون</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'date', placeholder: 'التاريخ' }, { type: 'text', placeholder: 'إبحث عن' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
-    var total = 0; DATA.debts.forEach(function (d) { total += d.amount });
+
+    var today = toYmd(new Date());
+    var subscribersById = {};
+    normalizeRows(DATA.subscribers).forEach(function (s) {
+        subscribersById[String(s.id)] = s;
+    });
+
+    var rows = normalizeRows(DATA.subscriptions).map(function (sub) {
+        var sid = String(sub.subscriber_id || sub.subId || '');
+        var person = subscribersById[sid] || {};
+        var fee = Number(sub.fee || 0);
+        var paid = Number(sub.paid || 0);
+        return {
+            id: sub.id,
+            subscriberId: sid,
+            name: sub.subscriber_name || person.name || '',
+            addr: person.addr || '',
+            gender: person.gender || '',
+            status: person.status || '',
+            type: sub.membership_name || 'اشتراك',
+            amount: Math.max(fee - paid, 0),
+            fee: fee,
+            paid: paid,
+            from: String(sub.from_date || sub.from || '').slice(0, 10),
+            to: String(sub.to_date || sub.to || '').slice(0, 10),
+            date: String(sub.to_date || sub.to || '').slice(0, 10),
+            subscription_from: String(sub.from_date || sub.from || '').slice(0, 10),
+            subscription_to: String(sub.to_date || sub.to || '').slice(0, 10)
+        };
+    }).filter(function (r) {
+        return r.subscription_from && r.subscription_from <= today && Number(r.amount || 0) > 0;
+    });
+
+    rows = applySubscribersFilters(rows, pageFilters);
+
+    var totalsBySubscriber = {};
+    rows.forEach(function (r) {
+        var key = String(r.subscriberId || r.name || '');
+        totalsBySubscriber[key] = Number(totalsBySubscriber[key] || 0) + Number(r.amount || 0);
+    });
+
+    var total = rows.reduce(function (sum, r) { return sum + Number(r.amount || 0); }, 0);
     html += '<div class="summary-row"><span class="summary-red">المبلغ الكلي : ' + total.toFixed(2) + '</span></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">\u2B07 تنزيل ديون المشتركين</button></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>العنوان</th><th>إسم الدين</th><th>الدين</th><th>التاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.debts.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + r.date + '</td><td>' + actionBtns(['excel']) + '</td></tr>' });
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>العنوان</th><th>نوع الدين</th><th>إجمالي دين المشترك</th><th>سعر الاشتراك</th><th>المدفوع</th><th>المتبقي</th><th>الفترة</th><th>التاريخ</th><th>العمليات</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) {
+        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+        var key = String(r.subscriberId || r.name || '');
+        html += '<tr' + cls + ' data-type="debt" data-id="' + esc(r.id || '') + '"><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(totalsBySubscriber[key] || 0).toFixed(2) + '</td><td>' + Number(r.fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc((r.from || '') + ' - ' + (r.to || '')) + '</td><td>' + esc(r.date || '') + '</td><td>' + actionBtns(['edit', 'excel'], 'data-type="debt" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+    });
     html += '</tbody></table></div></div>';
     return html;
 }
@@ -1381,6 +1462,9 @@ function handleActionClick(btn) {
     }
     else if (action === 'edit') {
         if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openEditSubscriberModal(s); }
+        else if (type === 'debt') {
+            openEditDebtModal(id);
+        }
         else if (type === 'employee') {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
