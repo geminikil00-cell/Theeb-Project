@@ -31,6 +31,7 @@ function parseDotEnv(filePath) {
 }
 
 parseDotEnv(path.join(__dirname, ".env"));
+parseDotEnv(path.join(__dirname, "..", ".env"));
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -119,7 +120,8 @@ const server = http.createServer(async (req, res) => {
       SUPABASE_TABLE_EMPLOYEES: process.env.SUPABASE_TABLE_EMPLOYEES || "employees",
       SUPABASE_TABLE_PAYMENTS: process.env.SUPABASE_TABLE_PAYMENTS || "payments",
       SUPABASE_TABLE_DEBTS: process.env.SUPABASE_TABLE_DEBTS || "debts",
-      SUPABASE_TABLE_DEFINITIONS: process.env.SUPABASE_TABLE_DEFINITIONS || "definitions"
+      SUPABASE_TABLE_DEFINITIONS: process.env.SUPABASE_TABLE_DEFINITIONS || "definitions",
+      SUPABASE_TABLE_SETTINGS: process.env.SUPABASE_TABLE_SETTINGS || "app_settings"
     };
     const payload = "window.__ENV__ = " + JSON.stringify(publicEnv) + ";";
     res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
