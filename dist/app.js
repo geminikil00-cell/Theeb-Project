@@ -1535,19 +1535,36 @@ function navigate(page) {
         page = 'home';
     }
 
-    destroyCharts();
-    state.currentPage = page;
-    var fn = PAGE_MAP[page] || renderHome;
-    document.getElementById('pageContent').innerHTML = fn();
-    document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
-    document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) {
-        if (el.dataset.page === page) {
-            openAncestorMenus(el);
+    var pageContent = document.getElementById('pageContent');
+    try {
+        destroyCharts();
+        state.currentPage = page;
+        var fn = PAGE_MAP[page] || renderHome;
+        pageContent.innerHTML = fn();
+        document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
+        document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) {
+            if (el.dataset.page === page) {
+                openAncestorMenus(el);
+            }
+        });
+        setTimeout(function () {
+            try {
+                renderCharts(page);
+            } catch (chartErr) {
+                console.error(chartErr);
+            }
+        }, 100);
+    } catch (err) {
+        console.error(err);
+        if (pageContent) {
+            pageContent.innerHTML = '<div style="padding:2rem;text-align:center;color:#b91c1c;background:#fff3f3;border:1px solid #fecaca;border-radius:12px;margin:1rem">حدث خطأ أثناء فتح الصفحة. يرجى تحديث الصفحة.</div>';
         }
-    });
-    setTimeout(function () { renderCharts(page) }, 100);
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarOverlay').classList.remove('show');
+        showToast('حدث خطأ أثناء تحميل الصفحة', 'error');
+    }
+    var sidebar = document.getElementById('sidebar');
+    var sidebarOverlay = document.getElementById('sidebarOverlay');
+    if (sidebar) sidebar.classList.remove('open');
+    if (sidebarOverlay) sidebarOverlay.classList.remove('show');
 }
 
 // ============= CHARTS =============
