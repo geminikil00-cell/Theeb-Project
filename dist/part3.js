@@ -311,6 +311,20 @@ var PAGE_MAP = {
 
 function destroyCharts() { state.charts.forEach(function (c) { c.destroy() }); state.charts = []; }
 
+function openAncestorMenus(navItem) {
+    var submenu = navItem ? navItem.closest('.nav-submenu') : null;
+    while (submenu) {
+        submenu.classList.add('open');
+        var parentBtn = submenu.previousElementSibling;
+        if (parentBtn && parentBtn.classList.contains('nav-item')) {
+            parentBtn.classList.add('open');
+            submenu = parentBtn.closest('.nav-submenu');
+        } else {
+            submenu = null;
+        }
+    }
+}
+
 function navigate(page) {
     if (!state.currentUser) return;
     if (page === 'user-management' && !isCurrentUserSuperuser()) {
@@ -323,7 +337,11 @@ function navigate(page) {
     var fn = PAGE_MAP[page] || renderHome;
     document.getElementById('pageContent').innerHTML = fn();
     document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
-    document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) { if (el.dataset.page === page) { var sm = el.closest('.nav-submenu'); if (sm) { sm.classList.add('open'); var p = sm.previousElementSibling; if (p) p.classList.add('open') } } });
+    document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) {
+        if (el.dataset.page === page) {
+            openAncestorMenus(el);
+        }
+    });
     setTimeout(function () { renderCharts(page) }, 100);
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebarOverlay').classList.remove('show');

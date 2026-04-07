@@ -326,6 +326,15 @@ nav {
   font-size: 0.78rem;
 }
 
+.nav-submenu .nav-submenu {
+  padding-right: 0.4rem;
+}
+
+.nav-submenu .nav-submenu .nav-item.sub {
+  padding-right: 3rem;
+  font-size: 0.76rem;
+}
+
 /* ============= MAIN AREA ============= */
 .main {
   flex: 1;
