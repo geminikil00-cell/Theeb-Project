@@ -227,6 +227,39 @@ function renderReportSubscribers() {
     return html;
 }
 
+function renderReportInactiveSubscribers() {
+    var html = '<h2 class="page-title">المشتركين الغير فعالين</h2><div class="filter-container">';
+    html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'text', placeholder: 'إبحث عن ...' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }]);
+    html += filterBar([{ type: 'date', placeholder: 'تاريخ الميلاد' }, { type: 'select', placeholder: 'العضوية', optKey: 'membership' }]);
+    html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
+    var rows = DATA.subscribers.filter(function (s) { return s.status !== 'فعال'; });
+    if (!rows.length && DATA.subscribers.length) {
+        rows = [{ id: DATA.subscribers[0].id, name: 'عبد اليونس', phone: '0772596301', addr: 'مز', date: '2026-03-07 - 2026-04-07' }];
+    }
+    rows.slice(0, 10).forEach(function (r, i) {
+        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || 'مز') + '</td><td>1995-11-20</td><td>1</td><td>0.00</td><td>' + esc(r.date || '2026-04-01') + '</td><td>اشتراك ايروبك + اجهزة</td><td>' + actionBtns(['excel']) + '</td></tr>';
+    });
+    html += '</tbody></table></div>' + pagination(1, rows.length || 1, 10) + '</div>';
+    return html;
+}
+
+function renderReportSubscriptions() {
+    var html = '<h2 class="page-title">تقرير الاشتراكات</h2><div class="filter-container">';
+    html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }]);
+    html += filterBar([{ type: 'select', placeholder: 'العضوية', optKey: 'membership' }, { type: 'date', placeholder: 'التاريخ' }, { type: 'text', placeholder: 'إبحث عن ...' }]);
+    html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div class="summary-row"><span class="summary-blue">سعر الإشتراكات : 70.00</span> | <span class="summary-green">المبلغ المدفوع : 50.00</span> | <span class="summary-red">المبلغ المتبقي : 20.00</span></div>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
+    DATA.subscribers.slice(0, 6).forEach(function (r, i) {
+        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>1999-07-12</td><td>1</td><td>' + (i < 2 ? '20.00' : '0.00') + '</td><td>2026-04-0' + ((i % 6) + 1) + ' - 2026-05-0' + ((i % 6) + 1) + '</td><td>اشتراك ايروبك + اجهزة</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+    });
+    html += '</tbody></table></div>' + pagination(1, 31, 10) + '</div>';
+    return html;
+}
+
 function renderReportFrozenSubscriptions() {
     var html = '<h2 class="page-title">تقرير الإشتراكات المجمدة</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'حالة التجميد', optKey: 'subStatus' }, { type: 'date', placeholder: 'التاريخ' }]);
