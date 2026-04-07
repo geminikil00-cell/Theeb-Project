@@ -792,6 +792,7 @@ var API = {
             addr: data.addr || '',
             city: data.city || '',
             address_details: data.address_details || '',
+            birthDate: data.birthDate || '',
             status: data.status || 'فعال',
             date: data.date || new Date().toISOString().split('T')[0],
             subs: 1
@@ -996,6 +997,7 @@ var API = {
             role: data.role || '',
             shiftType: data.shiftType || '',
             job_title: data.job_title || '',
+            salary: data.salary ? Number(data.salary) : 0,
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
         };

@@ -186,7 +186,11 @@ function showAppAfterLogin() {
             return [];
         })
     ]).then(function () {
-        navigate('home');
+        return processEmployeeSalaries(true).catch(function () {
+            return { added: 0 };
+        }).then(function () {
+            navigate('home');
+        });
     }).catch(function (e) {
         handleApiError(e);
         navigate('home');
@@ -623,6 +627,22 @@ function handleActionClick(btn) {
             });
         } else {
             showToast('تجميد غير متاح', 'warning');
+        }
+    }
+    else if (action === 'pay') {
+        if (type === 'debt') {
+            openPayDebtModal(id);
+        } else if (type === 'employee') {
+            openPayEmployeeSalaryModal(id);
+        } else {
+            showToast('خيار الدفع غير متاح لهذا العنصر', 'warning');
+        }
+    }
+    else if (action === 'renew') {
+        if (type === 'subscriber') {
+            openRenewModal({ subId: id });
+        } else {
+            showToast('خيار التجديد غير متاح لهذا العنصر', 'warning');
         }
     }
     else if (action === 'print') {

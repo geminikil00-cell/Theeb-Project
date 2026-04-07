@@ -85,7 +85,13 @@ function renderSubscribersList() {
     rows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var sid = esc(r.id);
-        html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
+        var actions = ['delete', 'info', 'edit'];
+        if (String(r.status || '') !== 'فعال') {
+            actions.unshift('renew');
+        } else if (isSubscriptionCloseToRenew(r)) {
+            actions.unshift('renew');
+        }
+        html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + actionBtns(actions, 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
@@ -211,7 +217,7 @@ function renderReportDebts() {
     rows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var key = String(r.subscriberId || r.name || '');
-        html += '<tr' + cls + ' data-type="debt" data-id="' + esc(r.id || '') + '"><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(totalsBySubscriber[key] || 0).toFixed(2) + '</td><td>' + Number(r.fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc((r.from || '') + ' - ' + (r.to || '')) + '</td><td>' + esc(r.date || '') + '</td><td>' + actionBtns(['edit', 'excel'], 'data-type="debt" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+        html += '<tr' + cls + ' data-type="debt" data-id="' + esc(r.id || '') + '"><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(totalsBySubscriber[key] || 0).toFixed(2) + '</td><td>' + Number(r.fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc((r.from || '') + ' - ' + (r.to || '')) + '</td><td>' + esc(r.date || '') + '</td><td>' + actionBtns(['pay', 'edit', 'excel'], 'data-type="debt" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
     });
     html += '</tbody></table></div></div>';
     return html;
@@ -240,13 +246,31 @@ function renderReportSales() {
 }
 
 function renderReportSalaries() {
+    var pageFilters = getPageFilters();
+    var totalSalaries = DATA.employees.reduce(function (sum, e) { return sum + Number(e.salary || 0); }, 0);
     var html = '<h2 class="page-title">تقرير رواتب الموظفين</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
     html += '<div class="filter-container">';
-    html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }, { type: 'date', placeholder: 'التاريخ' }]);
+    html += filterBar([{ type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }, { type: 'select', placeholder: 'نوع الوظيفة', optKey: 'jobType' }, { type: 'date', placeholder: 'التاريخ' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
-    html += '<div class="summary-row"><span>المجموع : 0.00</span></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الموظف</th><th>العنوان</th><th>المبلغ</th><th>الراتب</th><th>التاريخ</th><th>أضيف عن طريق</th></tr></thead><tbody><tr><td colspan="6" style="padding:2rem;color:#999">لا توجد بيانات</td></tr></tbody></table></div></div>';
+    html += '<div class="summary-row"><span>مجموع الرواتب : ' + totalSalaries.toFixed(2) + '</span></div>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الموظف</th><th>الهاتف</th><th>البريد الإلكتروني</th><th>نوع الوظيفة</th><th>الراتب الشهري</th><th>الدور</th><th>تاريخ الإضافة</th><th>العمليات</th></tr></thead><tbody>';
+    var rows = DATA.employees.filter(function (e) {
+        if (pageFilters.employee && pageFilters.employee !== 'الكل' && normalizeText(e.name) !== normalizeText(pageFilters.employee)) return false;
+        if (pageFilters.jobType && pageFilters.jobType !== 'الكل' && normalizeText(e.job_title || '') !== normalizeText(pageFilters.jobType)) return false;
+        return true;
+    });
+    if (rows.length === 0) {
+        html += '<tr><td colspan="8" style="padding:2rem;color:#999">لا توجد بيانات</td></tr>';
+    } else {
+        rows.forEach(function (e, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            var salary = Number(e.salary || 0);
+            html += '<tr' + cls + '><td>' + esc(e.name || '') + '</td><td>' + esc(e.phone || '') + '</td><td>' + esc(e.email || '') + '</td><td>' + esc(e.job_title || '') + '</td><td>' + salary.toFixed(2) + '</td><td>' + esc(e.role || '') + '</td><td>' + esc(e.addDate || '') + '</td><td>' + actionBtns(['info', 'edit', 'delete'], 'data-type="employee" data-id="' + esc(e.id || '') + '"') + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div></div>';
+    html += '<div style="margin-top:2rem;text-align:center"><button class="add-new-btn" onclick="processEmployeeSalaries()">✓ معالجة الرواتب الشهرية اليوم</button></div>';
     return html;
 }
 
@@ -291,6 +315,9 @@ function renderReportBudget() {
     var totalPayments = DATA.payments.reduce(function (sum, p) { return sum + Number(p.amount || 0); }, 0);
     var totalSubscriptionValue = DATA.membershipTypes.reduce(function (sum, m) { return sum + Number(m.price || 0); }, 0);
     var totalDebts = DATA.debts.reduce(function (sum, d) { return sum + Number(d.amount || 0); }, 0);
+    var totalSubscriptionDebts = DATA.subscriptions.reduce(function (sum, s) { return sum + Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0); }, 0);
+    totalDebts += totalSubscriptionDebts;
+    var totalSalaries = DATA.employees.reduce(function (sum, e) { return sum + Number(e.salary || 0); }, 0);
     var totalExpenses = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
     var budget = totalPayments - totalExpenses;
     var netCash = budget - totalDebts;
@@ -301,7 +328,7 @@ function renderReportBudget() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr><td>مجموع المدفوعات</td><td>' + totalPayments.toFixed(2) + '</td></tr><tr><td>مجموع قيمة الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-green"><td>الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>ديون الإشتراكات</td><td>' + totalDebts.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-red"><td>المصاريف</td><td>' + totalExpenses.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>رواتب الموظفين</td><td>0.00</td></tr>';
+    html += '<tr class="budget-row-red"><td>المصاريف</td><td>' + totalExpenses.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>رواتب الموظفين</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-magenta"><td>مجموع المصاريف</td><td>' + totalExpenses.toFixed(2) + '</td></tr><tr class="budget-row-purple"><td>الميزانية</td><td>' + budget.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
     return html;
@@ -447,7 +474,7 @@ function renderEmployees() {
         if (pageFilters.search && normalizeText((r.name || '') + ' ' + (r.email || '') + ' ' + (r.phone || '')).indexOf(normalizeText(pageFilters.search)) === -1) return false;
         return true;
     });
-    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['password', 'delete', 'info', 'edit', 'freeze'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
+    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['pay', 'password', 'delete', 'info', 'edit', 'freeze'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -456,7 +483,15 @@ function renderRoles() {
     var html = '<h2 class="page-title">الأدوار</h2><div class="simple-search"><input type="text" placeholder="بحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddRoleModal()">إضافة دور جديد</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الإسم</th><th>الوصف</th><th>العمليات</th></tr></thead><tbody>';
-    html += '<tr><td colspan="3" style="padding:1.5rem;color:#999">لا توجد بيانات أدوار مخزنة</td></tr>';
+    var roles = getRoleEntries();
+    if (!roles.length) {
+        html += '<tr><td colspan="3" style="padding:1.5rem;color:#999">لا توجد بيانات أدوار مخزنة</td></tr>';
+    } else {
+        roles.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            html += '<tr' + cls + ' data-type="role"><td>' + esc(r.name || '') + '</td><td>' + esc(r.description || '') + '</td><td>' + actionBtns(['info'], 'data-type="role"') + '</td></tr>';
+        });
+    }
     html += '</tbody></table></div></div>';
     return html;
 }
