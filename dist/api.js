@@ -171,6 +171,40 @@ function storageKeyForTable(table) {
     return JSON_STORAGE_PREFIX + String(table || '').trim();
 }
 
+function fetchWithTimeout(url, options, timeoutMs) {
+    var ms = Number(timeoutMs || 15000);
+    if (!ms || ms < 1 || typeof AbortController === 'undefined') {
+        return fetch(url, options);
+    }
+
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () {
+        ctrl.abort();
+    }, ms);
+
+    var reqOptions = Object.assign({}, options || {}, { signal: ctrl.signal });
+    return fetch(url, reqOptions)
+        .catch(function (err) {
+            if (err && err.name === 'AbortError') {
+                throw new Error('انتهت مهلة الاتصال بالخادم. حاول مرة أخرى.');
+            }
+            throw err;
+        })
+        .finally(function () {
+            clearTimeout(timer);
+        });
+}
+
+function isCredentialError(err) {
+    var msg = String(err && err.message || '').toLowerCase();
+    if (!msg) return false;
+    return msg.indexOf('البريد الإلكتروني أو كلمة المرور غير صحيحة') !== -1
+        || msg.indexOf('يرجى إدخال البريد الإلكتروني وكلمة المرور') !== -1
+        || msg.indexOf('invalid login credentials') !== -1
+        || msg.indexOf('email not confirmed') !== -1
+        || msg.indexOf('هذا الحساب مجمّد') !== -1;
+}
+
 function nativeSupabaseRequest(method, table, query, body, options) {
     var opts = options || {};
     var select = opts.select || '*';
@@ -188,11 +222,11 @@ function nativeSupabaseRequest(method, table, query, body, options) {
         headers.Prefer = 'return=representation';
     }
 
-    return fetch(url, {
+    return fetchWithTimeout(url, {
         method: method,
         headers: headers,
         body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) {
+    }, 15000).then(function (r) {
         if (!r.ok) {
             return r.text().then(function (t) {
                 throw new Error('Supabase ' + method + ' failed (' + r.status + '): ' + t);
@@ -638,14 +672,14 @@ var SUPERUSER_PASSWORD = '00pp00pp';
 function loginWithSupabaseAuth(email, password) {
     return ensureSupabaseConfigured().then(function () {
         var url = SUPABASE.url + '/auth/v1/token?grant_type=password';
-        return fetch(url, {
+        return fetchWithTimeout(url, {
             method: 'POST',
             headers: {
                 apikey: SUPABASE.anonKey,
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({ email: email, password: password })
-        }).then(function (r) {
+        }, 15000).then(function (r) {
             if (!r.ok) {
                 return r.text().then(function (t) {
                     throw new Error(t || 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
@@ -1157,7 +1191,8 @@ var API = {
                 found.lastLogin = loginTime;
                 return { success: true, user: toPublicUser(found) };
             });
-        }).catch(function () {
+        }).catch(function (err) {
+            if (isCredentialError(err)) throw err;
             return loginWithSupabaseAuth(normalizedEmail, pass);
         });
     },
