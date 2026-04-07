@@ -246,11 +246,16 @@ function handleFilter() {
         if (s.value && s.value !== 'الكل') filters[s.dataset.filter || 'filter'] = s.value;
     });
     document.querySelectorAll('#pageContent .filter-input').forEach(function (inp) {
-        if (inp.value) filters[inp.placeholder || 'search'] = inp.value;
+        if (!inp.value) return;
+        var key = inp.dataset.filter || '';
+        if (!key) {
+            key = String(inp.placeholder || '').indexOf('إبحث') !== -1 ? 'search' : 'search';
+        }
+        filters[key] = inp.value;
     });
-    console.log('[Filter] Applied filters:', filters);
+    state.currentFilters[state.currentPage] = filters;
+    navigate(state.currentPage);
     showToast('تم تطبيق الفلتر', 'success');
-    // In production: API call with filters, then re-render
 }
 
 // ============= SUBSCRIBER INFO =============

@@ -2,6 +2,7 @@
 var state = {
     currentPage: 'home',
     charts: [],
+    currentFilters: {},
     currentUser: null,
     settings: {
         nightMode: false,
@@ -24,6 +25,7 @@ var DATA = {
     expenses: [],
     membershipTypes: [],
     employees: [],
+    subscriptions: [],
     users: [],
     definitions: [],
     payments: []
@@ -77,12 +79,114 @@ function filterBar(fields) {
             options.forEach(function (o, i) { html += '<option value="' + esc(o) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(i === 0 && f.placeholder ? f.placeholder : o) + '</option>'; });
             html += '</select>';
         } else if (f.type === 'date') {
-            html += '<input type="date" class="filter-input" data-filter="date" />';
+            html += '<input type="date" class="filter-input" data-filter="' + esc(f.optKey || 'date') + '" />';
         } else {
-            html += '<input type="text" class="filter-input" placeholder="' + esc(f.placeholder) + '" />';
+            html += '<input type="text" class="filter-input" data-filter="' + esc(f.optKey || 'search') + '" placeholder="' + esc(f.placeholder) + '" />';
         }
     });
     return html + '</div>';
+}
+
+function getPageFilters(page) {
+    var p = page || state.currentPage;
+    return state.currentFilters[p] || {};
+}
+
+function normalizeText(v) {
+    return String(v == null ? '' : v).trim().toLowerCase();
+}
+
+function parseDateSafe(v) {
+    if (!v) return null;
+    var s = String(v).trim();
+    if (!s) return null;
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) return d;
+    var m = s.match(/(\d{4}-\d{2}-\d{2})/);
+    if (m) {
+        var d2 = new Date(m[1]);
+        return isNaN(d2.getTime()) ? null : d2;
+    }
+    return null;
+}
+
+function toYmd(d) {
+    if (!d) return '';
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + mm + '-' + dd;
+}
+
+function isValidJordanPhone(phone) {
+    return /^07\d{8}$/.test(String(phone || '').trim());
+}
+
+function hasTodayCheckinByName(name) {
+    var today = toYmd(new Date());
+    return DATA.checkins.some(function (c) {
+        return normalizeText(c.name) === normalizeText(name) && String(c.date || '').indexOf(today) === 0;
+    });
+}
+
+function getSubscriberDebt(name) {
+    var total = 0;
+    DATA.debts.forEach(function (d) {
+        if (normalizeText(d.name) === normalizeText(name)) total += Number(d.amount || 0);
+    });
+    return total;
+}
+
+function getSubscriberLastSubscription(nameOrId) {
+    var rows = DATA.subscriptions.filter(function (s) {
+        return String(s.subscriber_id || s.subId || '') === String(nameOrId || '') || normalizeText(s.subscriber_name || s.name) === normalizeText(nameOrId);
+    });
+    rows.sort(function (a, b) {
+        var da = parseDateSafe(a.to_date || a.to || a.subscription_to || a.date_to);
+        var db = parseDateSafe(b.to_date || b.to || b.subscription_to || b.date_to);
+        return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
+    });
+    return rows[0] || null;
+}
+
+function applySubscribersFilters(rows, filters) {
+    var f = filters || {};
+    var search = normalizeText(f.search || '');
+    var dateFilter = parseDateSafe(f.date);
+
+    return rows.filter(function (r) {
+        if (f.gender && f.gender !== 'الكل' && normalizeText(r.gender) !== normalizeText(f.gender)) return false;
+        if (f.status && f.status !== 'الكل' && normalizeText(r.status) !== normalizeText(f.status)) return false;
+        if (f.subscriber && f.subscriber !== 'الكل' && normalizeText(r.name) !== normalizeText(f.subscriber)) return false;
+        if (f.hasPhone && f.hasPhone !== 'الكل') {
+            var hasPhone = isValidJordanPhone(r.phone);
+            if ((f.hasPhone === 'نعم' && !hasPhone) || (f.hasPhone === 'لا' && hasPhone)) return false;
+        }
+        if (f.hasDebt && f.hasDebt !== 'الكل') {
+            var hasDebt = Number(r.debt != null ? r.debt : getSubscriberDebt(r.name)) > 0;
+            if ((f.hasDebt === 'نعم' && !hasDebt) || (f.hasDebt === 'لا' && hasDebt)) return false;
+        }
+        if (f.todayAttend && f.todayAttend !== 'الكل') {
+            var attended = hasTodayCheckinByName(r.name);
+            if ((f.todayAttend === 'نعم' && !attended) || (f.todayAttend === 'لا' && attended)) return false;
+        }
+        if (f.membership && f.membership !== 'الكل') {
+            var membershipName = String(r.membership || '');
+            if (!membershipName) {
+                var ls = getSubscriberLastSubscription(r.id || r.name);
+                membershipName = ls ? String(ls.membership_name || ls.membership || '') : '';
+            }
+            if (normalizeText(membershipName) !== normalizeText(f.membership)) return false;
+        }
+        if (dateFilter) {
+            var rowDate = parseDateSafe(r.birthDate || r.date || r.subscription_to || r.subscription_from);
+            if (!rowDate || toYmd(rowDate) !== toYmd(dateFilter)) return false;
+        }
+        if (search) {
+            var hay = [r.name, r.phone, r.addr, r.city, r.address_details, r.membership].map(normalizeText).join(' ');
+            if (hay.indexOf(search) === -1) return false;
+        }
+        return true;
+    });
 }
 
 // ============= MODAL SYSTEM =============
@@ -127,8 +231,14 @@ function runApiAction(action, onSuccess) {
 // ============= MODAL FORMS =============
 function openAddSubscriberModal() {
     var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + ' (' + Number(m.price || 0).toFixed(2) + ' د.أ)</option>'; });
+    var cityOptions = ['عمّان', 'الزرقاء', 'إربد', 'العقبة', 'السلط', 'الكرك', 'المفرق', 'مادبا', 'جرش', 'عجلون', 'الطفيلة', 'معان'];
+    var cityHtml = '';
+    cityOptions.forEach(function (city, i) {
+        cityHtml += '<option value="' + esc(city) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(city) + '</option>';
+    });
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="mf_name" required /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="mf_phone" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>الجنس</label><select class="form-control" id="mf_gender"><option>أنثى</option><option>ذكر</option></select></div><div class="form-group"><label>العنوان</label><input class="form-control" id="mf_addr" value="مز" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>الجنس</label><select class="form-control" id="mf_gender"><option>أنثى</option><option>ذكر</option></select></div><div class="form-group"><label>المدينة</label><select class="form-control" id="mf_city">' + cityHtml + '</select></div></div>';
+    body += '<div class="form-group"><label>العنوان التفصيلي (اختياري)</label><input class="form-control" id="mf_addr_details" placeholder="الحي / الشارع / وصف إضافي" /></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="mf_membership">' + membOpts + '</select></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="mf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="mf_to" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="mf_fee" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="mf_paid" value="0" /></div></div>';
@@ -136,9 +246,26 @@ function openAddSubscriberModal() {
     openModal('إضافة مشترك واشتراك', body, footer);
     document.getElementById('mf_save').onclick = function () {
         var name = document.getElementById('mf_name').value.trim();
+        var phone = document.getElementById('mf_phone').value.trim();
+        var city = document.getElementById('mf_city').value;
+        var addrDetails = document.getElementById('mf_addr_details').value.trim();
+        var finalAddress = city + (addrDetails ? ' - ' + addrDetails : '');
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        if (!isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
         runApiAction(function () {
-            return API.addSubscriber({ name: name, phone: document.getElementById('mf_phone').value, addr: document.getElementById('mf_addr').value });
+            return API.addSubscriber({
+                name: name,
+                phone: phone,
+                gender: document.getElementById('mf_gender').value,
+                city: city,
+                address_details: addrDetails,
+                addr: finalAddress,
+                membershipId: document.getElementById('mf_membership').value,
+                from: document.getElementById('mf_from').value,
+                to: document.getElementById('mf_to').value,
+                fee: document.getElementById('mf_fee').value,
+                paid: document.getElementById('mf_paid').value
+            });
         }, function () {
             showToast('تم إضافة المشترك بنجاح', 'success');
             closeModal();

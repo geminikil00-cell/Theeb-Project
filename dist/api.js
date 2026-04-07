@@ -12,7 +12,8 @@ var FALLBACK_ENV = {
     SUPABASE_TABLE_DEBTS: 'debts',
     SUPABASE_TABLE_DEFINITIONS: 'definitions',
     SUPABASE_TABLE_SETTINGS: 'app_settings',
-    SUPABASE_TABLE_USERS: 'app_users'
+    SUPABASE_TABLE_USERS: 'app_users',
+    SUPABASE_TABLE_SUBSCRIPTIONS: 'subscriptions'
 };
 
 function safeTableName(v, fallback) {
@@ -33,7 +34,8 @@ var SUPABASE = {
         debts: 'debts',
         definitions: 'definitions',
         settings: 'app_settings',
-        users: 'app_users'
+        users: 'app_users',
+        subscriptions: 'subscriptions'
     }
 };
 
@@ -60,6 +62,7 @@ function refreshSupabaseConfig() {
     SUPABASE.tables.definitions = safeTableName(env.SUPABASE_TABLE_DEFINITIONS, SUPABASE.tables.definitions || 'definitions');
     SUPABASE.tables.settings = safeTableName(env.SUPABASE_TABLE_SETTINGS, SUPABASE.tables.settings || 'app_settings');
     SUPABASE.tables.users = safeTableName(env.SUPABASE_TABLE_USERS, SUPABASE.tables.users || 'app_users');
+    SUPABASE.tables.subscriptions = safeTableName(env.SUPABASE_TABLE_SUBSCRIPTIONS, SUPABASE.tables.subscriptions || 'subscriptions');
 }
 
 function tryLoadEnvFromServer() {
@@ -461,6 +464,79 @@ function ensureDeleteAffected(rows, label) {
     }
 }
 
+function parseDateOnly(v) {
+    if (!v) return null;
+    var s = String(v).trim();
+    if (!s) return null;
+    var m = s.match(/\d{4}-\d{2}-\d{2}/);
+    var raw = m ? m[0] : s;
+    var d = new Date(raw);
+    if (isNaN(d.getTime())) return null;
+    d.setHours(0, 0, 0, 0);
+    return d;
+}
+
+function formatYmd(d) {
+    if (!d) return '';
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + mm + '-' + dd;
+}
+
+function todayDateOnly() {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+}
+
+function getMembershipNameById(id) {
+    var found = normalizeRows(DATA.membershipTypes).find(function (m) { return String(m.id) === String(id); });
+    return found ? String(found.name || '') : '';
+}
+
+function findLatestSubscription(subscriberId) {
+    var rows = normalizeRows(DATA.subscriptions).filter(function (s) {
+        return String(s.subscriber_id || s.subId || '') === String(subscriberId || '');
+    });
+
+    rows.sort(function (a, b) {
+        var da = parseDateOnly(a.to_date || a.to || a.subscription_to);
+        var db = parseDateOnly(b.to_date || b.to || b.subscription_to);
+        return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
+    });
+
+    return rows[0] || null;
+}
+
+function applySubscriberStateFromSubscriptions() {
+    if (!Array.isArray(DATA.subscribers)) DATA.subscribers = [];
+
+    var today = todayDateOnly();
+    DATA.subscribers = DATA.subscribers.map(function (s) {
+        var sub = Object.assign({}, s);
+        var latest = findLatestSubscription(sub.id);
+
+        if (latest) {
+            var toDate = parseDateOnly(latest.to_date || latest.to || latest.subscription_to);
+            var fromDate = parseDateOnly(latest.from_date || latest.from || latest.subscription_from);
+            var frozen = String(latest.status || '').toLowerCase() === 'مجمد' || String(latest.status || '').toLowerCase() === 'frozen';
+            var isActive = !!(toDate && toDate.getTime() >= today.getTime() && !frozen);
+
+            sub.status = isActive ? 'فعال' : 'غير فعال';
+            sub.subs = isActive ? 1 : 0;
+            sub.membership = String(latest.membership_name || latest.membership || getMembershipNameById(latest.membership_id) || '');
+            sub.subscription_from = formatYmd(fromDate);
+            sub.subscription_to = formatYmd(toDate);
+            if (sub.subscription_from) sub.date = sub.subscription_from;
+        } else {
+            sub.status = 'غير فعال';
+            sub.subs = 0;
+        }
+
+        return sub;
+    });
+}
+
 var SUPERUSER_EMAIL = 'superuser@stepfitness.com';
 var SUPERUSER_PASSWORD = '00pp00pp';
 
@@ -471,6 +547,7 @@ var API = {
 
     syncAllData: function () {
         var calls = [
+            API.getSubscriptions(),
             API.getSubscribers(),
             API.getCheckins(),
             API.getMemberships(),
@@ -492,25 +569,67 @@ var API = {
         return supabaseRequest('GET', SUPABASE.tables.subscribers, toQuery(filters), null, { returnRows: false })
             .then(function (rows) {
                 DATA.subscribers = normalizeRows(rows);
+                applySubscriberStateFromSubscriptions();
                 return DATA.subscribers;
             });
     },
     addSubscriber: function (data) {
+        var phone = String(data.phone || '').trim();
+        if (!/^07\d{8}$/.test(phone)) {
+            return Promise.reject(new Error('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX'));
+        }
+
         var rec = {
             name: data.name,
-            phone: data.phone || '',
+            phone: phone,
             gender: data.gender || 'أنثى',
             addr: data.addr || '',
+            city: data.city || '',
+            address_details: data.address_details || '',
             status: data.status || 'فعال',
             date: data.date || new Date().toISOString().split('T')[0],
-            subs: data.subs || 0
+            subs: 1
         };
 
         return supabaseRequest('POST', SUPABASE.tables.subscribers, '', rec, { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
-                DATA.subscribers.unshift(saved);
-                return saved;
+                var fromDate = data.from || new Date().toISOString().split('T')[0];
+                var toDate = data.to || fromDate;
+                var membershipId = data.membershipId ? Number(data.membershipId) : null;
+                var subscriptionRec = {
+                    subscriber_id: saved.id,
+                    subscriber_name: saved.name,
+                    membership_id: membershipId,
+                    membership_name: getMembershipNameById(membershipId),
+                    from_date: fromDate,
+                    to_date: toDate,
+                    fee: Number(data.fee || 0),
+                    paid: Number(data.paid || 0),
+                    status: 'فعال'
+                };
+
+                return supabaseRequest('POST', SUPABASE.tables.subscriptions, '', subscriptionRec, { returnRows: true })
+                    .then(function () {
+                        if (Number(data.paid || 0) > 0) {
+                            var payRec = {
+                                subId: saved.id,
+                                name: saved.name,
+                                source: 'إشتراك',
+                                desc: '(' + fromDate + ' - ' + toDate + ')',
+                                amount: Number(data.paid || 0),
+                                type: 'نقدي',
+                                moveType: 'دائن',
+                                date: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                                by: state.currentUser ? String(state.currentUser.email || 'system') : 'system'
+                            };
+                            return supabaseRequest('POST', SUPABASE.tables.payments, '', payRec, { returnRows: true });
+                        }
+                        return [];
+                    })
+                    .then(function () {
+                        return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]).then(function () { return saved; });
+                    });
             });
     },
     deleteSubscriber: function (id) {
@@ -681,6 +800,15 @@ var API = {
             .then(function (rows) {
                 DATA.payments = normalizeRows(rows);
                 return DATA.payments;
+            });
+    },
+
+    getSubscriptions: function (filters) {
+        return supabaseRequest('GET', SUPABASE.tables.subscriptions, toQuery(filters), null, { returnRows: false })
+            .then(function (rows) {
+                DATA.subscriptions = normalizeRows(rows);
+                applySubscriberStateFromSubscriptions();
+                return DATA.subscriptions;
             });
     },
 
@@ -887,20 +1015,42 @@ var API = {
     },
 
     renewSubscription: function (data) {
+        var subId = Number(data.subId || 0);
+        var fromDate = data.from || new Date().toISOString().split('T')[0];
+        var toDate = data.to || fromDate;
+        var subscriber = normalizeRows(DATA.subscribers).find(function (s) { return String(s.id) === String(subId); });
+        var membershipId = data.membId ? Number(data.membId) : null;
+
+        var subscriptionRec = {
+            subscriber_id: subId,
+            subscriber_name: subscriber ? String(subscriber.name || '') : '',
+            membership_id: membershipId,
+            membership_name: getMembershipNameById(membershipId),
+            from_date: fromDate,
+            to_date: toDate,
+            fee: Number(data.fee || 0),
+            paid: Number(data.paid || 0),
+            status: 'فعال'
+        };
+
         var rec = {
-            subId: Number(data.subId || 0),
+            subId: subId,
+            name: subscriber ? String(subscriber.name || '') : '',
             source: 'إشتراك',
-            desc: '(' + String(data.from || '') + ' - ' + String(data.to || '') + ')',
+            desc: '(' + String(fromDate || '') + ' - ' + String(toDate || '') + ')',
             amount: Number(data.paid || 0),
             type: 'نقدي',
             moveType: 'دائن',
             date: new Date().toISOString().replace('T', ' ').substring(0, 19),
-            by: 'system'
+            by: state.currentUser ? String(state.currentUser.email || 'system') : 'system'
         };
 
-        return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true })
+        return supabaseRequest('POST', SUPABASE.tables.subscriptions, '', subscriptionRec, { returnRows: true })
             .then(function () {
-                return API.getPayments().then(function () {
+                return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true });
+            })
+            .then(function () {
+                return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]).then(function () {
                     return { success: true, message: 'تم تجديد الاشتراك بنجاح' };
                 });
             });
