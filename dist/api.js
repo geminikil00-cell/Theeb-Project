@@ -660,6 +660,41 @@ function toMoney(v) {
     return isNaN(n) ? 0 : n;
 }
 
+var EMPLOYEE_SALARY_TABLE = 'employee_salaries';
+
+function upsertEmployeeSalarySnapshot(employeeId, salaryValue, note) {
+    var employeeIdNum = Number(employeeId || 0);
+    if (!isFinite(employeeIdNum) || employeeIdNum <= 0) return Promise.resolve(null);
+    var salaryNum = toMoney(salaryValue);
+    var payload = {
+        employee_id: employeeIdNum,
+        salary: salaryNum,
+        effective_from: formatYmd(todayDateOnly()),
+        note: String(note || '')
+    };
+    return supabaseRequest('POST', EMPLOYEE_SALARY_TABLE, '&on_conflict=employee_id', payload, {
+        returnRows: true,
+        prefer: 'resolution=merge-duplicates,return=representation'
+    }).catch(function () {
+        return null;
+    });
+}
+
+function getEmployeeSalarySnapshotMap() {
+    return supabaseRequest('GET', EMPLOYEE_SALARY_TABLE, '', null, { returnRows: false })
+        .then(function (rows) {
+            var map = {};
+            normalizeRows(rows).forEach(function (row) {
+                var key = String(row.employee_id || '').trim();
+                if (!key) return;
+                map[key] = toMoney(row.salary);
+            });
+            return map;
+        }).catch(function () {
+            return {};
+        });
+}
+
 function toNumberLoose(v) {
     if (v == null) return 0;
     var s = String(v).trim();
@@ -1311,8 +1346,21 @@ var API = {
     getEmployees: function () {
         return supabaseRequest('GET', SUPABASE.tables.employees, '', null, { returnRows: false })
             .then(function (rows) {
-                DATA.employees = normalizeRows(rows).map(normalizeEmployeeRow);
-                return DATA.employees;
+                var normalizedEmployees = normalizeRows(rows).map(normalizeEmployeeRow);
+                return getEmployeeSalarySnapshotMap().then(function (salaryMap) {
+                    DATA.employees = normalizedEmployees.map(function (emp) {
+                        var idKey = String(emp.id || '').trim();
+                        if (!idKey) return emp;
+                        if (!Object.prototype.hasOwnProperty.call(salaryMap, idKey)) return emp;
+                        var salaryValue = toMoney(salaryMap[idKey]);
+                        return Object.assign({}, emp, {
+                            salary: salaryValue,
+                            monthly_salary: salaryValue,
+                            salary_amount: salaryValue
+                        });
+                    });
+                    return DATA.employees;
+                });
             });
     },
     addEmployee: function (data) {
@@ -1336,7 +1384,9 @@ var API = {
             .then(function (rows) {
                 var saved = normalizeEmployeeRow(normalizeRows(rows)[0] || rec);
                 DATA.employees.unshift(saved);
-                return saved;
+                return upsertEmployeeSalarySnapshot(saved.id, salaryValue, 'initial salary').then(function () {
+                    return saved;
+                });
             });
     },
     deleteEmployee: function (id) {
@@ -1360,7 +1410,10 @@ var API = {
                 var saved = normalizeEmployeeRow(normalizeRows(rows)[0] || payload);
                 var idx = DATA.employees.findIndex(function (x) { return String(x.id) === String(id); });
                 if (idx !== -1) DATA.employees[idx] = Object.assign({}, DATA.employees[idx], saved);
-                return saved;
+                var salaryToStore = Object.prototype.hasOwnProperty.call(payload, 'salary') ? payload.salary : saved.salary;
+                return upsertEmployeeSalarySnapshot(id, salaryToStore, 'salary update').then(function () {
+                    return saved;
+                });
             });
     },
 
