@@ -879,7 +879,7 @@ function renderRoles() {
     } else {
         roles.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-            html += '<tr' + cls + ' data-type="role"><td>' + esc(r.name || '') + '</td><td>' + esc(r.description || '') + '</td><td>' + actionBtns(['info'], 'data-type="role"') + '</td></tr>';
+            html += '<tr' + cls + ' data-type="role"><td>' + esc(r.name || '') + '</td><td>' + esc(r.description || '') + '</td><td>' + actionBtns(['info', 'edit'], 'data-type="role"') + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';

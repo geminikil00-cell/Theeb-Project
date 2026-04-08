@@ -645,6 +645,7 @@ function getMissingSalaryExpensesForMonth(dateObj) {
 }
 
 function processEmployeeSalaries(autoMode) {
+    if (!requirePermission('salaries.add', 'ليس لديك صلاحية معالجة الرواتب')) return Promise.resolve({ added: 0 });
     var isAuto = !!autoMode;
     var todayObj = new Date();
     var today = toYmd(todayObj);
@@ -697,6 +698,7 @@ function processEmployeeSalaries(autoMode) {
 
 // ============= MODAL FORMS =============
 function openAddSubscriberModal() {
+    if (!requirePermission('subscribers.add_with_subscription', 'ليس لديك صلاحية إضافة مشترك واشتراك')) return;
     var membOpts = buildMembershipOptionsHtml();
     var howKnowOpts = getFilterOptions('howKnow').slice(1).map(function (item) { return '<option>' + esc(item) + '</option>'; }).join('');
     var employeeOpts = '<option value="">اختر الموظف</option>';
@@ -941,6 +943,7 @@ function openAddSubscriberModal() {
 }
 
 function openRenewModal(prefill) {
+    if (!requirePermission('subscriptions.add', 'ليس لديك صلاحية تجديد/إضافة الاشتراكات')) return;
     var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.id + ')</option>'; });
     var membOpts = buildMembershipOptionsHtml();
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
@@ -1359,6 +1362,7 @@ function openEditSubscriberModal(sub) {
 }
 
 function openAddExpenseModal() {
+    if (!requirePermission('expenses.add', 'ليس لديك صلاحية إضافة مصروف')) return;
     var catOpts = ''; var cats = getFilterOptions('expenseCategory'); cats.forEach(function (c, i) { if (i > 0) catOpts += '<option>' + esc(c) + '</option>'; }); catOpts += '<option>أخرى</option>';
     var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="xf_name" /></div><div class="form-group"><label>المبلغ <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="xf_amount" min="0" step="0.01" value="0.00" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>النوع <span style="color:#ef4444">*</span></label><select class="form-control" id="xf_type"><option value="يومي">يومي</option><option value="شهري">شهري</option><option value="سنوي">سنوي</option><option value="طارئ">طارئ</option></select></div><div class="form-group"><label>الفئة</label><select class="form-control" id="xf_cat">' + catOpts + '</select></div></div>';
@@ -1409,6 +1413,7 @@ function openAddEmployeeModal() {
 }
 
 function openAddMembershipModal() {
+    if (!requirePermission('memberships.add', 'ليس لديك صلاحية إضافة عضوية')) return;
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="mbf_name" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="mbf_months" value="1" /></div></div>';
     body += '<div class="form-group"><label>الأيام الإضافية</label><input type="number" class="form-control" id="mbf_extra" value="0" /></div>';
@@ -1567,6 +1572,7 @@ function openEditMembershipModal(m) {
 }
 
 function openAddCheckinModal() {
+    if (!requirePermission('checkins.add', 'ليس لديك صلاحية إضافة دخول مشترك')) return;
     var subOpts = '';
     DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
 
@@ -1830,6 +1836,46 @@ function openAddRoleModal() {
         if (state.currentPage === 'roles' || state.currentPage === 'employees') {
             navigate(state.currentPage);
         }
+    };
+}
+
+function openEditRoleModal(roleName) {
+    if (!requirePermission('roles.edit', 'ليس لديك صلاحية تعديل الأدوار')) return;
+    var roles = getRoleEntries();
+    var role = roles.find(function (r) { return normalizeText(r.name || '') === normalizeText(roleName || ''); });
+    if (!role) {
+        showToast('تعذر العثور على الدور', 'error');
+        return;
+    }
+
+    var body = '<div class="form-group"><label>اسم الدور</label><input class="form-control" id="erf_name" value="' + esc(role.name || '') + '" disabled /></div>';
+    body += '<div class="form-group"><label>الوصف</label><input class="form-control" id="erf_desc" value="' + esc(role.description || '') + '" /></div>';
+    body += '<div style="border:1px solid #e5e7eb;border-radius:8px;max-height:420px;overflow:auto;padding:.5rem" id="erf_permissions_wrap">';
+    var currentPermissions = Array.isArray(role.permissions) ? role.permissions : [];
+    getRolePermissionCatalog().forEach(function (group) {
+        body += '<div style="background:#1f3b56;color:#fff;border-radius:6px;padding:.35rem .6rem;margin:.5rem 0;font-weight:700">' + esc(group.section) + '</div>';
+        body += '<div class="form-row" style="align-items:center">';
+        (group.options || []).forEach(function (opt) {
+            var checked = currentPermissions.indexOf(opt.key) !== -1 ? ' checked' : '';
+            body += '<label style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .5rem;min-width:220px"><input type="checkbox" class="erf_perm" value="' + esc(opt.key) + '"' + checked + ' />' + esc(opt.label) + '</label>';
+        });
+        body += '</div>';
+    });
+    body += '</div>';
+
+    openModal('تعديل الدور', body, '<button class="btn-save" id="erf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+    document.getElementById('erf_save').onclick = function () {
+        var selectedPermissions = Array.prototype.slice.call(document.querySelectorAll('.erf_perm:checked')).map(function (el) { return String(el.value || '').trim(); }).filter(function (x) { return !!x; });
+        if (!selectedPermissions.length) {
+            showToast('يجب اختيار صلاحية واحدة على الأقل للدور', 'error');
+            return;
+        }
+        role.description = document.getElementById('erf_desc').value.trim();
+        role.permissions = selectedPermissions;
+        saveRoleEntries(roles);
+        showToast('تم تعديل الدور', 'success');
+        closeModal();
+        navigate('roles');
     };
 }
 

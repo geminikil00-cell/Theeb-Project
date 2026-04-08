@@ -34,6 +34,202 @@ var DATA = {
 
 var ROLE_STORAGE_KEY = 'theeb_roles_v1';
 
+function getRolePermissionCatalog() {
+    return [
+        {
+            section: 'الصفحة الرئيسية',
+            options: [
+                { key: 'home.view', label: 'عرض' },
+                { key: 'home.search_subscriber', label: 'البحث عن مشترك' },
+                { key: 'home.hide_price', label: 'إخفاء السعر' }
+            ]
+        },
+        {
+            section: 'الإشتراكات',
+            options: [
+                { key: 'subscriptions.view', label: 'عرض' },
+                { key: 'subscriptions.add', label: 'إضافة' },
+                { key: 'subscriptions.edit', label: 'تعديل' },
+                { key: 'subscriptions.delete', label: 'حذف' },
+                { key: 'subscriptions.total', label: 'عرض المجموع' },
+                { key: 'subscriptions.visits_count', label: 'عدد الزيارات' },
+                { key: 'subscriptions.freeze', label: 'تجميد' },
+                { key: 'subscriptions.unfreeze_amount', label: 'إرجاع المبلغ' }
+            ]
+        },
+        {
+            section: 'الموظفين',
+            options: [
+                { key: 'employees.view', label: 'عرض' },
+                { key: 'employees.add', label: 'إضافة' },
+                { key: 'employees.edit', label: 'تعديل' },
+                { key: 'employees.delete', label: 'حذف' },
+                { key: 'employees.change_password', label: 'تغيير كلمة المرور' }
+            ]
+        },
+        {
+            section: 'التعريفات',
+            options: [
+                { key: 'definitions.view', label: 'عرض' },
+                { key: 'definitions.add', label: 'إضافة' },
+                { key: 'definitions.edit', label: 'تعديل' },
+                { key: 'definitions.delete', label: 'حذف' }
+            ]
+        },
+        {
+            section: 'الأدوار',
+            options: [
+                { key: 'roles.view', label: 'عرض' },
+                { key: 'roles.add', label: 'إضافة' },
+                { key: 'roles.edit', label: 'تعديل' },
+                { key: 'roles.delete', label: 'حذف' }
+            ]
+        },
+        {
+            section: 'العضويات',
+            options: [
+                { key: 'memberships.view', label: 'عرض' },
+                { key: 'memberships.add', label: 'إضافة' },
+                { key: 'memberships.edit', label: 'تعديل' },
+                { key: 'memberships.delete', label: 'حذف' }
+            ]
+        },
+        {
+            section: 'المشتركين',
+            options: [
+                { key: 'subscribers.view', label: 'عرض' },
+                { key: 'subscribers.edit', label: 'تعديل' },
+                { key: 'subscribers.delete', label: 'حذف' },
+                { key: 'subscribers.export_excel', label: 'تنزيل اكسل' },
+                { key: 'subscribers.add_with_subscription', label: 'إضافة مشترك واشتراك' },
+                { key: 'subscribers.show_all', label: 'عرض الكل' },
+                { key: 'subscribers.capture_image', label: 'إلتقاط صورة' }
+            ]
+        },
+        {
+            section: 'المصاريف',
+            options: [
+                { key: 'expenses.view', label: 'عرض' },
+                { key: 'expenses.add', label: 'إضافة' },
+                { key: 'expenses.edit', label: 'تعديل' },
+                { key: 'expenses.delete', label: 'حذف' }
+            ]
+        },
+        {
+            section: 'الإعدادات',
+            options: [
+                { key: 'settings.view', label: 'عرض' },
+                { key: 'settings.edit', label: 'تعديل' }
+            ]
+        },
+        {
+            section: 'التقارير',
+            options: [
+                { key: 'reports.debts', label: 'تقرير الديون' },
+                { key: 'reports.inactive_subscribers', label: 'المشتركين الغير فعالين' },
+                { key: 'reports.payments', label: 'دفع الدين' },
+                { key: 'reports.active_subscribers', label: 'المشتركين الفعالين' },
+                { key: 'reports.subscriptions', label: 'تقرير الإشتراكات' },
+                { key: 'reports.sales_expenses', label: 'تقرير الأرباح والمصاريف' },
+                { key: 'reports.employee_salaries', label: 'تقرير رواتب الموظفين' },
+                { key: 'reports.budget', label: 'تقرير الميزانية' },
+                { key: 'reports.payments_overview', label: 'تقرير الدفعات' },
+                { key: 'reports.frozen_subscriptions', label: 'تقرير الإشتراكات المجمدة' },
+                { key: 'reports.memberships', label: 'تقرير العضويات' }
+            ]
+        },
+        {
+            section: 'رسائلي',
+            options: [
+                { key: 'messages.view', label: 'عرض' }
+            ]
+        },
+        {
+            section: 'رواتب الموظفين',
+            options: [
+                { key: 'salaries.view', label: 'عرض' },
+                { key: 'salaries.add', label: 'إضافة' },
+                { key: 'salaries.edit', label: 'تعديل' },
+                { key: 'salaries.delete', label: 'حذف' }
+            ]
+        },
+        {
+            section: 'طباعة',
+            options: [
+                { key: 'print.budget', label: 'طباعة تقرير الميزانية' },
+                { key: 'print.payments', label: 'طباعة تقرير الدفعات' },
+                { key: 'print.employee_salaries', label: 'طباعة رواتب الموظفين' },
+                { key: 'print.expenses', label: 'طباعة تقرير المصاريف' }
+            ]
+        },
+        {
+            section: 'نظرة عامة',
+            options: [
+                { key: 'overview.accounting', label: 'المحاسبة' },
+                { key: 'overview.subscribers', label: 'المشتركين' },
+                { key: 'overview.employees', label: 'الموظفين' }
+            ]
+        },
+        {
+            section: 'التنزيلات',
+            options: [
+                { key: 'downloads.debts', label: 'تنزيل تقرير الديون' },
+                { key: 'downloads.subscriptions', label: 'تنزيل تقرير الإشتراكات' },
+                { key: 'downloads.sales_expenses', label: 'تنزيل تقرير المصاريف والمبيعات' },
+                { key: 'downloads.active_subscribers', label: 'تنزيل تقرير الفعالين' },
+                { key: 'downloads.inactive_subscribers', label: 'تنزيل تقرير الغير فعالين' },
+                { key: 'downloads.budget', label: 'تنزيل تقرير الميزانية' },
+                { key: 'downloads.salaries', label: 'تنزيل تقرير الرواتب' },
+                { key: 'downloads.payments', label: 'تنزيل تقرير الدفعات' },
+                { key: 'downloads.users', label: 'تنزيل المستخدمين' }
+            ]
+        },
+        {
+            section: 'دخول المشتركين',
+            options: [
+                { key: 'checkins.view', label: 'عرض' },
+                { key: 'checkins.add', label: 'إضافة' },
+                { key: 'checkins.edit', label: 'تعديل' },
+                { key: 'checkins.delete', label: 'حذف' }
+            ]
+        }
+    ];
+}
+
+function getAllPermissionKeys() {
+    var keys = [];
+    getRolePermissionCatalog().forEach(function (group) {
+        (group.options || []).forEach(function (opt) {
+            if (opt && opt.key) keys.push(String(opt.key));
+        });
+    });
+    return keys;
+}
+
+function inferLegacyRolePermissions(roleName) {
+    var role = normalizeText(roleName || '');
+    if (role === 'مدير' || role === 'manager') {
+        return getAllPermissionKeys().filter(function (key) { return key !== 'user-management.view'; });
+    }
+    if (role === 'موظف' || role === 'staff') {
+        return ['home.view', 'home.search_subscriber', 'overview.employees', 'subscribers.view', 'checkins.view', 'checkins.add', 'reports.payments_overview'];
+    }
+    return [];
+}
+
+function normalizeRoleEntry(entry) {
+    if (!entry || !entry.name) return null;
+    var allowedKeys = getAllPermissionKeys();
+    var permissions = Array.isArray(entry.permissions) ? entry.permissions.map(function (p) { return String(p || '').trim(); }).filter(function (p) { return p && allowedKeys.indexOf(p) !== -1; }) : [];
+    if (!permissions.length) permissions = inferLegacyRolePermissions(entry.name);
+    return {
+        name: String(entry.name || '').trim(),
+        description: String(entry.description || ''),
+        addDate: String(entry.addDate || ''),
+        permissions: permissions
+    };
+}
+
 // ============= HELPERS =============
 function esc(v) { var s = String(v == null ? '' : v); return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -107,8 +303,8 @@ function getFilterOptions(key) {
 function getRoleEntries() {
     if (Array.isArray(DATA.roles) && DATA.roles.length) return DATA.roles;
     var defaults = [
-        { name: 'موظف', description: 'دور افتراضي', addDate: '' },
-        { name: 'مدير', description: 'دور افتراضي', addDate: '' }
+        normalizeRoleEntry({ name: 'موظف', description: 'دور افتراضي', addDate: '' }),
+        normalizeRoleEntry({ name: 'مدير', description: 'دور افتراضي', addDate: '' })
     ];
     try {
         var raw = localStorage.getItem(ROLE_STORAGE_KEY);
@@ -119,11 +315,8 @@ function getRoleEntries() {
             if (!r || !r.name) return;
             var exists = merged.some(function (x) { return normalizeText(x.name) === normalizeText(r.name); });
             if (!exists) {
-                merged.push({
-                    name: String(r.name || '').trim(),
-                    description: String(r.description || ''),
-                    addDate: String(r.addDate || '')
-                });
+                var normalized = normalizeRoleEntry(r);
+                if (normalized) merged.push(normalized);
             }
         });
         DATA.roles = merged;
@@ -134,10 +327,46 @@ function getRoleEntries() {
 }
 
 function saveRoleEntries(entries) {
-    DATA.roles = Array.isArray(entries) ? entries : [];
+    DATA.roles = (Array.isArray(entries) ? entries : []).map(normalizeRoleEntry).filter(function (r) { return !!r; });
     try {
         localStorage.setItem(ROLE_STORAGE_KEY, JSON.stringify(DATA.roles));
     } catch {}
+}
+
+function getRoleByName(roleName) {
+    var target = normalizeText(roleName || '');
+    return getRoleEntries().find(function (r) { return normalizeText(r.name || '') === target; }) || null;
+}
+
+function getPermissionLabel(permissionKey) {
+    var wanted = String(permissionKey || '').trim();
+    var label = wanted;
+    getRolePermissionCatalog().forEach(function (group) {
+        (group.options || []).forEach(function (opt) {
+            if (opt && opt.key === wanted) label = group.section + ' - ' + opt.label;
+        });
+    });
+    return label;
+}
+
+function userCan(permissionKey) {
+    if (!permissionKey) return true;
+    if (!state.currentUser) return false;
+    var userRole = normalizeText(state.currentUser.role || '');
+    if (userRole === 'superuser') return true;
+    var roles = String(state.currentUser.role || '').split(',').map(function (x) { return String(x || '').trim(); }).filter(function (x) { return !!x; });
+    if (!roles.length) return false;
+    var wanted = String(permissionKey || '').trim();
+    return roles.some(function (roleName) {
+        var role = getRoleByName(roleName);
+        return role && Array.isArray(role.permissions) && role.permissions.indexOf(wanted) !== -1;
+    });
+}
+
+function requirePermission(permissionKey, deniedMessage) {
+    if (userCan(permissionKey)) return true;
+    showToast(deniedMessage || 'ليس لديك صلاحية لهذا الإجراء', 'error');
+    return false;
 }
 
 function buildRoleOptionsHtml(selectedRole) {
@@ -416,6 +645,7 @@ function getMissingSalaryExpensesForMonth(dateObj) {
 }
 
 function processEmployeeSalaries(autoMode) {
+    if (!requirePermission('salaries.add', 'ليس لديك صلاحية معالجة الرواتب')) return Promise.resolve({ added: 0 });
     var isAuto = !!autoMode;
     var todayObj = new Date();
     var today = toYmd(todayObj);
@@ -468,6 +698,7 @@ function processEmployeeSalaries(autoMode) {
 
 // ============= MODAL FORMS =============
 function openAddSubscriberModal() {
+    if (!requirePermission('subscribers.add_with_subscription', 'ليس لديك صلاحية إضافة مشترك واشتراك')) return;
     var membOpts = buildMembershipOptionsHtml();
     var howKnowOpts = getFilterOptions('howKnow').slice(1).map(function (item) { return '<option>' + esc(item) + '</option>'; }).join('');
     var employeeOpts = '<option value="">اختر الموظف</option>';
@@ -712,6 +943,7 @@ function openAddSubscriberModal() {
 }
 
 function openRenewModal(prefill) {
+    if (!requirePermission('subscriptions.add', 'ليس لديك صلاحية تجديد/إضافة الاشتراكات')) return;
     var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.id + ')</option>'; });
     var membOpts = buildMembershipOptionsHtml();
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
@@ -1130,6 +1362,7 @@ function openEditSubscriberModal(sub) {
 }
 
 function openAddExpenseModal() {
+    if (!requirePermission('expenses.add', 'ليس لديك صلاحية إضافة مصروف')) return;
     var catOpts = ''; var cats = getFilterOptions('expenseCategory'); cats.forEach(function (c, i) { if (i > 0) catOpts += '<option>' + esc(c) + '</option>'; }); catOpts += '<option>أخرى</option>';
     var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="xf_name" /></div><div class="form-group"><label>المبلغ <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="xf_amount" min="0" step="0.01" value="0.00" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>النوع <span style="color:#ef4444">*</span></label><select class="form-control" id="xf_type"><option value="يومي">يومي</option><option value="شهري">شهري</option><option value="سنوي">سنوي</option><option value="طارئ">طارئ</option></select></div><div class="form-group"><label>الفئة</label><select class="form-control" id="xf_cat">' + catOpts + '</select></div></div>';
@@ -1159,6 +1392,7 @@ function openAddExpenseModal() {
 }
 
 function openAddEmployeeModal() {
+    if (!requirePermission('employees.add', 'ليس لديك صلاحية إضافة موظف')) return;
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="empf_name" /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="empf_phone" /></div></div>';
     body += '<div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="empf_email" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>الدور</label><select class="form-control" id="empf_role">' + buildRoleOptionsHtml('موظف') + '</select></div><div class="form-group"><label>نوع الدوام</label><select class="form-control" id="empf_shift"><option>دوام كامل</option><option>دوام جزئي</option></select></div></div>';
@@ -1179,6 +1413,7 @@ function openAddEmployeeModal() {
 }
 
 function openAddMembershipModal() {
+    if (!requirePermission('memberships.add', 'ليس لديك صلاحية إضافة عضوية')) return;
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="mbf_name" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="mbf_months" value="1" /></div></div>';
     body += '<div class="form-group"><label>الأيام الإضافية</label><input type="number" class="form-control" id="mbf_extra" value="0" /></div>';
@@ -1337,6 +1572,7 @@ function openEditMembershipModal(m) {
 }
 
 function openAddCheckinModal() {
+    if (!requirePermission('checkins.add', 'ليس لديك صلاحية إضافة دخول مشترك')) return;
     var subOpts = '';
     DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
 
@@ -1555,15 +1791,31 @@ function openEditCheckinModal(checkinId) {
 }
 
 function openAddRoleModal() {
+    if (!requirePermission('roles.add', 'ليس لديك صلاحية إضافة دور')) return;
     var body = '<div class="form-group"><label>اسم الدور</label><input class="form-control" id="rlf_name" /></div>';
     body += '<div class="form-group"><label>الوصف</label><input class="form-control" id="rlf_desc" /></div>';
+    body += '<div style="border:1px solid #e5e7eb;border-radius:8px;max-height:420px;overflow:auto;padding:.5rem" id="rlf_permissions_wrap">';
+    getRolePermissionCatalog().forEach(function (group) {
+        body += '<div style="background:#1f3b56;color:#fff;border-radius:6px;padding:.35rem .6rem;margin:.5rem 0;font-weight:700">' + esc(group.section) + '</div>';
+        body += '<div class="form-row" style="align-items:center">';
+        (group.options || []).forEach(function (opt) {
+            body += '<label style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .5rem;min-width:220px"><input type="checkbox" class="rlf_perm" value="' + esc(opt.key) + '" />' + esc(opt.label) + '</label>';
+        });
+        body += '</div>';
+    });
+    body += '</div>';
     var footer = '<button class="btn-save" id="rlf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة دور جديد', body, footer);
     document.getElementById('rlf_save').onclick = function () {
         var roleName = document.getElementById('rlf_name').value.trim();
         var roleDesc = document.getElementById('rlf_desc').value.trim();
+        var selectedPermissions = Array.prototype.slice.call(document.querySelectorAll('.rlf_perm:checked')).map(function (el) { return String(el.value || '').trim(); }).filter(function (x) { return !!x; });
         if (!roleName) {
             showToast('يرجى إدخال اسم الدور', 'error');
+            return;
+        }
+        if (!selectedPermissions.length) {
+            showToast('يجب اختيار صلاحية واحدة على الأقل للدور', 'error');
             return;
         }
         var roles = getRoleEntries();
@@ -1575,7 +1827,8 @@ function openAddRoleModal() {
         roles.push({
             name: roleName,
             description: roleDesc,
-            addDate: new Date().toLocaleTimeString('en-GB') + ' ' + toYmd(new Date())
+            addDate: new Date().toLocaleTimeString('en-GB') + ' ' + toYmd(new Date()),
+            permissions: selectedPermissions
         });
         saveRoleEntries(roles);
         showToast('تم إضافة الدور', 'success');
@@ -1583,6 +1836,46 @@ function openAddRoleModal() {
         if (state.currentPage === 'roles' || state.currentPage === 'employees') {
             navigate(state.currentPage);
         }
+    };
+}
+
+function openEditRoleModal(roleName) {
+    if (!requirePermission('roles.edit', 'ليس لديك صلاحية تعديل الأدوار')) return;
+    var roles = getRoleEntries();
+    var role = roles.find(function (r) { return normalizeText(r.name || '') === normalizeText(roleName || ''); });
+    if (!role) {
+        showToast('تعذر العثور على الدور', 'error');
+        return;
+    }
+
+    var body = '<div class="form-group"><label>اسم الدور</label><input class="form-control" id="erf_name" value="' + esc(role.name || '') + '" disabled /></div>';
+    body += '<div class="form-group"><label>الوصف</label><input class="form-control" id="erf_desc" value="' + esc(role.description || '') + '" /></div>';
+    body += '<div style="border:1px solid #e5e7eb;border-radius:8px;max-height:420px;overflow:auto;padding:.5rem" id="erf_permissions_wrap">';
+    var currentPermissions = Array.isArray(role.permissions) ? role.permissions : [];
+    getRolePermissionCatalog().forEach(function (group) {
+        body += '<div style="background:#1f3b56;color:#fff;border-radius:6px;padding:.35rem .6rem;margin:.5rem 0;font-weight:700">' + esc(group.section) + '</div>';
+        body += '<div class="form-row" style="align-items:center">';
+        (group.options || []).forEach(function (opt) {
+            var checked = currentPermissions.indexOf(opt.key) !== -1 ? ' checked' : '';
+            body += '<label style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .5rem;min-width:220px"><input type="checkbox" class="erf_perm" value="' + esc(opt.key) + '"' + checked + ' />' + esc(opt.label) + '</label>';
+        });
+        body += '</div>';
+    });
+    body += '</div>';
+
+    openModal('تعديل الدور', body, '<button class="btn-save" id="erf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+    document.getElementById('erf_save').onclick = function () {
+        var selectedPermissions = Array.prototype.slice.call(document.querySelectorAll('.erf_perm:checked')).map(function (el) { return String(el.value || '').trim(); }).filter(function (x) { return !!x; });
+        if (!selectedPermissions.length) {
+            showToast('يجب اختيار صلاحية واحدة على الأقل للدور', 'error');
+            return;
+        }
+        role.description = document.getElementById('erf_desc').value.trim();
+        role.permissions = selectedPermissions;
+        saveRoleEntries(roles);
+        showToast('تم تعديل الدور', 'success');
+        closeModal();
+        navigate('roles');
     };
 }
 
@@ -2519,7 +2812,7 @@ function renderRoles() {
     } else {
         roles.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-            html += '<tr' + cls + ' data-type="role"><td>' + esc(r.name || '') + '</td><td>' + esc(r.description || '') + '</td><td>' + actionBtns(['info'], 'data-type="role"') + '</td></tr>';
+            html += '<tr' + cls + ' data-type="role"><td>' + esc(r.name || '') + '</td><td>' + esc(r.description || '') + '</td><td>' + actionBtns(['info', 'edit'], 'data-type="role"') + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';
@@ -2676,6 +2969,20 @@ function updateSuperuserTabVisibility() {
     }
 }
 
+function syncCurrentUserRoleFromEmployeeRecord() {
+    if (!state.currentUser || isCurrentUserSuperuser()) return;
+    var currentEmail = normalizeText(state.currentUser.email || '');
+    if (!currentEmail) return;
+    var employee = (DATA.employees || []).find(function (e) {
+        return normalizeText(e.email || '') === currentEmail;
+    });
+    if (!employee) return;
+    var roleName = String(employee.role || '').trim();
+    if (!roleName) return;
+    state.currentUser.role = roleName;
+    setStoredSessionUser(state.currentUser);
+}
+
 function showLoginScreen() {
     var root = authRootEl();
     var layout = layoutEl();
@@ -2758,6 +3065,7 @@ function showAppAfterLogin() {
             return [];
         })
     ]).then(function () {
+        syncCurrentUserRoleFromEmployeeRecord();
         return processEmployeeSalaries(true).catch(function () {
             return { added: 0 };
         }).then(function () {
@@ -2917,6 +3225,85 @@ var PAGE_MAP = {
     'settings': renderSettings
 };
 
+var PAGE_PERMISSION_MAP = {
+    'home': 'home.view',
+    'subscribers-overview': 'overview.subscribers',
+    'subscribers-list': 'subscribers.view',
+    'subscriber-subscriptions': 'subscriptions.view',
+    'subscribers-checkin': 'checkins.view',
+    'accounting-overview': 'overview.accounting',
+    'memberships': 'memberships.view',
+    'expenses': 'expenses.view',
+    'report-debts': 'reports.debts',
+    'report-sales': 'reports.sales_expenses',
+    'report-salaries': 'reports.employee_salaries',
+    'report-payments': 'reports.payments_overview',
+    'report-budget': 'reports.budget',
+    'report-subscribers': 'reports.active_subscribers',
+    'report-subscribers-operations': 'reports.active_subscribers',
+    'report-subscribers-inactive': 'reports.inactive_subscribers',
+    'report-subscribers-subscriptions': 'reports.subscriptions',
+    'report-subscribers-frozen': 'reports.frozen_subscriptions',
+    'report-memberships': 'reports.memberships',
+    'employees-overview': 'overview.employees',
+    'employees': 'employees.view',
+    'roles': 'roles.view',
+    'definitions': 'definitions.view',
+    'settings': 'settings.view'
+};
+
+function canAccessPage(page) {
+    if (!state.currentUser) return false;
+    if (isCurrentUserSuperuser()) return true;
+    if (page === 'user-management') return false;
+    var needed = PAGE_PERMISSION_MAP[page];
+    if (!needed) return true;
+    return userCan(needed);
+}
+
+function canRunAction(action, type) {
+    if (isCurrentUserSuperuser()) return true;
+    var actionPermissionMap = {
+        'subscriber:delete': 'subscribers.delete',
+        'subscriber:edit': 'subscribers.edit',
+        'subscriber:info': 'subscribers.view',
+        'subscriber:freeze': 'subscriptions.freeze',
+        'checkin:add': 'checkins.add',
+        'checkin:delete': 'checkins.delete',
+        'checkin:edit': 'checkins.edit',
+        'checkin:info': 'checkins.view',
+        'expense:delete': 'expenses.delete',
+        'expense:edit': 'expenses.edit',
+        'expense:info': 'expenses.view',
+        'employee:delete': 'employees.delete',
+        'employee:edit': 'employees.edit',
+        'employee:info': 'employees.view',
+        'employee:password': 'employees.change_password',
+        'employee:pay': 'salaries.add',
+        'membership:delete': 'memberships.delete',
+        'membership:edit': 'memberships.edit',
+        'membership:info': 'memberships.view',
+        'subscription:delete': 'subscriptions.delete',
+        'subscription:edit': 'subscriptions.edit',
+        'subscription:info': 'subscriptions.view',
+        'role:info': 'roles.view',
+        'role:edit': 'roles.edit'
+    };
+    var lookup = String(type || '') + ':' + String(action || '');
+    var needed = actionPermissionMap[lookup];
+    return needed ? userCan(needed) : true;
+}
+
+function refreshSidebarByPermissions() {
+    var nav = document.getElementById('sidebarNav');
+    if (!nav) return;
+    nav.querySelectorAll('.nav-item[data-page]').forEach(function (btn) {
+        var page = btn.dataset.page;
+        if (!page) return;
+        btn.style.display = canAccessPage(page) ? 'flex' : 'none';
+    });
+}
+
 function destroyCharts() { state.charts.forEach(function (c) { c.destroy() }); state.charts = []; }
 
 function openAncestorMenus(navItem) {
@@ -2939,6 +3326,10 @@ function navigate(page) {
         showToast('هذه الصفحة متاحة للمشرف العام فقط', 'error');
         page = 'home';
     }
+    if (!canAccessPage(page)) {
+        showToast('ليس لديك صلاحية فتح هذه الصفحة', 'error');
+        page = 'home';
+    }
 
     var pageContent = document.getElementById('pageContent');
     try {
@@ -2946,6 +3337,7 @@ function navigate(page) {
         state.currentPage = page;
         var fn = PAGE_MAP[page] || renderHome;
         pageContent.innerHTML = fn();
+        refreshSidebarByPermissions();
         document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
         document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) {
             if (el.dataset.page === page) {
@@ -3145,6 +3537,11 @@ function handleActionClick(btn) {
     var id = btn.dataset.id != null ? String(btn.dataset.id) : null;
     var row = btn.closest('tr');
 
+    if (!canRunAction(action, type)) {
+        showToast('ليس لديك صلاحية لهذا الإجراء', 'error');
+        return;
+    }
+
     if (action === 'delete') {
         openDeleteConfirm('هل أنت متأكد من حذف هذا العنصر؟', function () {
             if (type === 'subscriber') runApiAction(function () { return API.deleteSubscriber(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
@@ -3211,7 +3608,15 @@ function handleActionClick(btn) {
             });
         }
         else if (type === 'definition') { var cells = row.querySelectorAll('td'); openInfoModal('تعريف', { 'الكود': cells[0].textContent, 'الاسم': cells[1].textContent, 'التاريخ': cells[2].textContent }); }
-        else if (type === 'role') { var cells = row.querySelectorAll('td'); openInfoModal('دور', { 'الإسم': cells[0].textContent, 'الوصف': cells[1].textContent }); }
+        else if (type === 'role') {
+            var cells = row.querySelectorAll('td');
+            var roleName = cells[0] ? cells[0].textContent : '';
+            var role = getRoleByName(roleName);
+            var permissionsText = role && Array.isArray(role.permissions) && role.permissions.length
+                ? role.permissions.map(getPermissionLabel).join('، ')
+                : '—';
+            openInfoModal('دور', { 'الإسم': roleName, 'الوصف': cells[1] ? cells[1].textContent : '', 'الصلاحيات': permissionsText });
+        }
         else { showToast('عرض التفاصيل', 'success'); }
     }
     else if (action === 'edit') {
@@ -3233,17 +3638,23 @@ function handleActionClick(btn) {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
-            body += '<div class="form-row"><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div><div class="form-group"><label>الراتب الشهري</label><input type="number" class="form-control" id="eef_salary" min="0" step="0.01" value="' + Number(emp.salary || emp.monthly_salary || emp.salary_amount || 0) + '" /></div></div>';
+            body += '<div class="form-row"><div class="form-group"><label>الدور</label><select class="form-control" id="eef_role">' + buildRoleOptionsHtml(String(emp.role || 'موظف')) + '</select></div><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div></div>';
+            body += '<div class="form-group"><label>الراتب الشهري</label><input type="number" class="form-control" id="eef_salary" min="0" step="0.01" value="' + Number(emp.salary || emp.monthly_salary || emp.salary_amount || 0) + '" /></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
             document.getElementById('eef_save').onclick = function () {
                 runApiAction(function () {
-                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, job_title: document.getElementById('eef_job').value, salary: document.getElementById('eef_salary').value });
+                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, role: document.getElementById('eef_role').value, job_title: document.getElementById('eef_job').value, salary: document.getElementById('eef_salary').value });
                 }, function () {
                     showToast('تم التعديل', 'success');
                     closeModal();
                     navigate(state.currentPage);
                 });
             };
+        }
+        else if (type === 'role') {
+            var cells = row ? row.querySelectorAll('td') : [];
+            var roleName = cells[0] ? cells[0].textContent : '';
+            if (roleName) openEditRoleModal(roleName);
         }
         else { showToast('فتح نموذج التعديل', 'success'); }
     }
