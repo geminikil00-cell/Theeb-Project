@@ -468,14 +468,12 @@ function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValu
     var pVal = String(presetValue || 'custom');
     var html = '<div class="date-filter-wrap">';
     html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
+    html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>الكل</option>';
     html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
     html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
     html += '<option value="month"' + (pVal === 'month' ? ' selected' : '') + '>هذا الشهر</option>';
     html += '<option value="year"' + (pVal === 'year' ? ' selected' : '') + '>هذه السنة</option>';
-    html += '<option value="custom"' + (pVal === 'custom' ? ' selected' : '') + '>مخصص</option>';
-    html += '<option value="all"' + (pVal === 'all' ? ' selected' : '') + '>الكل</option>';
     html += '</select>';
-    html += '<input type="text" class="filter-input" data-filter="' + esc(rangeKey) + '" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(dateValue || '') + '" />';
     html += '</div>';
     return html;
 }

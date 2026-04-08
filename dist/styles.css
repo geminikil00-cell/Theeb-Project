@@ -557,7 +557,7 @@ nav {
 
 .date-filter-wrap {
   display: grid;
-  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   width: 100%;
 }
