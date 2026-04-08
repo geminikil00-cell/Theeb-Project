@@ -68,12 +68,6 @@ function renderHome() {
     });
 
     var nearSubRows = nearRows.slice(0, 12);
-    var todayVisitRows = DATA.checkins.filter(function (visit) {
-        return String(visit.date || '').indexOf(today) === 0;
-    }).sort(function (a, b) {
-        return String(b.date || '').localeCompare(String(a.date || ''));
-    }).slice(0, 12);
-
     html += '<div class="table-container"><div class="table-title">الاشتراكات التي قاربت على الإنتهاء</div><div class="table-wrap"><table><thead><tr><th>#</th><th>الإسم</th><th>الهاتف</th><th>من تاريخ</th><th>إلى تاريخ</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th></tr></thead><tbody>';
     if (!nearSubRows.length) {
         html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات قاربت على الإنتهاء</td></tr>';
@@ -86,6 +80,14 @@ function renderHome() {
     html += '</tbody></table></div></div>';
 
     var lowVisitsRows = DATA.subscriptions.map(function (sub) {
+        var membership = DATA.membershipTypes.find(function (m) {
+            return String(m.id || '') === String(sub.membership_id || '')
+                || normalizeText(m.name || '') === normalizeText(sub.membership_name || '');
+        }) || null;
+        var allowsVisits = (sub.total_visits != null)
+            || (sub.remaining_visits != null)
+            || (membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1));
+        if (!allowsVisits) return null;
         var remaining = Number(sub.remaining_visits != null ? sub.remaining_visits : sub.remaining_uses);
         if (isNaN(remaining) || remaining >= 5) return null;
         var person = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); }) || {};
@@ -130,14 +132,14 @@ function renderSubscribersOverview() {
     }, 0);
 
     var html = '<h2 class="page-title">نظرة عامة</h2><div class="stats-grid">';
-    html += '<div class="stat-card" style="background:#1E1E1E"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
-    html += '<div class="stat-card stat-yellow"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
-    html += '<div class="stat-card stat-green"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
-    html += '<div class="stat-card stat-yellow"><div class="stat-info"><div class="stat-value">' + inactiveSubscribers + '</div><div class="stat-label">المشتركين الغير فعالين</div></div><div class="stat-icon">\u2298</div></div>';
+    html += '<div class="stat-card" style="background:#1E1E1E;cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
+    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
+    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-inactive\')"><div class="stat-info"><div class="stat-value">' + inactiveSubscribers + '</div><div class="stat-label">المشتركين الغير فعالين</div></div><div class="stat-icon">\u2298</div></div>';
     html += '</div><div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">';
-    html += '<div class="stat-card stat-teal"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
-    html += '<div class="stat-card stat-orange"><div class="stat-info"><div class="stat-value">' + debtTotal.toFixed(2) + '</div><div class="stat-label">ديون الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
-    html += '<div class="stat-card" style="background:#F97316"><div class="stat-info"><div class="stat-value">' + subscriptionsTotal.toFixed(2) + '</div><div class="stat-label">الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-teal" style="cursor:pointer" onclick="navigate(\'subscribers-checkin\')"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
+    html += '<div class="stat-card stat-orange" style="cursor:pointer" onclick="navigate(\'report-debts\')"><div class="stat-info"><div class="stat-value">' + debtTotal.toFixed(2) + '</div><div class="stat-label">ديون الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card" style="background:#F97316;cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + subscriptionsTotal.toFixed(2) + '</div><div class="stat-label">الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
     html += '</div><div class="charts-grid">';
     html += '<div class="chart-card pie-chart-container"><h3>ذكور / إناث</h3><div class="chart-wrapper"><canvas id="pieChart" width="250" height="250"></canvas></div></div>';
     html += '<div class="chart-card"><h3>أعمار المشتركين الفعلية</h3><div class="chart-wrapper"><canvas id="ageChart"></canvas></div></div>';
@@ -153,7 +155,7 @@ function renderSubscribersOverview() {
 function renderSubscribersList() {
     var pageFilters = getPageFilters();
     var html = '<h2 class="page-title">المشتركين</h2><div class="filter-container">';
-    html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'لديه رقم هاتف؟', optKey: 'hasPhone' }, { type: 'select', placeholder: 'حالة المشترك', optKey: 'status' }]);
+    html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'لديه رقم هاتف؟', optKey: 'hasPhone' }, { type: 'select', placeholder: 'حالة المشترك', optKey: 'status' }, { type: 'select', placeholder: 'كيف تعرفت علينا؟', optKey: 'howKnow' }, { type: 'select', placeholder: 'الموظف المسؤول', optKey: 'employee' }, { type: 'select', placeholder: 'الوظيفة', optKey: 'occupation' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button><input type="text" class="filter-input" style="max-width:200px" placeholder="إبحث عن ..." id="subSearchInput" /></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddSubscriberModal()">إضافة مشترك جديد</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم المشترك</th><th>الاسم</th><th>رقم الهاتف</th><th>العنوان</th><th>حالة المشترك</th><th>تاريخ الإنضمام</th><th>عدد الاشتراكات</th><th>العمليات</th></tr></thead><tbody>';
@@ -218,19 +220,17 @@ function renderSubscriberSubscriptionsPage() {
 
 function renderCheckins() {
     var pageFilters = getPageFilters();
+    var todayYmd = toYmd(new Date());
     var html = '<h2 class="page-title">دخول المشتركين</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'date', placeholder: 'التاريخ' }, { type: 'select', placeholder: 'إختر العضوية', optKey: 'membership' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button><input type="text" class="filter-input" style="max-width:200px" placeholder="إبحث عن ..." /></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddCheckinModal()">إضافة دخول مشترك جديد</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الرقم</th><th>إسم المشترك</th><th>تاريخ الدخول</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>حالة المشترك</th><th>العمليات</th></tr></thead><tbody>';
     var rows = DATA.checkins.filter(function (r) {
+        var dToday = parseDateSafe(r.date);
+        if (!dToday || toYmd(dToday) !== todayYmd) return false;
         if (pageFilters.subscriber && pageFilters.subscriber !== 'الكل' && normalizeText(r.name) !== normalizeText(pageFilters.subscriber)) return false;
         if (pageFilters.membership && pageFilters.membership !== 'الكل' && normalizeText(r.membership) !== normalizeText(pageFilters.membership)) return false;
-        if (pageFilters.date) {
-            var d = parseDateSafe(r.date);
-            var fd = parseDateSafe(pageFilters.date);
-            if (!d || !fd || toYmd(d) !== toYmd(fd)) return false;
-        }
         if (pageFilters.search && normalizeText(r.name + ' ' + r.membership).indexOf(normalizeText(pageFilters.search)) === -1) return false;
         return true;
     });
@@ -471,6 +471,23 @@ function renderReportSalaries() {
 
 function renderReportPayments() {
     var pageFilters = getPageFilters();
+    var dateRangeFilter = String(pageFilters.dateRange || '').trim();
+
+    function parseRange(value) {
+        if (!value) return null;
+        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
+        if (!m) return null;
+        var a = parseDateSafe(m[1]);
+        var b = parseDateSafe(m[2]);
+        if (!a || !b) return null;
+        var from = a.getTime() <= b.getTime() ? a : b;
+        var to = a.getTime() <= b.getTime() ? b : a;
+        from.setHours(0, 0, 0, 0);
+        to.setHours(23, 59, 59, 999);
+        return { from: from, to: to };
+    }
+
+    var dateRange = parseRange(dateRangeFilter);
     var credit = 0;
     var debit = 0;
     var rows = DATA.payments.filter(function (p) {
@@ -481,10 +498,11 @@ function renderReportPayments() {
         if (pageFilters.moveType && pageFilters.moveType !== 'الكل' && normalizeText(p.moveType) !== normalizeText(pageFilters.moveType)) return false;
         if (pageFilters.source && pageFilters.source !== 'الكل' && normalizeText(p.source) !== normalizeText(pageFilters.source)) return false;
         if (pageFilters.search && normalizeText((p.name || '') + ' ' + (p.desc || '')).indexOf(normalizeText(pageFilters.search)) === -1) return false;
-        if (pageFilters.date) {
+        if (dateRange) {
             var d = parseDateSafe(p.date);
-            var fd = parseDateSafe(pageFilters.date);
-            if (!d || !fd || toYmd(d) !== toYmd(fd)) return false;
+            if (!d) return false;
+            var t = d.getTime();
+            if (t < dateRange.from.getTime() || t > dateRange.to.getTime()) return false;
         }
         return true;
     });
@@ -495,10 +513,42 @@ function renderReportPayments() {
     });
     var total = credit - debit;
 
+    var rangeValue = dateRangeFilter || '04/08/2026 - 04/08/2026';
     var html = '<h2 class="page-title">تقرير الدفعات</h2><div class="filter-container">';
-    html += filterBar([{ type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'date', placeholder: 'تاريخ الدفعة' }, { type: 'select', placeholder: 'إختر نوع الدفعة', optKey: 'payType' }, { type: 'select', placeholder: 'إختر البنك', optKey: 'bank' }]);
-    html += filterBar([{ type: 'select', placeholder: 'إختر نوع الحركة', optKey: 'moveType' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }, { type: 'select', placeholder: 'نوع الدفع', optKey: 'paymentType' }, { type: 'text', placeholder: 'إبحث عن ...' }]);
-    html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div class="filter-grid" style="grid-template-columns:repeat(4,minmax(180px,1fr));gap:.8rem">';
+    html += '<select class="filter-select" data-filter="bank"><option value="الكل">إختر البنك</option>';
+    getFilterOptions('bank').forEach(function (bank, idx) {
+        if (idx === 0) return;
+        html += '<option value="' + esc(bank) + '"' + (normalizeText(pageFilters.bank || '') === normalizeText(bank) ? ' selected' : '') + '>' + esc(bank) + '</option>';
+    });
+    html += '</select>';
+    html += '<select class="filter-select" data-filter="payType"><option value="الكل">إختر نوع الدفعة</option><option value="نقدي"' + (normalizeText(pageFilters.payType || '') === normalizeText('نقدي') ? ' selected' : '') + '>نقدي</option><option value="فيزا"' + (normalizeText(pageFilters.payType || '') === normalizeText('فيزا') ? ' selected' : '') + '>فيزا</option><option value="شيك"' + (normalizeText(pageFilters.payType || '') === normalizeText('شيك') ? ' selected' : '') + '>شيك</option><option value="كليك"' + (normalizeText(pageFilters.payType || '') === normalizeText('كليك') ? ' selected' : '') + '>كليك</option><option value="المحفظة"' + (normalizeText(pageFilters.payType || '') === normalizeText('المحفظة') ? ' selected' : '') + '>المحفظة</option></select>';
+    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(rangeValue) + '" />';
+    html += '<select class="filter-select" data-filter="subscriber"><option value="الكل">إختر المشترك</option>';
+    getFilterOptions('subscriber').forEach(function (subscriber, idx) {
+        if (idx === 0) return;
+        html += '<option value="' + esc(subscriber) + '"' + (normalizeText(pageFilters.subscriber || '') === normalizeText(subscriber) ? ' selected' : '') + '>' + esc(subscriber) + '</option>';
+    });
+    html += '</select>';
+    html += '</div>';
+
+    html += '<div class="filter-grid" style="grid-template-columns:repeat(4,minmax(180px,1fr));gap:.8rem;margin-top:.8rem">';
+    html += '<input type="text" class="filter-input" data-filter="search" placeholder="إبحث عن ..." value="' + esc(pageFilters.search || '') + '" />';
+    html += '<select class="filter-select" data-filter="source"><option value="الكل">المصدر</option>';
+    getFilterOptions('source').forEach(function (src, idx) {
+        if (idx === 0) return;
+        html += '<option value="' + esc(src) + '"' + (normalizeText(pageFilters.source || '') === normalizeText(src) ? ' selected' : '') + '>' + esc(src) + '</option>';
+    });
+    html += '</select>';
+    html += '<select class="filter-select" data-filter="employee"><option value="الكل">إختر الموظف</option>';
+    getFilterOptions('employee').forEach(function (emp, idx) {
+        if (idx === 0) return;
+        html += '<option value="' + esc(emp) + '"' + (normalizeText(pageFilters.employee || '') === normalizeText(emp) ? ' selected' : '') + '>' + esc(emp) + '</option>';
+    });
+    html += '</select>';
+    html += '<select class="filter-select" data-filter="moveType"><option value="الكل">إختر نوع الحركة</option><option value="دائن"' + (normalizeText(pageFilters.moveType || '') === normalizeText('دائن') ? ' selected' : '') + '>دائن</option><option value="مدين"' + (normalizeText(pageFilters.moveType || '') === normalizeText('مدين') ? ' selected' : '') + '>مدين</option></select>';
+    html += '</div>';
+    html += '<div class="filter-actions" style="justify-content:flex-end;gap:.8rem;margin-top:.8rem"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="summary-row"><span>دائن : ' + credit.toFixed(2) + '</span> | <span>مدين : ' + debit.toFixed(2) + '</span> | <span class="summary-blue">المجموع : ' + total.toFixed(2) + '</span></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم الدفعة</th><th>إسم المشترك</th><th>معرف المصدر</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الدفع</th><th>تاريخ الدفعة</th><th>أضيف عن طريق</th></tr></thead><tbody>';
     rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.subId || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.payment_type || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.by || '') + '</td></tr>' });
@@ -507,19 +557,65 @@ function renderReportPayments() {
 }
 
 function renderReportBudget() {
-    var totalPayments = DATA.payments.reduce(function (sum, p) { return sum + Number(p.amount || 0); }, 0);
-    var totalSubscriptionValue = DATA.membershipTypes.reduce(function (sum, m) { return sum + Number(m.price || 0); }, 0);
-    var totalDebts = DATA.debts.reduce(function (sum, d) { return sum + Number(d.amount || 0); }, 0);
-    var totalSubscriptionDebts = DATA.subscriptions.reduce(function (sum, s) { return sum + Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0); }, 0);
+    var pageFilters = getPageFilters();
+    var dateRangeFilter = String(pageFilters.dateRange || '').trim();
+
+    function parseRange(value) {
+        if (!value) return null;
+        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
+        if (!m) return null;
+        var a = parseDateSafe(m[1]);
+        var b = parseDateSafe(m[2]);
+        if (!a || !b) return null;
+        var from = a.getTime() <= b.getTime() ? a : b;
+        var to = a.getTime() <= b.getTime() ? b : a;
+        from.setHours(0, 0, 0, 0);
+        to.setHours(23, 59, 59, 999);
+        return { from: from, to: to };
+    }
+
+    var dateRange = parseRange(dateRangeFilter);
+    var inDateRange = function (value) {
+        if (!dateRange) return true;
+        var dt = parseDateSafe(value);
+        if (!dt) return false;
+        var t = dt.getTime();
+        return t >= dateRange.from.getTime() && t <= dateRange.to.getTime();
+    };
+
+    var totalPayments = DATA.payments.reduce(function (sum, p) {
+        if (!inDateRange(p.date)) return sum;
+        return sum + Number(p.amount || 0);
+    }, 0);
+    var totalSubscriptionValue = DATA.subscriptions.reduce(function (sum, s) {
+        if (!inDateRange(s.from_date || s.from || s.to_date || s.to)) return sum;
+        return sum + Number(s.fee || 0);
+    }, 0);
+    var totalDebts = DATA.debts.reduce(function (sum, d) {
+        if (!inDateRange(d.date)) return sum;
+        return sum + Number(d.amount || 0);
+    }, 0);
+    var totalSubscriptionDebts = DATA.subscriptions.reduce(function (sum, s) {
+        if (!inDateRange(s.from_date || s.from || s.to_date || s.to)) return sum;
+        return sum + Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0);
+    }, 0);
     totalDebts += totalSubscriptionDebts;
-    var totalSalaries = DATA.employees.reduce(function (sum, e) { return sum + Number(e.salary || 0); }, 0);
-    var totalExpenses = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+    var totalSalaries = DATA.payments.reduce(function (sum, p) {
+        var isSalary = normalizeText(p.payment_type || '') === normalizeText('راتب') || normalizeText(p.source || '') === normalizeText('راتب موظف');
+        if (!isSalary) return sum;
+        if (!inDateRange(p.date)) return sum;
+        return sum + Number(p.amount || 0);
+    }, 0);
+    var totalExpenses = DATA.expenses.reduce(function (sum, e) {
+        if (!inDateRange(e.date || e.addDate)) return sum;
+        return sum + Number(e.amount || 0);
+    }, 0);
     var budget = totalPayments - totalExpenses;
     var netCash = budget - totalDebts;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
-    html += '<div class="filter-container"><div class="filter-actions"><input type="date" class="filter-input" style="max-width:250px" /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem"><input type="text" class="filter-input" data-filter="dateRange" style="max-width:280px" value="' + esc(dateRangeFilter || '04/30/2026 - 04/01/2026') + '" /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr><td>مجموع المدفوعات</td><td>' + totalPayments.toFixed(2) + '</td></tr><tr><td>مجموع قيمة الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-green"><td>الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>ديون الإشتراكات</td><td>' + totalDebts.toFixed(2) + '</td></tr>';

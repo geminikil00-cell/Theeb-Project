@@ -62,12 +62,43 @@ function pagination(page, total, perPage) {
 
 // Filter options from live data
 function getFilterOptions(key) {
-    var opts = { 'gender': ['الكل', 'ذكر', 'أنثى'], 'status': ['الكل', 'فعال', 'غير فعال', 'مجمد'], 'hasDebt': ['الكل', 'نعم', 'لا'], 'todayAttend': ['الكل', 'نعم', 'لا'], 'priceSame': ['الكل', 'نعم', 'لا'], 'duplication': ['الكل', 'بدون تكرار', 'مكرر'], 'hasPhone': ['الكل', 'نعم', 'لا'], 'howKnow': ['الكل', 'إنستغرام', 'صديق', 'إعلان', 'أخرى'], 'payType': ['الكل', 'نقدي', 'كليك', 'فيزا'], 'paymentType': ['الكل', 'أول مرة', 'تجديد', 'دين'], 'moveType': ['الكل', 'دائن', 'مدين'], 'bank': ['الكل', 'بدون بنك', 'بنك القاهرة عمان', 'البنك العربي', 'بنك الإسكان'], 'source': ['الكل', 'إشتراك', 'مبيعات'], 'shiftType': ['الكل', 'دوام كامل', 'دوام جزئي'], 'subStatus': ['الكل', 'فعال', 'منتهي', 'مجمد'] };
+    var opts = { 'gender': ['الكل', 'ذكر', 'أنثى'], 'status': ['الكل', 'فعال', 'غير فعال', 'مجمد'], 'hasDebt': ['الكل', 'نعم', 'لا'], 'todayAttend': ['الكل', 'نعم', 'لا'], 'priceSame': ['الكل', 'نعم', 'لا'], 'duplication': ['الكل', 'بدون تكرار', 'مكرر'], 'hasPhone': ['الكل', 'نعم', 'لا'], 'howKnow': ['الكل', 'إنستغرام', 'صديق', 'إعلان', 'فيسبوك', 'أخرى'], 'payType': ['الكل', 'نقدي', 'فيزا', 'شيك', 'كليك', 'المحفظة'], 'paymentType': ['الكل', 'أول مرة', 'تجديد', 'دين'], 'moveType': ['الكل', 'دائن', 'مدين'], 'bank': ['الكل', 'بدون بنك', 'بنك القاهرة عمان', 'البنك العربي', 'بنك الإسكان'], 'source': ['الكل', 'إشتراك', 'دين', 'إشتراك حرية', 'محفظة', 'مبيعات'], 'shiftType': ['الكل', 'دوام كامل', 'دوام جزئي'], 'subStatus': ['الكل', 'فعال', 'منتهي', 'مجمد'] };
     if (key === 'subscriber') { var names = ['الكل']; DATA.subscribers.forEach(function (s) { names.push(s.name) }); return names; }
-    if (key === 'employee') { var names = ['الكل']; DATA.employees.forEach(function (e) { names.push(e.name) }); return names; }
+    if (key === 'employee') {
+        var names = ['الكل'];
+        DATA.employees.forEach(function (e) {
+            var name = String(e.name || '').trim();
+            if (!name) return;
+            if (!names.some(function (x) { return normalizeText(x) === normalizeText(name); })) names.push(name);
+        });
+        DATA.payments.forEach(function (p) {
+            var byName = String(p.by || '').trim();
+            if (!byName) return;
+            if (!names.some(function (x) { return normalizeText(x) === normalizeText(byName); })) names.push(byName);
+        });
+        return names;
+    }
+    if (key === 'occupation') {
+        var names = ['الكل'];
+        DATA.subscribers.forEach(function (s) {
+            var val = String(s.occupation || s.job || s.job_title || '').trim();
+            if (!val) return;
+            if (!names.some(function (x) { return normalizeText(x) === normalizeText(val); })) names.push(val);
+        });
+        return names;
+    }
     if (key === 'membership') { var names = ['الكل']; DATA.membershipTypes.forEach(function (m) { names.push(m.name) }); return names; }
     if (key === 'role') { var roleNames = ['الكل']; getRoleEntries().forEach(function (r) { roleNames.push(r.name); }); return roleNames; }
     if (key === 'expenseCategory') { return ['الكل', 'صيانة', 'تنظيف', 'قانوني', 'فواتير ثابتة', 'إعلانات أونلاين', 'إعلانات ميدانية', 'رسوم', 'إيجار', 'رواتب', 'مستلزمات', 'ضيافة', 'توصيل', 'مصاريف بنكية', 'أخرى']; }
+    if (key === 'source') {
+        var sources = opts.source.slice();
+        DATA.payments.forEach(function (p) {
+            var src = String(p.source || '').trim();
+            if (!src) return;
+            if (!sources.some(function (x) { return normalizeText(x) === normalizeText(src); })) sources.push(src);
+        });
+        return sources;
+    }
     if (key === 'salesType') return ['الكل', 'يومي', 'شهري', 'سنوي'];
     if (key === 'job') { var jobs = ['الكل', 'مدرب', 'موظف استقبال', 'مدير', 'فني صيانة']; return jobs; }
     return opts[key] || ['الكل'];
@@ -266,6 +297,9 @@ function applySubscribersFilters(rows, filters) {
             }
             if (normalizeText(membershipName) !== normalizeText(f.membership)) return false;
         }
+        if (f.howKnow && f.howKnow !== 'الكل' && normalizeText(r.how_known || r.howKnow || '') !== normalizeText(f.howKnow)) return false;
+        if (f.employee && f.employee !== 'الكل' && normalizeText(r.responsible_employee || r.employee_name || r.employee || '') !== normalizeText(f.employee)) return false;
+        if (f.occupation && f.occupation !== 'الكل' && normalizeText(r.occupation || r.job || r.job_title || '') !== normalizeText(f.occupation)) return false;
         if (f.priceSame && f.priceSame !== 'الكل') {
             var membershipPrice = Number(r.membership_price || 0);
             var subscriptionPrice = Number(r.subscription_fee != null ? r.subscription_fee : r.membership_price || 0);
@@ -277,7 +311,7 @@ function applySubscribersFilters(rows, filters) {
             if (!rowDate || toYmd(rowDate) !== toYmd(dateFilter)) return false;
         }
         if (search) {
-            var hay = [r.name, r.phone, r.addr, r.city, r.address_details, r.membership].map(normalizeText).join(' ');
+            var hay = [r.name, r.phone, r.addr, r.city, r.address_details, r.membership, r.how_known, r.responsible_employee, r.occupation].map(normalizeText).join(' ');
             if (hay.indexOf(search) === -1) return false;
         }
         return true;
@@ -435,14 +469,26 @@ function processEmployeeSalaries(autoMode) {
 // ============= MODAL FORMS =============
 function openAddSubscriberModal() {
     var membOpts = buildMembershipOptionsHtml();
+    var howKnowOpts = getFilterOptions('howKnow').slice(1).map(function (item) { return '<option>' + esc(item) + '</option>'; }).join('');
+    var employeeOpts = '<option value="">اختر الموظف</option>';
+    DATA.employees.forEach(function (emp) {
+        employeeOpts += '<option>' + esc(emp.name || '') + '</option>';
+    });
+    var occupationOpts = ['مدرب', 'موظف استقبال', 'مدير', 'فني صيانة', 'تنظيف', 'مبيعات'];
+    var occupationHtml = '<option value="">اختر الوظيفة</option>';
+    occupationOpts.forEach(function (jobName) {
+        occupationHtml += '<option>' + esc(jobName) + '</option>';
+    });
     var cityOptions = ['عمّان', 'الزرقاء', 'إربد', 'العقبة', 'السلط', 'الكرك', 'المفرق', 'مادبا', 'جرش', 'عجلون', 'الطفيلة', 'معان'];
     var cityHtml = '';
     cityOptions.forEach(function (city, i) {
         cityHtml += '<option value="' + esc(city) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(city) + '</option>';
     });
-    var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="mf_name" required /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="mf_phone" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>الجنس</label><select class="form-control" id="mf_gender"><option>أنثى</option><option>ذكر</option></select></div><div class="form-group"><label>المدينة</label><select class="form-control" id="mf_city">' + cityHtml + '</select></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>تاريخ الميلاد (اختياري)</label><input type="date" class="form-control" id="mf_birthDate" /></div><div class="form-group"><label>العنوان التفصيلي (اختياري)</label><input class="form-control" id="mf_addr_details" placeholder="الحي / الشارع / وصف إضافي" /></div></div>';
+    var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="mf_name" required /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="mf_phone" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>العنوان</label><select class="form-control" id="mf_city">' + cityHtml + '</select></div><div class="form-group"><label>تاريخ الميلاد</label><input type="date" class="form-control" id="mf_birthDate" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>الجنس <span style="color:#ef4444">*</span></label><select class="form-control" id="mf_gender"><option>أنثى</option><option>ذكر</option></select></div><div class="form-group"><label>كيف تعرفت علينا؟</label><select class="form-control" id="mf_how_known"><option value="">Select an Option</option>' + howKnowOpts + '</select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>رقم الهوية</label><input class="form-control" id="mf_national_id" type="password" autocomplete="off" placeholder="رقم الهوية" /></div><div class="form-group"><label>الموظف المسؤول</label><select class="form-control" id="mf_responsible_employee">' + employeeOpts + '</select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>الوظيفة</label><select class="form-control" id="mf_occupation">' + occupationHtml + '</select></div><div class="form-group"><label>العنوان التفصيلي (اختياري)</label><input class="form-control" id="mf_addr_details" placeholder="الحي / الشارع / وصف إضافي" /></div></div>';
     body += '<div class="form-group"><label>الخصم</label><div class="form-row"><div class="form-group"><select class="form-control" id="mf_discount_mode"><option value="none">بدون خصم</option><option value="single">خصم على اشتراك محدد</option><option value="all">خصم على جميع الاشتراكات</option></select></div><div class="form-group"><input type="number" min="0" max="100" step="0.01" class="form-control" id="mf_global_discount" placeholder="نسبة الخصم العامة %" disabled /></div></div></div>';
     body += '<div style="display:flex;align-items:center;justify-content:space-between;margin:.6rem 0"><strong>الاشتراكات</strong><div style="display:flex;gap:8px"><button type="button" class="add-new-btn" id="mf_add_membership" style="white-space:nowrap">+ نوع عضوية</button><button type="button" class="add-new-btn" id="mf_add_sub_row" style="white-space:nowrap">+ إضافة اشتراك</button></div></div>';
     body += '<div id="mf_subscriptions_wrap"></div>';
@@ -544,6 +590,10 @@ function openAddSubscriberModal() {
         var phone = document.getElementById('mf_phone').value.trim();
         var city = document.getElementById('mf_city').value;
         var birthDate = document.getElementById('mf_birthDate').value;
+        var howKnown = document.getElementById('mf_how_known').value;
+        var responsibleEmployee = document.getElementById('mf_responsible_employee').value;
+        var occupation = document.getElementById('mf_occupation').value;
+        var nationalId = document.getElementById('mf_national_id').value.trim();
         var addrDetails = document.getElementById('mf_addr_details').value.trim();
         var finalAddress = city + (addrDetails ? ' - ' + addrDetails : '');
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
@@ -610,6 +660,10 @@ function openAddSubscriberModal() {
                 gender: document.getElementById('mf_gender').value,
                 city: city,
                 birthDate: birthDate,
+                how_known: howKnown,
+                responsible_employee: responsibleEmployee,
+                occupation: occupation,
+                national_id: nationalId,
                 address_details: addrDetails,
                 addr: finalAddress,
                 membershipId: first.membershipId,
@@ -1286,9 +1340,17 @@ function openAddCheckinModal() {
     var subOpts = '';
     DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
 
-    var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="cf_sub">' + subOpts + '</select></div>';
-    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div>';
-    var footer = '<button class="btn-save" id="cf_save">تسجيل الدخول</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    var now = new Date();
+    var localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    function toSqlDateTime(v) {
+        var s = String(v || '').trim();
+        if (!s) return '';
+        return s.replace('T', ' ') + ':00';
+    }
+
+    var body = '<div class="form-row"><div class="form-group"><label>اسم المشترك <span style="color:#ef4444">*</span></label><select class="form-control" id="cf_sub">' + subOpts + '</select></div><div class="form-group"><label>تاريخ الدخول <span style="color:#ef4444">*</span></label><input type="datetime-local" class="form-control" id="cf_date" value="' + esc(localNow) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div><div class="form-group"><label>تاريخ الخروج</label><input type="datetime-local" class="form-control" id="cf_exit_date" /></div></div>';
+    var footer = '<button class="btn-save" id="cf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
     openModal('إضافة دخول مشترك جديد', body, footer);
 
     var subEl = document.getElementById('cf_sub');
@@ -1362,7 +1424,9 @@ function openAddCheckinModal() {
                 subId: selectedSub ? selectedSub.value : '',
                 membId: selectedMemb ? selectedMemb.value : '',
                 name: selectedSub ? selectedSub.text : '',
-                membership: selectedMemb ? (selectedMemb.dataset.name || selectedMemb.text) : ''
+                membership: selectedMemb ? (selectedMemb.dataset.name || selectedMemb.text) : '',
+                date: toSqlDateTime(document.getElementById('cf_date').value),
+                exit_date: toSqlDateTime(document.getElementById('cf_exit_date').value)
             });
         }, function () {
             showToast('تم تسجيل الدخول', 'success');
@@ -1385,10 +1449,18 @@ function openEditCheckinModal(checkinId) {
     });
 
     var checkinDate = parseDateSafe(checkin.date);
-    var dateValue = checkinDate ? toYmd(checkinDate) : toYmd(new Date());
+    var dateValue = checkinDate ? new Date(checkinDate.getTime() - checkinDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : new Date().toISOString().slice(0, 16);
+    var exitDate = parseDateSafe(checkin.exit_date || checkin.exitDate || '');
+    var exitValue = exitDate ? new Date(exitDate.getTime() - exitDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+    function toSqlDateTime(v) {
+        var s = String(v || '').trim();
+        if (!s) return '';
+        return s.replace('T', ' ') + ':00';
+    }
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="ecf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="ecf_memb"></select></div>';
-    body += '<div class="form-row"><div class="form-group"><label>تاريخ الدخول</label><input type="date" class="form-control" id="ecf_date" value="' + esc(dateValue) + '" /></div><div class="form-group"><label>الحالة</label><select class="form-control" id="ecf_status"><option' + (String(checkin.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(checkin.status || '') === 'غير فعال' ? ' selected' : '') + '>غير فعال</option></select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>تاريخ الدخول</label><input type="datetime-local" class="form-control" id="ecf_date" value="' + esc(dateValue) + '" /></div><div class="form-group"><label>تاريخ الخروج</label><input type="datetime-local" class="form-control" id="ecf_exit_date" value="' + esc(exitValue) + '" /></div></div>';
+    body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="ecf_status"><option' + (String(checkin.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(checkin.status || '') === 'غير فعال' ? ' selected' : '') + '>غير فعال</option></select></div>';
 
     openModal('تعديل دخول مشترك', body, '<button class="btn-save" id="ecf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
 
@@ -1469,7 +1541,8 @@ function openEditCheckinModal(checkinId) {
             return API.updateCheckin(checkinId, {
                 name: selectedName,
                 membership: membershipName,
-                date: document.getElementById('ecf_date').value,
+                date: toSqlDateTime(document.getElementById('ecf_date').value),
+                exit_date: toSqlDateTime(document.getElementById('ecf_exit_date').value),
                 status: document.getElementById('ecf_status').value,
                 subDate: subDateText
             });

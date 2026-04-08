@@ -92,6 +92,12 @@ function updateCurrentUserLabel() {
     el.textContent = name;
 }
 
+function getAddedByLabel(record) {
+    if (!record || typeof record !== 'object') return '—';
+    var label = String(record.by || record.created_by || record.createdBy || '').trim();
+    return label || '—';
+}
+
 function updateSuperuserTabVisibility() {
     var tab = document.getElementById('navUserManagement');
     if (!tab) return;
@@ -291,7 +297,7 @@ function handleFilter() {
 function showSubscriberInfo(id) {
     var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); });
     if (!s) return;
-    openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'عدد الاشتراكات': getSubscriberSubscriptionCount(s.id), 'أضيف بواسطة': s.by || '—' });
+    openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'عدد الاشتراكات': getSubscriberSubscriptionCount(s.id), 'أضيف بواسطة': getAddedByLabel(s) });
 }
 
 // ============= TOPBAR SEARCH =============
@@ -574,7 +580,7 @@ function handleActionClick(btn) {
         });
     }
     else if (action === 'info') {
-        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'أضيف بواسطة': s.by || '—' }); }
+        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'أضيف بواسطة': getAddedByLabel(s) }); }
         else if (type === 'checkin') {
             var c = DATA.checkins.find(function (c) { return String(c.id) === String(id); });
             if (c) {

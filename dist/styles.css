@@ -217,13 +217,9 @@ textarea {
   height: 80px;
   margin: 0 auto 0.5rem;
   border-radius: 50%;
-  background: linear-gradient(140deg, #16a34a, #22c55e);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 900;
-  font-size: 1.1rem;
-  color: #0f172a;
+  object-fit: cover;
+  background: #fff;
+  display: block;
   border: 3px solid #fff;
 }
 

@@ -872,6 +872,10 @@ var API = {
             city: data.city || '',
             address_details: data.address_details || '',
             birthDate: data.birthDate || '',
+            how_known: data.how_known || data.howKnow || '',
+            responsible_employee: data.responsible_employee || data.employee || '',
+            occupation: data.occupation || data.job || '',
+            national_id: data.national_id || data.nationalId || '',
             by: getAuditActorLabel(),
             status: data.status || 'فعال',
             date: data.date || new Date().toISOString().split('T')[0],
@@ -887,7 +891,7 @@ var API = {
         var dates = resolveSubscriptionDates(data.from, data.to, membership);
         var amounts = resolveSubscriptionAmounts(data, membership);
 
-        return insertWithColumnFallback(SUPABASE.tables.subscribers, rec, ['birthDate', 'by', 'city', 'address_details'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.subscribers, rec, ['birthDate', 'by', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 var fromDate = formatYmd(dates.fromDate);
@@ -1024,14 +1028,15 @@ var API = {
 
         var rec = {
             name: data.name,
-            date: new Date().toISOString().replace('T', ' ').substring(0, 19),
+            date: String(data.date || new Date().toISOString().replace('T', ' ').substring(0, 19)),
             subDate: data.subDate || subDateText || '',
             membership: data.membership || '',
             status: 'فعال',
+            exit_date: String(data.exit_date || ''),
             by: getAuditActorLabel()
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.checkins, rec, ['by'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.checkins, rec, ['by', 'exit_date'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 DATA.checkins.unshift(saved);
@@ -1082,7 +1087,8 @@ var API = {
             date: String(data && data.date || ''),
             subDate: String(data && data.subDate || ''),
             membership: String(data && data.membership || ''),
-            status: String(data && data.status || 'فعال')
+            status: String(data && data.status || 'فعال'),
+            exit_date: String(data && data.exit_date || '')
         };
 
         return supabaseRequest('PATCH', SUPABASE.tables.checkins, '&id=eq.' + encodeURIComponent(id), payload, { returnRows: true })
