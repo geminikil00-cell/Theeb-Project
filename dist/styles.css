@@ -164,6 +164,39 @@ textarea {
   z-index: 100;
   transition: transform 0.3s ease;
 }
+.topbar-tools-toggle {
+  border: 1px solid var(--border-color);
+  background: #fff;
+  border-radius: 6px;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #4B5563;
+  flex-shrink: 0;
+}
+
+.topbar-tools-arrow {
+  font-size: 0.85rem;
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+
+.topbar-tools-panel {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex: 1;
+}
+
+.topbar.tools-collapsed .topbar-tools-panel {
+  display: none;
+}
+
+.topbar.tools-collapsed .topbar-tools-arrow {
+  transform: rotate(180deg);
+}
 
 .sidebar::-webkit-scrollbar {
   width: 4px;
@@ -1057,6 +1090,16 @@ a.name-link {
 
 a.name-link:hover {
   text-decoration: underline;
+}
+
+a.subscriptions-link {
+  color: #1d4ed8;
+  text-decoration: underline;
+  font-weight: 700;
+}
+
+a.subscriptions-link:hover {
+  color: #1e3a8a;
 }
 
 /* ============= BADGE ============= */

@@ -621,7 +621,14 @@ function resolveSubscriptionDates(fromValue, toValue, membership) {
 }
 
 function resolveSubscriptionAmounts(data, membership) {
-    var baseFee = getEffectiveMembershipPrice(membership, data.fee);
+    var hasCustomFee = data && data.fee != null && String(data.fee).trim() !== '';
+    var baseFee = hasCustomFee ? toMoney(data.fee) : getEffectiveMembershipPrice(membership, data.fee);
+    var discountPercent = toMoney(data && data.discountPercent != null ? data.discountPercent : 0);
+    if (discountPercent < 0) discountPercent = 0;
+    if (discountPercent > 100) discountPercent = 100;
+    if (discountPercent > 0) {
+        baseFee = Math.max(baseFee - (baseFee * discountPercent / 100), 0);
+    }
     var paid = toMoney(data.paid);
     if (paid < 0) paid = 0;
     var remaining = Math.max(baseFee - paid, 0);
@@ -1392,6 +1399,48 @@ var API = {
                 return { success: true };
             });
         });
+    },
+    updateSubscriptionRecord: function (subscriptionId, data) {
+        var idNum = Number(subscriptionId || 0);
+        if (!idNum) {
+            return Promise.reject(new Error('معرف الاشتراك غير صالح'));
+        }
+
+        var membership = getMembershipByAny(data.membId, data.membershipName);
+        if (!membership) {
+            return Promise.reject(new Error('يرجى اختيار نوع العضوية.'));
+        }
+
+        var dates = resolveSubscriptionDates(data.from, data.to, membership);
+        var amounts = resolveSubscriptionAmounts(data, membership);
+        var payload = {
+            membership_id: Number(membership.id),
+            membership_name: String(membership.name || ''),
+            from_date: formatYmd(dates.fromDate),
+            to_date: formatYmd(dates.toDate),
+            fee: amounts.fee,
+            paid: amounts.paid,
+            status: data.status || 'فعال'
+        };
+
+        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '?id=eq.' + idNum, payload, { returnRows: true })
+            .then(function () {
+                return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]).then(function () {
+                    return { success: true };
+                });
+            });
+    },
+    deleteSubscriptionRecord: function (subscriptionId) {
+        var idNum = Number(subscriptionId || 0);
+        if (!idNum) {
+            return Promise.reject(new Error('معرف الاشتراك غير صالح'));
+        }
+        return supabaseRequest('DELETE', SUPABASE.tables.subscriptions, '&id=eq.' + encodeURIComponent(idNum), null, { returnRows: true })
+            .then(function () {
+                return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]).then(function () {
+                    return { success: true };
+                });
+            });
     },
     freezeSubscription: function (subscriberId, isFrozen) {
         var latest = findLatestSubscription(subscriberId);

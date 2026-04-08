@@ -153,17 +153,22 @@
           <button id="toggleSidebar" class="hamburger-btn" aria-label="تبديل القائمة">☰</button>
           <span class="welcome-text">أهلاً بك <span id="currentUserLabel">—</span> (<span id="today"></span>)</span>
         </div>
-        <div class="topbar-center">
-          <div class="topbar-search-wrapper">
-            <select class="topbar-search-select">
-              <option>البحث عن المشترك</option>
-            </select>
-            <input type="text" class="topbar-search-input" placeholder="" />
+        <button id="topbarToolsToggle" class="topbar-tools-toggle" aria-label="إظهار/إخفاء أدوات البحث">
+          <span class="topbar-tools-arrow">▾</span>
+        </button>
+        <div class="topbar-tools-panel" id="topbarToolsPanel">
+          <div class="topbar-center">
+            <div class="topbar-search-wrapper">
+              <select class="topbar-search-select">
+                <option>البحث عن المشترك</option>
+              </select>
+              <input type="text" class="topbar-search-input" placeholder="ابحث عن ..." />
+            </div>
           </div>
-        </div>
-        <div class="topbar-left">
-          <button class="action-btn yellow-btn" id="addSubscriberBtn">إضافة مشترك واشتراك</button>
-          <button class="action-btn yellow-btn" id="renewBtn">تجديد الاشتراك</button>
+          <div class="topbar-left">
+            <button class="action-btn yellow-btn" id="addSubscriberBtn">إضافة مشترك واشتراك</button>
+            <button class="action-btn yellow-btn" id="renewBtn">تجديد الاشتراك</button>
+          </div>
         </div>
       </header>
 

@@ -291,7 +291,7 @@ function handleFilter() {
 function showSubscriberInfo(id) {
     var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); });
     if (!s) return;
-    openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'عدد الاشتراكات': s.subs });
+    openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'عدد الاشتراكات': getSubscriberSubscriptionCount(s.id) });
 }
 
 // ============= TOPBAR SEARCH =============
@@ -320,6 +320,7 @@ var PAGE_MAP = {
     'home': renderHome,
     'subscribers-overview': renderSubscribersOverview,
     'subscribers-list': renderSubscribersList,
+    'subscriber-subscriptions': renderSubscriberSubscriptionsPage,
     'subscribers-checkin': renderCheckins,
     'accounting-overview': renderAccountingOverview,
     'memberships': renderMemberships,
@@ -557,6 +558,7 @@ function handleActionClick(btn) {
             else if (type === 'employee') runApiAction(function () { return API.deleteEmployee(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'membership') runApiAction(function () { return API.deleteMembership(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'user') runApiAction(function () { return API.deleteUser(id); }, function () { showToast('تم حذف المستخدم', 'success'); navigate('user-management'); });
+            else if (type === 'subscription') runApiAction(function () { return API.deleteSubscriptionRecord(id); }, function () { showToast('تم حذف الاشتراك', 'success'); navigate(state.currentPage); });
             else { showToast('تم الحذف', 'success'); if (row) row.remove(); }
         });
     }
@@ -566,6 +568,21 @@ function handleActionClick(btn) {
         else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
         else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—' }); }
         else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months }); }
+        else if (type === 'subscription') {
+            var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(id); });
+            if (sub) {
+                openInfoModal('تفاصيل الاشتراك', {
+                    'رقم الاشتراك': sub.id,
+                    'المشترك': sub.subscriber_name || '',
+                    'العضوية': sub.membership_name || '',
+                    'من تاريخ': String(sub.from_date || '').slice(0, 10),
+                    'إلى تاريخ': String(sub.to_date || '').slice(0, 10),
+                    'السعر': Number(sub.fee || 0).toFixed(2),
+                    'المدفوع': Number(sub.paid || 0).toFixed(2),
+                    'الحالة': sub.status || ''
+                });
+            }
+        }
         else if (type === 'user') {
             var u = DATA.users.find(function (x) { return String(x.id) === String(id); });
             if (u) openInfoModal('تفاصيل المستخدم', {
@@ -585,6 +602,9 @@ function handleActionClick(btn) {
         if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openEditSubscriberModal(s); }
         else if (type === 'debt') {
             openEditDebtModal(id);
+        }
+        else if (type === 'subscription') {
+            openEditSubscriptionModal(id);
         }
         else if (type === 'membership') {
             var membership = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); });
@@ -678,6 +698,13 @@ document.addEventListener('DOMContentLoaded', function () {
     // Topbar buttons
     document.getElementById('addSubscriberBtn').addEventListener('click', openAddSubscriberModal);
     document.getElementById('renewBtn').addEventListener('click', openRenewModal);
+    var topbar = document.querySelector('.topbar');
+    var topbarToolsToggle = document.getElementById('topbarToolsToggle');
+    if (topbar && topbarToolsToggle) {
+        topbarToolsToggle.addEventListener('click', function () {
+            topbar.classList.toggle('tools-collapsed');
+        });
+    }
 
     // Topbar search
     var searchInput = document.querySelector('.topbar-search-input');
