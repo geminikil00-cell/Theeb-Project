@@ -563,16 +563,22 @@ function renderCharts(page) {
 
     function buildAgeBuckets() {
         var buckets = { female: [0, 0, 0, 0, 0, 0], male: [0, 0, 0, 0, 0, 0] };
-        var bucketLabels = ['0-10', '11-20', '21-30', '31-40', '41-50', '60+'];
+        var bucketLabels = ['0-10', '11-20', '21-30', '31-40', '41-50', '51+'];
         DATA.subscribers.forEach(function (s) {
             var dob = parseDateSafe(s.birthDate || s.date_of_birth || s.birth_date);
             if (!dob) return;
             var age = Math.floor((Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+            if (!isFinite(age) || age < 0 || age > 120) return;
             var idx = age <= 10 ? 0 : age <= 20 ? 1 : age <= 30 ? 2 : age <= 40 ? 3 : age <= 50 ? 4 : 5;
             if (normalizeText(s.gender) === 'ذكر') buckets.male[idx] += 1;
             else buckets.female[idx] += 1;
         });
         return { labels: bucketLabels, female: buckets.female, male: buckets.male };
+    }
+
+    function isCreditMoveType(value) {
+        var v = normalizeText(value || 'دائن');
+        return v === normalizeText('دائن') || v === 'credit' || v === 'in' || v === '1';
     }
 
     if (page === 'subscribers-overview') {
@@ -585,12 +591,12 @@ function renderCharts(page) {
             var monthIncome = 0;
             var monthExpense = 0;
             DATA.payments.forEach(function (p) {
-                if (monthIndexFromDate(p.date) === idx && String(p.moveType || 'دائن') === 'دائن') monthIncome += Number(p.amount || 0);
+                if (monthIndexFromDate(p.date) === idx && isCreditMoveType(p.moveType)) monthIncome += Number(p.amount || 0);
             });
             DATA.expenses.forEach(function (e) {
                 if (monthIndexFromDate(e.date || e.addDate) === idx) monthExpense += Number(e.amount || 0);
             });
-            return Math.max(monthIncome - monthExpense, 0);
+            return monthIncome - monthExpense;
         });
 
         var pe = document.getElementById('pieChart');
@@ -872,8 +878,19 @@ document.addEventListener('DOMContentLoaded', function () {
     var topbar = document.querySelector('.topbar');
     var topbarToolsToggle = document.getElementById('topbarToolsToggle');
     if (topbar && topbarToolsToggle) {
+        topbar.classList.add('tools-collapsed');
+        topbarToolsToggle.setAttribute('aria-expanded', 'false');
         topbarToolsToggle.addEventListener('click', function () {
-            topbar.classList.toggle('tools-collapsed');
+            var nowCollapsed = !topbar.classList.contains('tools-collapsed');
+            topbar.classList.toggle('tools-collapsed', nowCollapsed);
+            topbarToolsToggle.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
+        });
+
+        document.addEventListener('click', function (e) {
+            var insideTopbar = e.target && e.target.closest ? e.target.closest('.topbar') : null;
+            if (insideTopbar) return;
+            topbar.classList.add('tools-collapsed');
+            topbarToolsToggle.setAttribute('aria-expanded', 'false');
         });
     }
 

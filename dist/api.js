@@ -133,6 +133,26 @@ function normalizeRows(rows) {
     return Array.isArray(rows) ? rows : [];
 }
 
+function normalizeEmployeeRow(row) {
+    var out = Object.assign({}, row || {});
+    if ((out.salary == null || String(out.salary).trim() === '') && out.monthly_salary != null) {
+        out.salary = out.monthly_salary;
+    }
+    if ((out.salary == null || String(out.salary).trim() === '') && out.salary_amount != null) {
+        out.salary = out.salary_amount;
+    }
+    if ((out.shiftType == null || String(out.shiftType).trim() === '') && out.shift_type != null) {
+        out.shiftType = out.shift_type;
+    }
+    if ((out.addDate == null || String(out.addDate).trim() === '') && out.add_date != null) {
+        out.addDate = out.add_date;
+    }
+    if ((out.lastLogin == null || String(out.lastLogin).trim() === '') && out.last_login != null) {
+        out.lastLogin = out.last_login;
+    }
+    return out;
+}
+
 var JSON_STORAGE_TABLE = 'system_config';
 var JSON_STORAGE_PREFIX = 'theeb_gym_';
 var TABLE_MODE = {};
@@ -1230,11 +1250,12 @@ var API = {
     getEmployees: function () {
         return supabaseRequest('GET', SUPABASE.tables.employees, '', null, { returnRows: false })
             .then(function (rows) {
-                DATA.employees = normalizeRows(rows);
+                DATA.employees = normalizeRows(rows).map(normalizeEmployeeRow);
                 return DATA.employees;
             });
     },
     addEmployee: function (data) {
+        var salaryValue = toNumberLoose(data.salary);
         var rec = {
             name: data.name,
             phone: data.phone || '',
@@ -1242,15 +1263,17 @@ var API = {
             role: data.role || '',
             shiftType: data.shiftType || '',
             job_title: data.job_title || '',
-            salary: toNumberLoose(data.salary),
+            salary: salaryValue,
+            monthly_salary: salaryValue,
+            salary_amount: salaryValue,
             by: getAuditActorLabel(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.employees, rec, ['salary', 'by'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.employees, rec, ['salary', 'monthly_salary', 'salary_amount', 'by'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || rec;
+                var saved = normalizeEmployeeRow(normalizeRows(rows)[0] || rec);
                 DATA.employees.unshift(saved);
                 return saved;
             });
@@ -1266,11 +1289,14 @@ var API = {
     updateEmployee: function (id, data) {
         var payload = Object.assign({}, data || {});
         if (Object.prototype.hasOwnProperty.call(payload, 'salary')) {
-            payload.salary = toNumberLoose(payload.salary);
+            var salaryValue = toNumberLoose(payload.salary);
+            payload.salary = salaryValue;
+            payload.monthly_salary = salaryValue;
+            payload.salary_amount = salaryValue;
         }
-        return patchWithColumnFallback(SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), payload, ['salary'], { returnRows: true })
+        return patchWithColumnFallback(SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), payload, ['salary', 'monthly_salary', 'salary_amount'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || payload;
+                var saved = normalizeEmployeeRow(normalizeRows(rows)[0] || payload);
                 var idx = DATA.employees.findIndex(function (x) { return String(x.id) === String(id); });
                 if (idx !== -1) DATA.employees[idx] = Object.assign({}, DATA.employees[idx], saved);
                 return saved;

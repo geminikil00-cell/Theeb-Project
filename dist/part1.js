@@ -407,6 +407,7 @@ function isSubscriptionCloseToRenew(subscriber) {
 }
 
 function filterBar(fields) {
+    var pageFilters = getPageFilters();
     var cls = fields.length <= 3 ? 'filter-grid filter-grid-3' : 'filter-grid';
     var html = '<div class="' + cls + '">';
     fields.forEach(function (f) {
@@ -416,7 +417,9 @@ function filterBar(fields) {
             options.forEach(function (o, i) { html += '<option value="' + esc(o) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(i === 0 && f.placeholder ? f.placeholder : o) + '</option>'; });
             html += '</select>';
         } else if (f.type === 'date') {
-            html += '<input type="date" class="filter-input" data-filter="' + esc(f.optKey || 'date') + '" />';
+            var dateKey = String(f.optKey || 'dateRange');
+            var dateValue = pageFilters[dateKey] || '';
+            html += '<input type="text" class="filter-input" data-filter="' + esc(dateKey) + '" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(dateValue) + '" />';
         } else {
             html += '<input type="text" class="filter-input" data-filter="' + esc(f.optKey || 'search') + '" placeholder="' + esc(f.placeholder) + '" />';
         }
@@ -434,9 +437,45 @@ function normalizeText(v) {
 }
 
 function parseDateSafe(v) {
-    if (!v) return null;
-    var s = String(v).trim();
+    if (v == null || v === '') return null;
+    if (v instanceof Date) return isNaN(v.getTime()) ? null : new Date(v.getTime());
+    if (typeof v === 'number' && isFinite(v)) {
+        var nd = new Date(v);
+        return isNaN(nd.getTime()) ? null : nd;
+    }
+    var s = String(v).trim().replace(/\u200f|\u200e/g, '');
     if (!s) return null;
+    if (/^\d+$/.test(s)) {
+        var ts = Number(s);
+        var dts = new Date(ts);
+        if (!isNaN(dts.getTime())) return dts;
+    }
+    var isoLike = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:[ T].*)?$/);
+    if (isoLike) {
+        var y = Number(isoLike[1]);
+        var mIso = Number(isoLike[2]);
+        var dIso = Number(isoLike[3]);
+        if (mIso >= 1 && mIso <= 12 && dIso >= 1 && dIso <= 31) {
+            var isoDate = new Date(y, mIso - 1, dIso);
+            if (!isNaN(isoDate.getTime())) return isoDate;
+        }
+    }
+    var dmyOrMdy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[ T].*)?$/);
+    if (dmyOrMdy) {
+        var p1 = Number(dmyOrMdy[1]);
+        var p2 = Number(dmyOrMdy[2]);
+        var y2 = Number(dmyOrMdy[3]);
+        var month = p1;
+        var day = p2;
+        if (p1 > 12 && p2 <= 12) {
+            day = p1;
+            month = p2;
+        }
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            var mdyDate = new Date(y2, month - 1, day);
+            if (!isNaN(mdyDate.getTime())) return mdyDate;
+        }
+    }
     var d = new Date(s);
     if (!isNaN(d.getTime())) return d;
     var m = s.match(/(\d{4}-\d{2}-\d{2})/);
@@ -445,6 +484,49 @@ function parseDateSafe(v) {
         return isNaN(d2.getTime()) ? null : d2;
     }
     return null;
+}
+
+function parseDateRangeFilter(value) {
+    if (!value) return null;
+    var text = String(value).trim();
+    if (!text) return null;
+    var m = text.match(/(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})\s*-\s*(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})/);
+    if (!m) return null;
+    var a = parseDateSafe(m[1]);
+    var b = parseDateSafe(m[2]);
+    if (!a || !b) return null;
+    var from = a.getTime() <= b.getTime() ? a : b;
+    var to = a.getTime() <= b.getTime() ? b : a;
+    from.setHours(0, 0, 0, 0);
+    to.setHours(23, 59, 59, 999);
+    return { from: from, to: to };
+}
+
+function getDateRangeBounds(filters, keys) {
+    var source = filters || {};
+    var list = keys && keys.length ? keys : ['dateRange', 'date'];
+    for (var i = 0; i < list.length; i++) {
+        var key = list[i];
+        var val = source[key];
+        if (!val) continue;
+        var parsedRange = parseDateRangeFilter(val);
+        if (parsedRange) return parsedRange;
+        var single = parseDateSafe(val);
+        if (!single) continue;
+        single.setHours(0, 0, 0, 0);
+        var end = new Date(single.getTime());
+        end.setHours(23, 59, 59, 999);
+        return { from: single, to: end };
+    }
+    return null;
+}
+
+function isDateInRange(value, range) {
+    if (!range) return true;
+    var dt = parseDateSafe(value);
+    if (!dt) return false;
+    var t = dt.getTime();
+    return t >= range.from.getTime() && t <= range.to.getTime();
 }
 
 function toYmd(d) {
@@ -512,7 +594,7 @@ function openSubscriberSubscriptionsPage(subscriberId) {
 function applySubscribersFilters(rows, filters) {
     var f = filters || {};
     var search = normalizeText(f.search || '');
-    var dateFilter = parseDateSafe(f.date);
+    var dateRange = getDateRangeBounds(f, ['dateRange', 'date']);
 
     return rows.filter(function (r) {
         if (f.gender && f.gender !== 'الكل' && normalizeText(r.gender) !== normalizeText(f.gender)) return false;
@@ -551,9 +633,11 @@ function applySubscribersFilters(rows, filters) {
             var same = Math.abs(membershipPrice - subscriptionPrice) < 0.0001;
             if ((f.priceSame === 'نعم' && !same) || (f.priceSame === 'لا' && same)) return false;
         }
-        if (dateFilter) {
+        if (dateRange) {
             var rowDate = parseDateSafe(r.birthDate || r.date || r.subscription_to || r.subscription_from);
-            if (!rowDate || toYmd(rowDate) !== toYmd(dateFilter)) return false;
+            if (!rowDate) return false;
+            var rowTime = rowDate.getTime();
+            if (rowTime < dateRange.from.getTime() || rowTime > dateRange.to.getTime()) return false;
         }
         if (search) {
             var hay = [r.name, r.phone, r.addr, r.city, r.address_details, r.membership, r.how_known, r.responsible_employee, r.occupation].map(normalizeText).join(' ');
@@ -1822,6 +1906,10 @@ function openAddRoleModal() {
     body += '</div>';
     var footer = '<button class="btn-save" id="rlf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة دور جديد', body, footer);
+    var addRoleModalBox = document.querySelector('#modalRoot .modal-box');
+    if (addRoleModalBox) {
+        addRoleModalBox.classList.add('modal-wide', 'modal-tall');
+    }
     document.getElementById('rlf_save').onclick = function () {
         var roleName = document.getElementById('rlf_name').value.trim();
         var roleDesc = document.getElementById('rlf_desc').value.trim();
@@ -1880,6 +1968,10 @@ function openEditRoleModal(roleName) {
     body += '</div>';
 
     openModal('تعديل الدور', body, '<button class="btn-save" id="erf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+    var editRoleModalBox = document.querySelector('#modalRoot .modal-box');
+    if (editRoleModalBox) {
+        editRoleModalBox.classList.add('modal-wide', 'modal-tall');
+    }
     document.getElementById('erf_save').onclick = function () {
         var selectedPermissions = Array.prototype.slice.call(document.querySelectorAll('.erf_perm:checked')).map(function (el) { return String(el.value || '').trim(); }).filter(function (x) { return !!x; });
         if (!selectedPermissions.length) {

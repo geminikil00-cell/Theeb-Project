@@ -150,8 +150,8 @@ textarea {
 
 /* ============= SIDEBAR ============= */
 .sidebar {
-  width: 260px;
-  min-width: 260px;
+  width: 280px;
+  min-width: 280px;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
   display: flex;
@@ -175,6 +175,11 @@ textarea {
   justify-content: center;
   color: #4B5563;
   flex-shrink: 0;
+  position: absolute;
+  left: 1.2rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 56;
 }
 
 .topbar-tools-arrow {
@@ -187,11 +192,27 @@ textarea {
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  flex: 1;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 1.2rem;
+  right: 1.2rem;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+  padding: 0.7rem 0.9rem;
+  z-index: 55;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
 }
 
 .topbar.tools-collapsed .topbar-tools-panel {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px);
+  pointer-events: none;
 }
 
 .topbar.tools-collapsed .topbar-tools-arrow {
@@ -381,7 +402,7 @@ nav {
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 0 1.2rem;
   gap: 1rem;
   position: sticky;
@@ -394,6 +415,7 @@ nav {
   align-items: center;
   gap: 0.8rem;
   flex-shrink: 0;
+  margin-right: auto;
 }
 
 .hamburger-btn {
@@ -1160,7 +1182,7 @@ a.subscriptions-link:hover {
     top: 0;
     transform: translateX(100%);
     z-index: 100;
-    width: min(82vw, 300px);
+    width: min(86vw, 330px);
     min-width: auto;
   }
 
@@ -1186,6 +1208,17 @@ a.subscriptions-link:hover {
 
   .topbar-center {
     display: none;
+  }
+
+  .topbar-tools-panel {
+    left: 0.7rem;
+    right: 0.7rem;
+    gap: 0.6rem;
+    padding: 0.55rem 0.65rem;
+  }
+
+  .topbar-tools-toggle {
+    left: 0.7rem;
   }
 
   .topbar-left {
@@ -1324,6 +1357,14 @@ a.subscriptions-link:hover {
   max-height: 85vh;
   overflow-y: auto;
   animation: slideUp 0.25s ease;
+}
+
+.modal-box.modal-wide {
+  max-width: 980px;
+}
+
+.modal-box.modal-tall {
+  max-height: 92vh;
 }
 
 .modal-header {

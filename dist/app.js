@@ -407,6 +407,7 @@ function isSubscriptionCloseToRenew(subscriber) {
 }
 
 function filterBar(fields) {
+    var pageFilters = getPageFilters();
     var cls = fields.length <= 3 ? 'filter-grid filter-grid-3' : 'filter-grid';
     var html = '<div class="' + cls + '">';
     fields.forEach(function (f) {
@@ -416,7 +417,9 @@ function filterBar(fields) {
             options.forEach(function (o, i) { html += '<option value="' + esc(o) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(i === 0 && f.placeholder ? f.placeholder : o) + '</option>'; });
             html += '</select>';
         } else if (f.type === 'date') {
-            html += '<input type="date" class="filter-input" data-filter="' + esc(f.optKey || 'date') + '" />';
+            var dateKey = String(f.optKey || 'dateRange');
+            var dateValue = pageFilters[dateKey] || '';
+            html += '<input type="text" class="filter-input" data-filter="' + esc(dateKey) + '" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(dateValue) + '" />';
         } else {
             html += '<input type="text" class="filter-input" data-filter="' + esc(f.optKey || 'search') + '" placeholder="' + esc(f.placeholder) + '" />';
         }
@@ -434,9 +437,45 @@ function normalizeText(v) {
 }
 
 function parseDateSafe(v) {
-    if (!v) return null;
-    var s = String(v).trim();
+    if (v == null || v === '') return null;
+    if (v instanceof Date) return isNaN(v.getTime()) ? null : new Date(v.getTime());
+    if (typeof v === 'number' && isFinite(v)) {
+        var nd = new Date(v);
+        return isNaN(nd.getTime()) ? null : nd;
+    }
+    var s = String(v).trim().replace(/\u200f|\u200e/g, '');
     if (!s) return null;
+    if (/^\d+$/.test(s)) {
+        var ts = Number(s);
+        var dts = new Date(ts);
+        if (!isNaN(dts.getTime())) return dts;
+    }
+    var isoLike = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:[ T].*)?$/);
+    if (isoLike) {
+        var y = Number(isoLike[1]);
+        var mIso = Number(isoLike[2]);
+        var dIso = Number(isoLike[3]);
+        if (mIso >= 1 && mIso <= 12 && dIso >= 1 && dIso <= 31) {
+            var isoDate = new Date(y, mIso - 1, dIso);
+            if (!isNaN(isoDate.getTime())) return isoDate;
+        }
+    }
+    var dmyOrMdy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[ T].*)?$/);
+    if (dmyOrMdy) {
+        var p1 = Number(dmyOrMdy[1]);
+        var p2 = Number(dmyOrMdy[2]);
+        var y2 = Number(dmyOrMdy[3]);
+        var month = p1;
+        var day = p2;
+        if (p1 > 12 && p2 <= 12) {
+            day = p1;
+            month = p2;
+        }
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            var mdyDate = new Date(y2, month - 1, day);
+            if (!isNaN(mdyDate.getTime())) return mdyDate;
+        }
+    }
     var d = new Date(s);
     if (!isNaN(d.getTime())) return d;
     var m = s.match(/(\d{4}-\d{2}-\d{2})/);
@@ -445,6 +484,49 @@ function parseDateSafe(v) {
         return isNaN(d2.getTime()) ? null : d2;
     }
     return null;
+}
+
+function parseDateRangeFilter(value) {
+    if (!value) return null;
+    var text = String(value).trim();
+    if (!text) return null;
+    var m = text.match(/(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})\s*-\s*(\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})/);
+    if (!m) return null;
+    var a = parseDateSafe(m[1]);
+    var b = parseDateSafe(m[2]);
+    if (!a || !b) return null;
+    var from = a.getTime() <= b.getTime() ? a : b;
+    var to = a.getTime() <= b.getTime() ? b : a;
+    from.setHours(0, 0, 0, 0);
+    to.setHours(23, 59, 59, 999);
+    return { from: from, to: to };
+}
+
+function getDateRangeBounds(filters, keys) {
+    var source = filters || {};
+    var list = keys && keys.length ? keys : ['dateRange', 'date'];
+    for (var i = 0; i < list.length; i++) {
+        var key = list[i];
+        var val = source[key];
+        if (!val) continue;
+        var parsedRange = parseDateRangeFilter(val);
+        if (parsedRange) return parsedRange;
+        var single = parseDateSafe(val);
+        if (!single) continue;
+        single.setHours(0, 0, 0, 0);
+        var end = new Date(single.getTime());
+        end.setHours(23, 59, 59, 999);
+        return { from: single, to: end };
+    }
+    return null;
+}
+
+function isDateInRange(value, range) {
+    if (!range) return true;
+    var dt = parseDateSafe(value);
+    if (!dt) return false;
+    var t = dt.getTime();
+    return t >= range.from.getTime() && t <= range.to.getTime();
 }
 
 function toYmd(d) {
@@ -512,7 +594,7 @@ function openSubscriberSubscriptionsPage(subscriberId) {
 function applySubscribersFilters(rows, filters) {
     var f = filters || {};
     var search = normalizeText(f.search || '');
-    var dateFilter = parseDateSafe(f.date);
+    var dateRange = getDateRangeBounds(f, ['dateRange', 'date']);
 
     return rows.filter(function (r) {
         if (f.gender && f.gender !== 'الكل' && normalizeText(r.gender) !== normalizeText(f.gender)) return false;
@@ -551,9 +633,11 @@ function applySubscribersFilters(rows, filters) {
             var same = Math.abs(membershipPrice - subscriptionPrice) < 0.0001;
             if ((f.priceSame === 'نعم' && !same) || (f.priceSame === 'لا' && same)) return false;
         }
-        if (dateFilter) {
+        if (dateRange) {
             var rowDate = parseDateSafe(r.birthDate || r.date || r.subscription_to || r.subscription_from);
-            if (!rowDate || toYmd(rowDate) !== toYmd(dateFilter)) return false;
+            if (!rowDate) return false;
+            var rowTime = rowDate.getTime();
+            if (rowTime < dateRange.from.getTime() || rowTime > dateRange.to.getTime()) return false;
         }
         if (search) {
             var hay = [r.name, r.phone, r.addr, r.city, r.address_details, r.membership, r.how_known, r.responsible_employee, r.occupation].map(normalizeText).join(' ');
@@ -1822,6 +1906,10 @@ function openAddRoleModal() {
     body += '</div>';
     var footer = '<button class="btn-save" id="rlf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة دور جديد', body, footer);
+    var addRoleModalBox = document.querySelector('#modalRoot .modal-box');
+    if (addRoleModalBox) {
+        addRoleModalBox.classList.add('modal-wide', 'modal-tall');
+    }
     document.getElementById('rlf_save').onclick = function () {
         var roleName = document.getElementById('rlf_name').value.trim();
         var roleDesc = document.getElementById('rlf_desc').value.trim();
@@ -1880,6 +1968,10 @@ function openEditRoleModal(roleName) {
     body += '</div>';
 
     openModal('تعديل الدور', body, '<button class="btn-save" id="erf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+    var editRoleModalBox = document.querySelector('#modalRoot .modal-box');
+    if (editRoleModalBox) {
+        editRoleModalBox.classList.add('modal-wide', 'modal-tall');
+    }
     document.getElementById('erf_save').onclick = function () {
         var selectedPermissions = Array.prototype.slice.call(document.querySelectorAll('.erf_perm:checked')).map(function (el) { return String(el.value || '').trim(); }).filter(function (x) { return !!x; });
         if (!selectedPermissions.length) {
@@ -2170,6 +2262,7 @@ function renderSubscriberSubscriptionsPage() {
 function renderCheckins() {
     var pageFilters = getPageFilters();
     var todayYmd = toYmd(new Date());
+    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
     var html = '<h2 class="page-title">دخول المشتركين</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'date', placeholder: 'التاريخ' }, { type: 'select', placeholder: 'إختر العضوية', optKey: 'membership' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button><input type="text" class="filter-input" style="max-width:200px" placeholder="إبحث عن ..." /></div></div>';
@@ -2177,7 +2270,13 @@ function renderCheckins() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الرقم</th><th>إسم المشترك</th><th>تاريخ الدخول</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>حالة المشترك</th><th>العمليات</th></tr></thead><tbody>';
     var rows = DATA.checkins.filter(function (r) {
         var dToday = parseDateSafe(r.date);
-        if (!dToday || toYmd(dToday) !== todayYmd) return false;
+        if (!dToday) return false;
+        if (dateRange) {
+            var t = dToday.getTime();
+            if (t < dateRange.from.getTime() || t > dateRange.to.getTime()) return false;
+        } else if (toYmd(dToday) !== todayYmd) {
+            return false;
+        }
         if (pageFilters.subscriber && pageFilters.subscriber !== 'الكل' && normalizeText(r.name) !== normalizeText(pageFilters.subscriber)) return false;
         if (pageFilters.membership && pageFilters.membership !== 'الكل' && normalizeText(r.membership) !== normalizeText(pageFilters.membership)) return false;
         if (pageFilters.search && normalizeText(r.name + ' ' + r.membership).indexOf(normalizeText(pageFilters.search)) === -1) return false;
@@ -2309,21 +2408,7 @@ function renderReportSales() {
     var searchFilter = normalizeText(pageFilters.search || '');
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
 
-    function parseRange(value) {
-        if (!value) return null;
-        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
-        if (!m) return null;
-        var a = parseDateSafe(m[1]);
-        var b = parseDateSafe(m[2]);
-        if (!a || !b) return null;
-        var from = a.getTime() <= b.getTime() ? a : b;
-        var to = a.getTime() <= b.getTime() ? b : a;
-        from.setHours(0, 0, 0, 0);
-        to.setHours(23, 59, 59, 999);
-        return { from: from, to: to };
-    }
-
-    var dateRange = parseRange(dateRangeFilter);
+    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
 
     var rows = DATA.expenses.filter(function (r) {
         var itemType = String(r.expense_type || r.type || 'يومي');
@@ -2391,6 +2476,7 @@ function renderReportSales() {
 
 function renderReportSalaries() {
     var pageFilters = getPageFilters();
+    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
     var totalSalaries = DATA.employees.reduce(function (sum, e) { return sum + Number(e.salary || 0); }, 0);
     var html = '<h2 class="page-title">تقرير رواتب الموظفين</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
@@ -2402,6 +2488,7 @@ function renderReportSalaries() {
     var rows = DATA.employees.filter(function (e) {
         if (pageFilters.employee && pageFilters.employee !== 'الكل' && normalizeText(e.name) !== normalizeText(pageFilters.employee)) return false;
         if (pageFilters.jobType && pageFilters.jobType !== 'الكل' && normalizeText(e.job_title || '') !== normalizeText(pageFilters.jobType)) return false;
+        if (dateRange && !isDateInRange(e.addDate || e.created_at, dateRange)) return false;
         return true;
     });
     if (rows.length === 0) {
@@ -2421,22 +2508,7 @@ function renderReportSalaries() {
 function renderReportPayments() {
     var pageFilters = getPageFilters();
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
-
-    function parseRange(value) {
-        if (!value) return null;
-        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
-        if (!m) return null;
-        var a = parseDateSafe(m[1]);
-        var b = parseDateSafe(m[2]);
-        if (!a || !b) return null;
-        var from = a.getTime() <= b.getTime() ? a : b;
-        var to = a.getTime() <= b.getTime() ? b : a;
-        from.setHours(0, 0, 0, 0);
-        to.setHours(23, 59, 59, 999);
-        return { from: from, to: to };
-    }
-
-    var dateRange = parseRange(dateRangeFilter);
+    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
     var credit = 0;
     var debit = 0;
     var rows = DATA.payments.filter(function (p) {
@@ -2508,22 +2580,7 @@ function renderReportPayments() {
 function renderReportBudget() {
     var pageFilters = getPageFilters();
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
-
-    function parseRange(value) {
-        if (!value) return null;
-        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
-        if (!m) return null;
-        var a = parseDateSafe(m[1]);
-        var b = parseDateSafe(m[2]);
-        if (!a || !b) return null;
-        var from = a.getTime() <= b.getTime() ? a : b;
-        var to = a.getTime() <= b.getTime() ? b : a;
-        from.setHours(0, 0, 0, 0);
-        to.setHours(23, 59, 59, 999);
-        return { from: from, to: to };
-    }
-
-    var dateRange = parseRange(dateRangeFilter);
+    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
     var inDateRange = function (value) {
         if (!dateRange) return true;
         var dt = parseDateSafe(value);
@@ -2606,22 +2663,7 @@ function renderReportInactiveSubscribers() {
 function renderReportSubscriptions() {
     var pageFilters = getPageFilters();
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
-
-    function parseRange(value) {
-        if (!value) return null;
-        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
-        if (!m) return null;
-        var a = parseDateSafe(m[1]);
-        var b = parseDateSafe(m[2]);
-        if (!a || !b) return null;
-        var from = a.getTime() <= b.getTime() ? a : b;
-        var to = a.getTime() <= b.getTime() ? b : a;
-        from.setHours(0, 0, 0, 0);
-        to.setHours(23, 59, 59, 999);
-        return { from: from, to: to };
-    }
-
-    var dateRange = parseRange(dateRangeFilter);
+    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
     var html = '<h2 class="page-title">تقرير الاشتراكات</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }]);
     html += '<div class="filter-grid filter-grid-3">';
@@ -3438,16 +3480,22 @@ function renderCharts(page) {
 
     function buildAgeBuckets() {
         var buckets = { female: [0, 0, 0, 0, 0, 0], male: [0, 0, 0, 0, 0, 0] };
-        var bucketLabels = ['0-10', '11-20', '21-30', '31-40', '41-50', '60+'];
+        var bucketLabels = ['0-10', '11-20', '21-30', '31-40', '41-50', '51+'];
         DATA.subscribers.forEach(function (s) {
             var dob = parseDateSafe(s.birthDate || s.date_of_birth || s.birth_date);
             if (!dob) return;
             var age = Math.floor((Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+            if (!isFinite(age) || age < 0 || age > 120) return;
             var idx = age <= 10 ? 0 : age <= 20 ? 1 : age <= 30 ? 2 : age <= 40 ? 3 : age <= 50 ? 4 : 5;
             if (normalizeText(s.gender) === 'ذكر') buckets.male[idx] += 1;
             else buckets.female[idx] += 1;
         });
         return { labels: bucketLabels, female: buckets.female, male: buckets.male };
+    }
+
+    function isCreditMoveType(value) {
+        var v = normalizeText(value || 'دائن');
+        return v === normalizeText('دائن') || v === 'credit' || v === 'in' || v === '1';
     }
 
     if (page === 'subscribers-overview') {
@@ -3460,12 +3508,12 @@ function renderCharts(page) {
             var monthIncome = 0;
             var monthExpense = 0;
             DATA.payments.forEach(function (p) {
-                if (monthIndexFromDate(p.date) === idx && String(p.moveType || 'دائن') === 'دائن') monthIncome += Number(p.amount || 0);
+                if (monthIndexFromDate(p.date) === idx && isCreditMoveType(p.moveType)) monthIncome += Number(p.amount || 0);
             });
             DATA.expenses.forEach(function (e) {
                 if (monthIndexFromDate(e.date || e.addDate) === idx) monthExpense += Number(e.amount || 0);
             });
-            return Math.max(monthIncome - monthExpense, 0);
+            return monthIncome - monthExpense;
         });
 
         var pe = document.getElementById('pieChart');
@@ -3747,8 +3795,19 @@ document.addEventListener('DOMContentLoaded', function () {
     var topbar = document.querySelector('.topbar');
     var topbarToolsToggle = document.getElementById('topbarToolsToggle');
     if (topbar && topbarToolsToggle) {
+        topbar.classList.add('tools-collapsed');
+        topbarToolsToggle.setAttribute('aria-expanded', 'false');
         topbarToolsToggle.addEventListener('click', function () {
-            topbar.classList.toggle('tools-collapsed');
+            var nowCollapsed = !topbar.classList.contains('tools-collapsed');
+            topbar.classList.toggle('tools-collapsed', nowCollapsed);
+            topbarToolsToggle.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
+        });
+
+        document.addEventListener('click', function (e) {
+            var insideTopbar = e.target && e.target.closest ? e.target.closest('.topbar') : null;
+            if (insideTopbar) return;
+            topbar.classList.add('tools-collapsed');
+            topbarToolsToggle.setAttribute('aria-expanded', 'false');
         });
     }
 
