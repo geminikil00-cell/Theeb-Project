@@ -723,7 +723,14 @@ function runApiAction(action, onSuccess) {
     Promise.resolve()
         .then(action)
         .then(onSuccess)
-        .catch(handleApiError);
+        .catch(function (err) {
+            // Re-enable any loading save buttons on error
+            document.querySelectorAll('.btn-save.btn-loading').forEach(function (btn) {
+                btn.classList.remove('btn-loading');
+                btn.disabled = false;
+            });
+            handleApiError(err);
+        });
 }
 
 function getSalaryMonthKey(dateObj) {
@@ -929,6 +936,26 @@ function openAddSubscriberModal() {
         var finalAddress = city + (addrDetails ? ' - ' + addrDetails : '');
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
         if (!isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
+
+        // Phone duplicate check
+        var existingWithPhone = DATA.subscribers.find(function (s) {
+            return String(s.phone || '').trim() === phone;
+        });
+        var warningEl = document.getElementById('mf_phone_warning');
+        if (existingWithPhone && !document.getElementById('mf_phone_acknowledged')) {
+            if (!warningEl) {
+                var warnHtml = '<div class="phone-warning-banner" id="mf_phone_warning"><span class="warn-icon">⚠️</span><span>هذا الرقم مسجل بالفعل للمشترك: <strong>' + esc(existingWithPhone.name) + '</strong></span><button type="button" class="add-new-btn" id="mf_phone_continue" style="margin-right:auto;font-size:0.75rem;padding:0.3rem 0.7rem">متابعة على أي حال</button></div>';
+                document.getElementById('mf_phone').closest('.form-row').insertAdjacentHTML('afterend', warnHtml);
+                document.getElementById('mf_phone_continue').onclick = function () {
+                    var ack = document.createElement('input');
+                    ack.type = 'hidden'; ack.id = 'mf_phone_acknowledged'; ack.value = '1';
+                    document.getElementById('mf_phone_warning').appendChild(ack);
+                    document.getElementById('mf_phone_warning').innerHTML = '<span class="warn-icon">✅</span><span>تم تأكيد المتابعة بالرقم المكرر</span><input type="hidden" id="mf_phone_acknowledged" value="1" />';
+                    document.getElementById('mf_save').click();
+                };
+            }
+            return;
+        }
         var mode = getDiscountMode();
         var globalDiscount = Number(globalDiscountEl.value || 0);
         if (mode === 'all' && (globalDiscount < 0 || globalDiscount > 100)) {
@@ -981,6 +1008,10 @@ function openAddSubscriberModal() {
             });
         }
 
+        var mfSaveBtn = document.getElementById('mf_save');
+        if (mfSaveBtn.classList.contains('btn-loading')) return;
+        mfSaveBtn.classList.add('btn-loading');
+        mfSaveBtn.disabled = true;
         runApiAction(function () {
             var first = subscriptionsPayload[0];
             var firstSelect = rowElements[0].querySelector('.mf_membership');
@@ -1753,6 +1784,9 @@ function openAddCheckinModal() {
             showToast('لا يوجد اشتراك فعال لهذا المشترك', 'warning');
             return;
         }
+        if (saveBtn.classList.contains('btn-loading')) return;
+        saveBtn.classList.add('btn-loading');
+        saveBtn.disabled = true;
         runApiAction(function () {
             var selectedSub = subEl.options[subEl.selectedIndex];
             var selectedMemb = membEl.options[membEl.selectedIndex];
@@ -2172,7 +2206,33 @@ function renderSubscribersOverview() {
         return sum + Number(sub.fee || 0);
     }, 0);
 
-    var html = '<h2 class="page-title">نظرة عامة</h2><div class="stats-grid">';
+    var pageFilters = getPageFilters();
+    var selectedPreset = pageFilters._datePreset || '';
+    var displayLabel = selectedPreset || 'اختر الفترة';
+    var todayFormatted = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+
+    var html = '<h2 class="page-title">نظرة عامة</h2>';
+    html += '<div class="filter-container" style="margin-bottom:1.2rem">';
+    html += '<div style="display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap">';
+    html += '<div class="date-range-wrapper" id="overviewDateRangeWrap">';
+    html += '<div class="date-range-trigger" id="overviewDateRangeTrigger"><span id="overviewDateRangeLabel">' + esc(displayLabel) + '</span><span class="dr-arrow">▼</span></div>';
+    html += '<div class="date-range-dropdown" id="overviewDateRangeDropdown">';
+    html += '<button class="dr-option remove-date" data-preset="">إزالة التاريخ</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'اليوم' ? ' active' : '') + '" data-preset="اليوم">اليوم</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'أمس' ? ' active' : '') + '" data-preset="أمس">أمس</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'هذا الشهر' ? ' active' : '') + '" data-preset="هذا الشهر">هذا الشهر</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'الشهر الماضي' ? ' active' : '') + '" data-preset="الشهر الماضي">الشهر الماضي</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'هذه السنة' ? ' active' : '') + '" data-preset="هذه السنة">هذه السنة</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'السنة الماضية' ? ' active' : '') + '" data-preset="السنة الماضية">السنة الماضية</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'هذا الربع' ? ' active' : '') + '" data-preset="هذا الربع">هذا الربع</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'الربع الماضي' ? ' active' : '') + '" data-preset="الربع الماضي">الربع الماضي</button>';
+    html += '<button class="dr-option' + (selectedPreset === 'تاريخ محدد' ? ' active' : '') + '" data-preset="تاريخ محدد">تاريخ محدد</button>';
+    html += '</div></div>';
+    html += '<input type="text" class="filter-input" data-filter="dateRange" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(pageFilters.dateRange || '') + '" style="max-width:280px;display:' + (selectedPreset === 'تاريخ محدد' ? 'block' : 'none') + '" id="overviewCustomDateInput" />';
+    html += '<button class="search-btn" onclick="handleFilter()">بحث</button>';
+    html += '</div></div>';
+
+    html += '<div class="stats-grid">';
     html += '<div class="stat-card" style="background:#1E1E1E;cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
     html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
     html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
@@ -2190,6 +2250,16 @@ function renderSubscribersOverview() {
     html += '</div><div class="charts-grid">';
     html += '<div class="chart-card"><h3>زيارات المشتركين لكل شهر</h3><div class="chart-wrapper"><canvas id="visitsChart"></canvas></div></div>';
     html += '<div class="chart-card"><h3>ربح الاشتراكات لكل شهر</h3><div class="chart-wrapper"><canvas id="profitChart"></canvas></div></div></div>';
+
+    html += '<div class="chart-legend-box"><h4>دليل الألوان</h4><div class="chart-legend-items">';
+    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#FDA4AF"></span>إناث</div>';
+    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#93C5FD"></span>ذكور</div>';
+    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#4ADE80"></span>مشتركين جدد / نشاط</div>';
+    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#A78BFA"></span>اشتراكات</div>';
+    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#38BDF8"></span>زيارات</div>';
+    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#FB923C"></span>أرباح / مصاريف</div>';
+    html += '</div></div>';
+
     return html;
 }
 
@@ -3408,6 +3478,74 @@ function navigate(page) {
             } catch (chartErr) {
                 console.error(chartErr);
             }
+            // Date range dropdown handler for overview pages
+            var drTrigger = document.getElementById('overviewDateRangeTrigger');
+            var drDropdown = document.getElementById('overviewDateRangeDropdown');
+            var drLabel = document.getElementById('overviewDateRangeLabel');
+            var drCustomInput = document.getElementById('overviewCustomDateInput');
+            if (drTrigger && drDropdown) {
+                drTrigger.onclick = function (e) {
+                    e.stopPropagation();
+                    drDropdown.classList.toggle('open');
+                };
+                document.addEventListener('click', function closeDr(ev) {
+                    if (!drDropdown.contains(ev.target) && ev.target !== drTrigger) {
+                        drDropdown.classList.remove('open');
+                    }
+                });
+                drDropdown.querySelectorAll('.dr-option').forEach(function (btn) {
+                    btn.onclick = function () {
+                        var preset = btn.dataset.preset || '';
+                        var now = new Date();
+                        var dateStr = '';
+                        if (preset === 'اليوم') {
+                            var td = (now.getMonth() + 1) + '/' + now.getDate() + '/' + now.getFullYear();
+                            dateStr = td + ' - ' + td;
+                        } else if (preset === 'أمس') {
+                            var yd = new Date(now); yd.setDate(yd.getDate() - 1);
+                            var yds = (yd.getMonth() + 1) + '/' + yd.getDate() + '/' + yd.getFullYear();
+                            dateStr = yds + ' - ' + yds;
+                        } else if (preset === 'هذا الشهر') {
+                            var ms = new Date(now.getFullYear(), now.getMonth(), 1);
+                            var me = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                            dateStr = (ms.getMonth() + 1) + '/' + ms.getDate() + '/' + ms.getFullYear() + ' - ' + (me.getMonth() + 1) + '/' + me.getDate() + '/' + me.getFullYear();
+                        } else if (preset === 'الشهر الماضي') {
+                            var pms = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                            var pme = new Date(now.getFullYear(), now.getMonth(), 0);
+                            dateStr = (pms.getMonth() + 1) + '/' + pms.getDate() + '/' + pms.getFullYear() + ' - ' + (pme.getMonth() + 1) + '/' + pme.getDate() + '/' + pme.getFullYear();
+                        } else if (preset === 'هذه السنة') {
+                            dateStr = '1/1/' + now.getFullYear() + ' - 12/31/' + now.getFullYear();
+                        } else if (preset === 'السنة الماضية') {
+                            dateStr = '1/1/' + (now.getFullYear() - 1) + ' - 12/31/' + (now.getFullYear() - 1);
+                        } else if (preset === 'هذا الربع') {
+                            var q = Math.floor(now.getMonth() / 3);
+                            var qs = new Date(now.getFullYear(), q * 3, 1);
+                            var qe = new Date(now.getFullYear(), q * 3 + 3, 0);
+                            dateStr = (qs.getMonth() + 1) + '/' + qs.getDate() + '/' + qs.getFullYear() + ' - ' + (qe.getMonth() + 1) + '/' + qe.getDate() + '/' + qe.getFullYear();
+                        } else if (preset === 'الربع الماضي') {
+                            var pq = Math.floor(now.getMonth() / 3) - 1;
+                            var pqy = now.getFullYear(); if (pq < 0) { pq = 3; pqy--; }
+                            var pqs = new Date(pqy, pq * 3, 1);
+                            var pqe = new Date(pqy, pq * 3 + 3, 0);
+                            dateStr = (pqs.getMonth() + 1) + '/' + pqs.getDate() + '/' + pqs.getFullYear() + ' - ' + (pqe.getMonth() + 1) + '/' + pqe.getDate() + '/' + pqe.getFullYear();
+                        } else if (preset === 'تاريخ محدد') {
+                            if (drCustomInput) drCustomInput.style.display = 'block';
+                            if (drLabel) drLabel.textContent = 'تاريخ محدد';
+                            drDropdown.classList.remove('open');
+                            if (!state.currentFilters[page]) state.currentFilters[page] = {};
+                            state.currentFilters[page]._datePreset = preset;
+                            return;
+                        }
+                        if (drLabel) drLabel.textContent = preset || 'اختر الفترة';
+                        if (drCustomInput) drCustomInput.style.display = preset === 'تاريخ محدد' ? 'block' : 'none';
+                        drDropdown.classList.remove('open');
+                        if (!state.currentFilters[page]) state.currentFilters[page] = {};
+                        state.currentFilters[page]._datePreset = preset;
+                        state.currentFilters[page].dateRange = dateStr;
+                        handleFilter();
+                    };
+                });
+            }
         }, 100);
     } catch (err) {
         console.error(err);
@@ -3427,7 +3565,10 @@ function renderCharts(page) {
     if (typeof Chart === 'undefined') return;
     Chart.defaults.font.family = 'Cairo';
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    var colors = ['rgba(244,63,94,0.82)', 'rgba(37,99,235,0.82)', 'rgba(234,179,8,0.86)', 'rgba(14,165,233,0.82)', 'rgba(99,102,241,0.86)', 'rgba(249,115,22,0.86)', 'rgba(202,138,4,0.88)', 'rgba(29,78,216,0.84)', 'rgba(225,29,72,0.82)', 'rgba(8,145,178,0.84)', 'rgba(124,58,237,0.86)', 'rgba(217,119,6,0.88)'];
+    var colors = ['rgba(74,222,128,0.82)', 'rgba(74,222,128,0.72)', 'rgba(74,222,128,0.82)', 'rgba(74,222,128,0.75)', 'rgba(74,222,128,0.85)', 'rgba(74,222,128,0.78)', 'rgba(74,222,128,0.82)', 'rgba(74,222,128,0.72)', 'rgba(74,222,128,0.85)', 'rgba(74,222,128,0.78)', 'rgba(74,222,128,0.82)', 'rgba(74,222,128,0.75)'];
+    var subscriptionColors = ['rgba(167,139,250,0.82)', 'rgba(167,139,250,0.72)', 'rgba(167,139,250,0.82)', 'rgba(167,139,250,0.75)', 'rgba(167,139,250,0.85)', 'rgba(167,139,250,0.78)', 'rgba(167,139,250,0.82)', 'rgba(167,139,250,0.72)', 'rgba(167,139,250,0.85)', 'rgba(167,139,250,0.78)', 'rgba(167,139,250,0.82)', 'rgba(167,139,250,0.75)'];
+    var visitColors = ['rgba(56,189,248,0.82)', 'rgba(56,189,248,0.72)', 'rgba(56,189,248,0.82)', 'rgba(56,189,248,0.75)', 'rgba(56,189,248,0.85)', 'rgba(56,189,248,0.78)', 'rgba(56,189,248,0.82)', 'rgba(56,189,248,0.72)', 'rgba(56,189,248,0.85)', 'rgba(56,189,248,0.78)', 'rgba(56,189,248,0.82)', 'rgba(56,189,248,0.75)'];
+    var profitColors = ['rgba(251,146,60,0.82)', 'rgba(251,146,60,0.72)', 'rgba(251,146,60,0.82)', 'rgba(251,146,60,0.75)', 'rgba(251,146,60,0.85)', 'rgba(251,146,60,0.78)', 'rgba(251,146,60,0.82)', 'rgba(251,146,60,0.72)', 'rgba(251,146,60,0.85)', 'rgba(251,146,60,0.78)', 'rgba(251,146,60,0.82)', 'rgba(251,146,60,0.75)'];
 
     function monthIndexFromDate(v) {
         if (!v) return -1;
@@ -3547,7 +3688,7 @@ function renderCharts(page) {
         if (c2) {
             state.charts.push(new Chart(c2, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'الاشتراكات', data: subscriptionMonthTotals, backgroundColor: colors }] },
+                data: { labels: months, datasets: [{ label: 'الاشتراكات', data: subscriptionMonthTotals, backgroundColor: subscriptionColors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3556,7 +3697,7 @@ function renderCharts(page) {
         if (c3) {
             state.charts.push(new Chart(c3, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'زيارات', data: visitMonthTotals, backgroundColor: colors }] },
+                data: { labels: months, datasets: [{ label: 'زيارات', data: visitMonthTotals, backgroundColor: visitColors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3565,7 +3706,7 @@ function renderCharts(page) {
         if (c4) {
             state.charts.push(new Chart(c4, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'ربح', data: profitTotals, backgroundColor: colors }] },
+                data: { labels: months, datasets: [{ label: 'ربح', data: profitTotals, backgroundColor: profitColors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3576,7 +3717,7 @@ function renderCharts(page) {
         if (ec) {
             state.charts.push(new Chart(ec, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'المصاريف', data: expensesMonthTotals, backgroundColor: colors }] },
+                data: { labels: months, datasets: [{ label: 'المصاريف', data: expensesMonthTotals, backgroundColor: profitColors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3637,7 +3778,7 @@ function handleActionClick(btn) {
                     'الاشتراك': subDateText || '—',
                     'العضوية': c.membership,
                     'الحالة': c.status,
-                    'أضيف بواسطة': c.by || '—'
+                    'أضيف بواسطة': getAddedByLabel(c)
                 });
             }
         }

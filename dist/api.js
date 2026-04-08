@@ -739,21 +739,27 @@ function applySubscriberStateFromSubscriptions() {
                 if (fromDateRow && fromDateRow.getTime() > today.getTime()) return;
                 totalDebt += Math.max(toMoney(row.fee) - toMoney(row.paid), 0);
             });
-            
+
             if (isFrozenManual) {
                 sub.status = 'مجمد';
                 sub.subs = 0;
-            } else if (toDate && fromDate && fromDate.getTime() <= today.getTime() && today.getTime() <= toDate.getTime()) {
-                sub.status = 'فعال';
-                sub.subs = 1;
-            } else if (toDate && toDate.getTime() < today.getTime()) {
-                sub.status = 'غير فعال';
-                sub.subs = 0;
+            } else if (toDate && fromDate && fromDate.getTime() <= today.getTime()) {
+                // Grace period: extend end date to 5:00 AM the next day
+                var graceEnd = new Date(toDate.getTime());
+                graceEnd.setDate(graceEnd.getDate() + 1);
+                graceEnd.setHours(5, 0, 0, 0);
+                if (new Date().getTime() <= graceEnd.getTime()) {
+                    sub.status = 'فعال';
+                    sub.subs = 1;
+                } else {
+                    sub.status = 'غير فعال';
+                    sub.subs = 0;
+                }
             } else {
                 sub.status = 'غير فعال';
                 sub.subs = 0;
             }
-            
+
             sub.membership = String(latest.membership_name || latest.membership || getMembershipNameById(latest.membership_id) || '');
             sub.membership_price = fee;
             sub.subscription_fee = fee;
@@ -1055,11 +1061,18 @@ var API = {
             var row = sameSubscriberRows[i];
             var fromDate = parseDateOnly(row.from_date || row.from || row.subscription_from);
             var toDate = parseDateOnly(row.to_date || row.to || row.subscription_to);
-            var activeNow = fromDate && toDate && fromDate.getTime() <= today.getTime() && today.getTime() <= toDate.getTime();
+            var activeNow = fromDate && toDate && fromDate.getTime() <= today.getTime();
+            if (activeNow && toDate) {
+                // Grace period: extend end date to 5:00 AM the next day
+                var graceEnd = new Date(toDate.getTime());
+                graceEnd.setDate(graceEnd.getDate() + 1);
+                graceEnd.setHours(5, 0, 0, 0);
+                activeNow = new Date().getTime() <= graceEnd.getTime();
+            }
             if (!activeNow) continue;
             var rowMembership = getMembershipByAny(row.membership_id, row.membership_name);
-            var allowsVisits = (row.remaining_visits != null)
-                || (row.total_visits != null)
+            var allowsVisits = (row.remaining_visits != null && Number(row.remaining_visits) > 0)
+                || (row.total_visits != null && Number(row.total_visits) > 0)
                 || (rowMembership && (rowMembership.allow_visits === true || rowMembership.allow_visits === 'true' || Number(rowMembership.allow_visits || 0) === 1));
             if (!allowsVisits) continue;
             if (membership) {
