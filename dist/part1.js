@@ -301,36 +301,52 @@ function getFilterOptions(key) {
 }
 
 function getRoleEntries() {
-    if (Array.isArray(DATA.roles) && DATA.roles.length) return DATA.roles;
     var defaults = [
         normalizeRoleEntry({ name: 'موظف', description: 'دور افتراضي', addDate: '' }),
         normalizeRoleEntry({ name: 'مدير', description: 'دور افتراضي', addDate: '' })
     ];
-    try {
-        var raw = localStorage.getItem(ROLE_STORAGE_KEY);
-        var parsed = raw ? JSON.parse(raw) : [];
-        var arr = Array.isArray(parsed) ? parsed : [];
-        var merged = defaults.slice();
-        arr.forEach(function (r) {
-            if (!r || !r.name) return;
-            var exists = merged.some(function (x) { return normalizeText(x.name) === normalizeText(r.name); });
-            if (!exists) {
-                var normalized = normalizeRoleEntry(r);
-                if (normalized) merged.push(normalized);
+
+    var arr = Array.isArray(DATA.roles) ? DATA.roles : [];
+    var merged = defaults.slice();
+    arr.forEach(function (r) {
+        if (!r || !r.name) return;
+        var exists = merged.some(function (x) { return normalizeText(x.name) === normalizeText(r.name); });
+        if (!exists) {
+            var normalized = normalizeRoleEntry(r);
+            if (normalized) merged.push(normalized);
+        }
+    });
+    DATA.roles = merged;
+
+    if (!arr.length && API && typeof API.getRolesConfig === 'function') {
+        API.getRolesConfig().then(function () {
+            var fetched = Array.isArray(DATA.roles) ? DATA.roles : [];
+            var mergedFetched = defaults.slice();
+            fetched.forEach(function (r) {
+                if (!r || !r.name) return;
+                var exists = mergedFetched.some(function (x) { return normalizeText(x.name) === normalizeText(r.name); });
+                if (!exists) {
+                    var normalized = normalizeRoleEntry(r);
+                    if (normalized) mergedFetched.push(normalized);
+                }
+            });
+            DATA.roles = mergedFetched;
+            if (API && typeof API.saveRolesConfig === 'function') {
+                API.saveRolesConfig(DATA.roles).catch(function () { });
             }
-        });
-        DATA.roles = merged;
-    } catch {
-        DATA.roles = defaults;
+        }).catch(function () { });
     }
+
     return DATA.roles;
 }
 
 function saveRoleEntries(entries) {
     DATA.roles = (Array.isArray(entries) ? entries : []).map(normalizeRoleEntry).filter(function (r) { return !!r; });
-    try {
-        localStorage.setItem(ROLE_STORAGE_KEY, JSON.stringify(DATA.roles));
-    } catch {}
+    if (API && typeof API.saveRolesConfig === 'function') {
+        API.saveRolesConfig(DATA.roles).catch(function (err) {
+            if (typeof handleApiError === 'function') handleApiError(err);
+        });
+    }
 }
 
 function getRoleByName(roleName) {

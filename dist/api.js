@@ -13,7 +13,8 @@ var FALLBACK_ENV = {
     SUPABASE_TABLE_DEFINITIONS: 'definitions',
     SUPABASE_TABLE_SETTINGS: 'app_settings',
     SUPABASE_TABLE_USERS: 'app_users',
-    SUPABASE_TABLE_SUBSCRIPTIONS: 'subscriptions'
+    SUPABASE_TABLE_SUBSCRIPTIONS: 'subscriptions',
+    SUPABASE_TABLE_SYSTEM_CONFIG: 'system_config'
 };
 
 function safeTableName(v, fallback) {
@@ -35,7 +36,8 @@ var SUPABASE = {
         definitions: 'definitions',
         settings: 'app_settings',
         users: 'app_users',
-        subscriptions: 'subscriptions'
+        subscriptions: 'subscriptions',
+        system_config: 'system_config'
     }
 };
 
@@ -72,6 +74,7 @@ function refreshSupabaseConfig() {
     SUPABASE.tables.settings = safeTableName(env.SUPABASE_TABLE_SETTINGS, SUPABASE.tables.settings || 'app_settings');
     SUPABASE.tables.users = safeTableName(env.SUPABASE_TABLE_USERS, SUPABASE.tables.users || 'app_users');
     SUPABASE.tables.subscriptions = safeTableName(env.SUPABASE_TABLE_SUBSCRIPTIONS, SUPABASE.tables.subscriptions || 'subscriptions');
+    SUPABASE.tables.system_config = safeTableName(env.SUPABASE_TABLE_SYSTEM_CONFIG, SUPABASE.tables.system_config || 'system_config');
 }
 
 function tryLoadEnvFromServer() {
@@ -832,6 +835,7 @@ var API = {
 
     syncAllData: function () {
         var calls = [
+            API.getRolesConfig(),
             API.getSubscriptions(),
             API.getSubscribers(),
             API.getCheckins(),
@@ -847,6 +851,37 @@ var API = {
             return { success: true, source: 'supabase' };
         }).catch(function (err) {
             return { success: false, source: 'supabase', error: err && err.message ? err.message : 'sync failed' };
+        });
+    },
+
+    getRolesConfig: function () {
+        return supabaseRequest('GET', SUPABASE.tables.system_config, '&config_type=eq.roles_permissions', null, { returnRows: false })
+            .then(function (rows) {
+                var list = normalizeRows(rows);
+                if (!list.length) {
+                    DATA.roles = [];
+                    return DATA.roles;
+                }
+                var payload = list[0] && list[0].config_data;
+                DATA.roles = Array.isArray(payload) ? payload : [];
+                return DATA.roles;
+            }).catch(function () {
+                DATA.roles = Array.isArray(DATA.roles) ? DATA.roles : [];
+                return DATA.roles;
+            });
+    },
+
+    saveRolesConfig: function (roles) {
+        var payload = {
+            config_type: 'roles_permissions',
+            config_data: Array.isArray(roles) ? roles : []
+        };
+        return supabaseRequest('POST', SUPABASE.tables.system_config, '&on_conflict=config_type', payload, {
+            returnRows: true,
+            prefer: 'resolution=merge-duplicates,return=representation'
+        }).then(function () {
+            DATA.roles = Array.isArray(roles) ? roles : [];
+            return DATA.roles;
         });
     },
 

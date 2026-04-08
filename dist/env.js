@@ -11,5 +11,6 @@ window.__ENV__ = window.__ENV__ || {
   SUPABASE_TABLE_DEFINITIONS: "definitions",
   SUPABASE_TABLE_SETTINGS: "app_settings",
   SUPABASE_TABLE_USERS: "app_users",
-  SUPABASE_TABLE_SUBSCRIPTIONS: "subscriptions"
+  SUPABASE_TABLE_SUBSCRIPTIONS: "subscriptions",
+  SUPABASE_TABLE_SYSTEM_CONFIG: "system_config"
 };
