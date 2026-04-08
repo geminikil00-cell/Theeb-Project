@@ -343,6 +343,7 @@ var PAGE_MAP = {
     'report-subscribers-subscriptions': renderReportSubscriptions,
     'report-subscribers-frozen': renderReportFrozenSubscriptions,
     'report-memberships': renderReportMemberships,
+    'employees-overview': renderEmployeesOverview,
     'employees': renderEmployees,
     'roles': renderRoles,
     'user-management': renderUserManagement,
@@ -554,6 +555,17 @@ function renderCharts(page) {
             state.charts.push(new Chart(ec, {
                 type: 'bar',
                 data: { labels: months, datasets: [{ label: 'المصاريف', data: expensesMonthTotals, backgroundColor: colors }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+            }));
+        }
+    }
+    if (page === 'employees-overview') {
+        var empChart = document.getElementById('employeesOverviewChart');
+        if (empChart) {
+            var employeesMonthTotals = buildMonthTotals(DATA.employees, ['addDate', 'created_at']);
+            state.charts.push(new Chart(empChart, {
+                type: 'bar',
+                data: { labels: months, datasets: [{ label: 'الموظفين', data: employeesMonthTotals, backgroundColor: colors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }

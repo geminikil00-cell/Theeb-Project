@@ -627,7 +627,7 @@ function renderReportBudget() {
 
 function renderReportSubscribers() {
     var pageFilters = getPageFilters();
-    var html = '<h2 class="page-title">العمليات</h2><div class="filter-container">';
+    var html = '<h2 class="page-title">الفعالين</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'text', placeholder: 'إبحث عن ...' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }]);
     html += filterBar([{ type: 'date', placeholder: 'تاريخ الميلاد' }, { type: 'select', placeholder: 'هل حضر اليوم؟', optKey: 'todayAttend' }, { type: 'select', placeholder: 'العضوية', optKey: 'membership' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
@@ -656,16 +656,87 @@ function renderReportInactiveSubscribers() {
 
 function renderReportSubscriptions() {
     var pageFilters = getPageFilters();
+    var dateRangeFilter = String(pageFilters.dateRange || '').trim();
+
+    function parseRange(value) {
+        if (!value) return null;
+        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
+        if (!m) return null;
+        var a = parseDateSafe(m[1]);
+        var b = parseDateSafe(m[2]);
+        if (!a || !b) return null;
+        var from = a.getTime() <= b.getTime() ? a : b;
+        var to = a.getTime() <= b.getTime() ? b : a;
+        from.setHours(0, 0, 0, 0);
+        to.setHours(23, 59, 59, 999);
+        return { from: from, to: to };
+    }
+
+    var dateRange = parseRange(dateRangeFilter);
     var html = '<h2 class="page-title">تقرير الاشتراكات</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }]);
-    html += filterBar([{ type: 'select', placeholder: 'العضوية', optKey: 'membership' }, { type: 'date', placeholder: 'التاريخ' }, { type: 'text', placeholder: 'إبحث عن ...' }]);
+    html += '<div class="filter-grid filter-grid-3">';
+    html += '<select class="filter-select" data-filter="subStatus"><option value="الكل">حالة الاشتراك</option><option value="فعال"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('فعال') ? ' selected' : '') + '>فعال</option><option value="منتهي"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('منتهي') ? ' selected' : '') + '>منتهي</option><option value="مجمد"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('مجمد') ? ' selected' : '') + '>مجمد</option></select>';
+    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(dateRangeFilter || '04/30/2026 - 04/01/2026') + '" />';
+    html += '<input type="text" class="filter-input" data-filter="search" placeholder="إبحث عن ..." value="' + esc(pageFilters.search || '') + '" />';
+    html += '</div>';
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
-    var rows = applySubscribersFilters(DATA.subscribers, pageFilters);
+
+    var subscriberMap = {};
+    normalizeRows(DATA.subscribers).forEach(function (s) {
+        subscriberMap[String(s.id)] = s;
+    });
+
+    var rows = normalizeRows(DATA.subscriptions).map(function (sub) {
+        var sid = String(sub.subscriber_id || sub.subId || '');
+        var person = subscriberMap[sid] || {};
+        var fee = Number(sub.fee || 0);
+        var paid = Number(sub.paid || 0);
+        return {
+            id: sid || sub.id,
+            name: sub.subscriber_name || person.name || '',
+            phone: person.phone || '',
+            addr: person.addr || '',
+            birthDate: person.birthDate || '',
+            subs: getSubscriberSubscriptionCount(sid || person.id),
+            debt: Math.max(fee - paid, 0),
+            fee: fee,
+            paid: paid,
+            subscription_from: String(sub.from_date || sub.from || '').slice(0, 10),
+            subscription_to: String(sub.to_date || sub.to || '').slice(0, 10),
+            membership: sub.membership_name || '',
+            by: sub.by || person.by || '',
+            status: sub.status || person.status || '',
+            gender: person.gender || ''
+        };
+    }).filter(function (r) {
+        if (pageFilters.gender && pageFilters.gender !== 'الكل' && normalizeText(r.gender || '') !== normalizeText(pageFilters.gender)) return false;
+        if (pageFilters.subscriber && pageFilters.subscriber !== 'الكل' && normalizeText(r.name || '') !== normalizeText(pageFilters.subscriber)) return false;
+        if (pageFilters.subStatus && pageFilters.subStatus !== 'الكل' && normalizeText(r.status || '') !== normalizeText(pageFilters.subStatus)) return false;
+        if (pageFilters.employee && pageFilters.employee !== 'الكل' && normalizeText(r.by || '') !== normalizeText(pageFilters.employee)) return false;
+        if (pageFilters.hasDebt && pageFilters.hasDebt !== 'الكل') {
+            var hasDebt = Number(r.debt || 0) > 0;
+            if ((pageFilters.hasDebt === 'نعم' && !hasDebt) || (pageFilters.hasDebt === 'لا' && hasDebt)) return false;
+        }
+        if (pageFilters.search) {
+            var hay = normalizeText((r.name || '') + ' ' + (r.phone || '') + ' ' + (r.addr || '') + ' ' + (r.membership || '') + ' ' + (r.status || ''));
+            if (hay.indexOf(normalizeText(pageFilters.search)) === -1) return false;
+        }
+        if (dateRange) {
+            var fromDate = parseDateSafe(r.subscription_from);
+            var toDate = parseDateSafe(r.subscription_to);
+            var fromTime = fromDate ? fromDate.getTime() : 0;
+            var toTime = toDate ? toDate.getTime() : fromTime;
+            if (toTime < dateRange.from.getTime() || fromTime > dateRange.to.getTime()) return false;
+        }
+        return true;
+    });
+
     var totalFee = 0;
     var totalPaid = 0;
     var totalRemaining = 0;
     rows.forEach(function (r) {
-        var fee = Number(r.subscription_fee != null ? r.subscription_fee : r.membership_price || 0);
+        var fee = Number(r.fee || 0);
         var paid = Number(r.paid || 0);
         var remaining = Math.max(fee - paid, 0);
         totalFee += fee;
@@ -750,6 +821,28 @@ function renderReportMemberships() {
         html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.membership || '') + '</td><td>' + membershipPrice.toFixed(2) + '</td><td>' + Number(r.subscription_fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    return html;
+}
+
+function renderEmployeesOverview() {
+    var rolesCount = getRoleEntries().length;
+    var employeesCount = DATA.employees.length;
+    var totalSalaries = DATA.employees.reduce(function (sum, e) {
+        return sum + Number(e.salary || 0);
+    }, 0);
+    var permissionsCount = DATA.definitions.length;
+
+    var html = '<h2 class="page-title">نظرة عامة</h2>';
+    html += '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">';
+    html += '<div class="stat-card" style="background:#C2148D;cursor:pointer" onclick="navigate(\'definitions\')"><div class="stat-info"><div class="stat-value">' + permissionsCount + '</div><div class="stat-label">الصلاحيات</div></div><div class="stat-icon">🔒</div></div>';
+    html += '<div class="stat-card" style="background:#7EC7E3;cursor:pointer" onclick="navigate(\'roles\')"><div class="stat-info"><div class="stat-value">' + rolesCount + '</div><div class="stat-label">الأدوار</div></div><div class="stat-icon">🪪</div></div>';
+    html += '<div class="stat-card" style="background:#F5D414;cursor:pointer" onclick="navigate(\'employees\')"><div class="stat-info"><div class="stat-value">' + employeesCount + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👥</div></div>';
+    html += '</div>';
+    html += '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">';
+    html += '<div></div><div></div><div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'report-salaries\')"><div class="stat-info"><div class="stat-value">' + totalSalaries.toFixed(2) + '</div><div class="stat-label">الرواتب</div></div><div class="stat-icon">💵</div></div>';
+    html += '</div>';
+    html += '<div class="year-select-wrapper"><select class="year-select" id="employeesOverviewYear"><option>2026</option></select></div>';
+    html += '<div class="charts-grid"><div class="chart-card"><h3>تقرير دخل/موظفين لكل شهر</h3><div class="chart-wrapper"><canvas id="employeesOverviewChart"></canvas></div></div></div>';
     return html;
 }
 
