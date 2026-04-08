@@ -407,19 +407,30 @@ function renderCharts(page) {
     var colors = ['rgba(244,63,94,0.82)', 'rgba(37,99,235,0.82)', 'rgba(234,179,8,0.86)', 'rgba(14,165,233,0.82)', 'rgba(99,102,241,0.86)', 'rgba(249,115,22,0.86)', 'rgba(202,138,4,0.88)', 'rgba(29,78,216,0.84)', 'rgba(225,29,72,0.82)', 'rgba(8,145,178,0.84)', 'rgba(124,58,237,0.86)', 'rgba(217,119,6,0.88)'];
 
     function monthIndexFromDate(v) {
+        if (!v) return -1;
+        var dateStr = String(v).trim();
+        var ymdMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (ymdMatch) {
+            var monthNum = Number(ymdMatch[2]);
+            if (monthNum >= 1 && monthNum <= 12) return monthNum - 1;
+        }
         var d = parseDateSafe(v);
-        return d ? d.getMonth() : -1;
+        if (!d || isNaN(d.getTime())) return -1;
+        return d.getMonth();
     }
 
     function buildMonthTotals(rows, dateFields) {
         var totals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         rows.forEach(function (row) {
             var idx = -1;
+            if (!row) return;
             for (var i = 0; i < dateFields.length; i++) {
-                idx = monthIndexFromDate(row[dateFields[i]]);
+                var fieldVal = row[dateFields[i]];
+                if (!fieldVal) continue;
+                idx = monthIndexFromDate(fieldVal);
                 if (idx !== -1) break;
             }
-            if (idx !== -1) totals[idx] += 1;
+            if (idx !== -1 && idx >= 0 && idx < 12) totals[idx] += 1;
         });
         return totals;
     }
@@ -585,7 +596,7 @@ function handleActionClick(btn) {
                 });
             }
         }
-        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': e.by || '—' }); }
+        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': e.by || '—' }); }
         else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—', 'أضيف بواسطة': emp.by || '—' }); }
         else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months, 'أضيف بواسطة': m.by || '—' }); }
         else if (type === 'subscription') {
@@ -635,11 +646,11 @@ function handleActionClick(btn) {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
-            body += '<div class="form-row"><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div></div>';
+            body += '<div class="form-row"><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div><div class="form-group"><label>الراتب الشهري</label><input type="number" class="form-control" id="eef_salary" min="0" step="0.01" value="' + Number(emp.salary || emp.monthly_salary || emp.salary_amount || 0) + '" /></div></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
             document.getElementById('eef_save').onclick = function () {
                 runApiAction(function () {
-                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, job_title: document.getElementById('eef_job').value });
+                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, job_title: document.getElementById('eef_job').value, salary: document.getElementById('eef_salary').value });
                 }, function () {
                     showToast('تم التعديل', 'success');
                     closeModal();

@@ -602,6 +602,21 @@ function toMoney(v) {
     return isNaN(n) ? 0 : n;
 }
 
+function toNumberLoose(v) {
+    if (v == null) return 0;
+    var s = String(v).trim();
+    if (!s) return 0;
+    s = s
+        .replace(/\u0660/g, '0').replace(/\u0661/g, '1').replace(/\u0662/g, '2').replace(/\u0663/g, '3').replace(/\u0664/g, '4')
+        .replace(/\u0665/g, '5').replace(/\u0666/g, '6').replace(/\u0667/g, '7').replace(/\u0668/g, '8').replace(/\u0669/g, '9')
+        .replace(/\u06F0/g, '0').replace(/\u06F1/g, '1').replace(/\u06F2/g, '2').replace(/\u06F3/g, '3').replace(/\u06F4/g, '4')
+        .replace(/\u06F5/g, '5').replace(/\u06F6/g, '6').replace(/\u06F7/g, '7').replace(/\u06F8/g, '8').replace(/\u06F9/g, '9')
+        .replace(/،/g, '.')
+        .replace(/,/g, '.');
+    var n = Number(s.replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? 0 : n;
+}
+
 function getAuditActorLabel() {
     if (!state || !state.currentUser) return 'System (system)';
     var userName = String(state.currentUser.name || '').trim();
@@ -1030,7 +1045,7 @@ var API = {
 
                 return patchWithColumnFallback(
                     SUPABASE.tables.subscriptions,
-                    '?id=eq.' + Number(trackableSub.id),
+                    '&id=eq.' + Number(trackableSub.id),
                     {
                         total_visits: currentTotal,
                         remaining_visits: nextRemaining,
@@ -1124,11 +1139,13 @@ var API = {
             amount: parseFloat(data.amount || 0),
             date: data.date || new Date().toISOString().split('T')[0],
             category: data.category || '',
+            expense_type: data.expense_type || data.type || 'يومي',
+            description: data.description || data.desc || '',
             by: getAuditActorLabel(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'expense_type', 'description'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 DATA.expenses.unshift(saved);
@@ -1163,7 +1180,7 @@ var API = {
             role: data.role || '',
             shiftType: data.shiftType || '',
             job_title: data.job_title || '',
-            salary: data.salary ? Number(data.salary) : 0,
+            salary: toNumberLoose(data.salary),
             by: getAuditActorLabel(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
@@ -1185,9 +1202,13 @@ var API = {
             });
     },
     updateEmployee: function (id, data) {
-        return supabaseRequest('PATCH', SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), data, { returnRows: true })
+        var payload = Object.assign({}, data || {});
+        if (Object.prototype.hasOwnProperty.call(payload, 'salary')) {
+            payload.salary = toNumberLoose(payload.salary);
+        }
+        return patchWithColumnFallback(SUPABASE.tables.employees, '&id=eq.' + encodeURIComponent(id), payload, ['salary'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || data;
+                var saved = normalizeRows(rows)[0] || payload;
                 var idx = DATA.employees.findIndex(function (x) { return String(x.id) === String(id); });
                 if (idx !== -1) DATA.employees[idx] = Object.assign({}, DATA.employees[idx], saved);
                 return saved;
@@ -1529,7 +1550,7 @@ var API = {
             return Promise.reject(new Error('القيم لا يمكن أن تكون سالبة'));
         }
 
-        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '?id=eq.' + idNum, {
+        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + idNum, {
             fee: fee,
             paid: paid
         }, { returnRows: true }).then(function () {
@@ -1560,8 +1581,22 @@ var API = {
             paid: amounts.paid,
             status: data.status || 'فعال'
         };
+        if (data.total_visits != null) {
+            payload.total_visits = Math.max(0, Number(data.total_visits) || 0);
+        }
+        if (data.remaining_visits != null) {
+            payload.remaining_visits = Math.max(0, Number(data.remaining_visits) || 0);
+        }
+        if (payload.total_visits != null || payload.remaining_visits != null) {
+            var totalVisits = payload.total_visits != null ? payload.total_visits : Math.max(0, Number(data.total_visits) || 0);
+            var remainingVisits = payload.remaining_visits != null ? payload.remaining_visits : Math.max(0, Number(data.remaining_visits) || 0);
+            if (remainingVisits > totalVisits) remainingVisits = totalVisits;
+            payload.total_visits = totalVisits;
+            payload.remaining_visits = remainingVisits;
+            payload.used_visits = Math.max(0, totalVisits - remainingVisits);
+        }
 
-        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '?id=eq.' + idNum, payload, { returnRows: true })
+        return patchWithColumnFallback(SUPABASE.tables.subscriptions, '&id=eq.' + idNum, payload, ['total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
             .then(function () {
                 return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]).then(function () {
                     return { success: true };
@@ -1586,7 +1621,7 @@ var API = {
             return Promise.reject(new Error('No active subscription found'));
         }
         var updateData = { is_frozen_manual: isFrozen === true };
-        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '?id=eq.' + Number(latest.id), updateData, { returnRows: true })
+        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + Number(latest.id), updateData, { returnRows: true })
             .then(function () {
                 return API.getSubscriptions().then(function () {
                     return API.getSubscribers().then(function () {

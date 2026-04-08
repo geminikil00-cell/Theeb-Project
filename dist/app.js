@@ -836,6 +836,7 @@ function openEditSubscriptionModal(subscriptionId) {
     var body = '<div class="form-group"><label>العضوية</label><select class="form-control" id="es_memb">' + membOpts + '</select></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="es_from" value="' + esc(fromVal) + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="es_to" value="' + esc(toVal) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control" id="es_fee" value="' + Number(sub.fee || 0).toFixed(2) + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="es_paid" value="' + Number(sub.paid || 0).toFixed(2) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>إجمالي الزيارات</label><input type="number" class="form-control" id="es_total_visits" value="' + Number(sub.total_visits || 0) + '" min="0" /></div><div class="form-group"><label>الزيارات المتبقية</label><input type="number" class="form-control" id="es_remaining_visits" value="' + Number(sub.remaining_visits || 0) + '" min="0" /></div></div>';
     body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="es_status"><option' + (String(sub.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(sub.status || '') === 'منتهي' ? ' selected' : '') + '>منتهي</option><option' + (String(sub.status || '') === 'مجمد' ? ' selected' : '') + '>مجمد</option></select></div>';
     openModal('تعديل الاشتراك', body, '<button class="btn-save" id="es_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
 
@@ -887,7 +888,9 @@ function openEditSubscriptionModal(subscriptionId) {
                 to: toInput.value,
                 fee: fee,
                 paid: paid,
-                status: document.getElementById('es_status').value
+                status: document.getElementById('es_status').value,
+                total_visits: Number(document.getElementById('es_total_visits').value || 0),
+                remaining_visits: Number(document.getElementById('es_remaining_visits').value || 0)
             });
         }, function () {
             showToast('تم تعديل الاشتراك بنجاح', 'success');
@@ -904,7 +907,23 @@ function openPayEmployeeSalaryModal(employeeId) {
         return;
     }
 
-    var salary = Number(emp.salary || 0);
+    var salary = Number(
+        emp.salary != null ? emp.salary
+            : (emp.monthly_salary != null ? emp.monthly_salary
+                : (emp.salary_amount != null ? emp.salary_amount : 0))
+    );
+    if (isNaN(salary)) {
+        var rawSalary = String(emp.salary != null ? emp.salary : (emp.monthly_salary != null ? emp.monthly_salary : (emp.salary_amount != null ? emp.salary_amount : ''))).trim();
+        var normalizedSalary = rawSalary
+            .replace(/\u0660/g, '0').replace(/\u0661/g, '1').replace(/\u0662/g, '2').replace(/\u0663/g, '3').replace(/\u0664/g, '4')
+            .replace(/\u0665/g, '5').replace(/\u0666/g, '6').replace(/\u0667/g, '7').replace(/\u0668/g, '8').replace(/\u0669/g, '9')
+            .replace(/\u06F0/g, '0').replace(/\u06F1/g, '1').replace(/\u06F2/g, '2').replace(/\u06F3/g, '3').replace(/\u06F4/g, '4')
+            .replace(/\u06F5/g, '5').replace(/\u06F6/g, '6').replace(/\u06F7/g, '7').replace(/\u06F8/g, '8').replace(/\u06F9/g, '9')
+            .replace(/،/g, '.')
+            .replace(/,/g, '.')
+            .replace(/[^0-9.\-]/g, '');
+        salary = Number(normalizedSalary || 0);
+    }
     if (salary <= 0) {
         showToast('لا يوجد راتب محدد لهذا الموظف', 'warning');
         return;
@@ -987,15 +1006,25 @@ function openEditSubscriberModal(sub) {
 
 function openAddExpenseModal() {
     var catOpts = ''; var cats = getFilterOptions('expenseCategory'); cats.forEach(function (c, i) { if (i > 0) catOpts += '<option>' + esc(c) + '</option>'; }); catOpts += '<option>أخرى</option>';
-    var body = '<div class="form-group"><label>اسم المصروف</label><input class="form-control" id="xf_name" /></div>';
-    body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="xf_amount" /></div><div class="form-group"><label>التاريخ</label><input type="date" class="form-control" id="xf_date" value="' + new Date().toISOString().split('T')[0] + '" /></div></div>';
-    body += '<div class="form-group"><label>الفئة</label><select class="form-control" id="xf_cat">' + catOpts + '</select></div>';
-    var footer = '<button class="btn-save" id="xf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="xf_name" /></div><div class="form-group"><label>المبلغ <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="xf_amount" min="0" step="0.01" value="0.00" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>النوع <span style="color:#ef4444">*</span></label><select class="form-control" id="xf_type"><option value="يومي">يومي</option><option value="شهري">شهري</option><option value="سنوي">سنوي</option><option value="طارئ">طارئ</option></select></div><div class="form-group"><label>الفئة</label><select class="form-control" id="xf_cat">' + catOpts + '</select></div></div>';
+    body += '<div class="form-group"><label>التاريخ <span style="color:#ef4444">*</span></label><input type="date" class="form-control" id="xf_date" value="' + new Date().toISOString().split('T')[0] + '" /></div>';
+    body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="xf_desc" rows="3"></textarea></div>';
+    var footer = '<button class="btn-save" id="xf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
     openModal('إضافة مصروف جديد', body, footer);
     document.getElementById('xf_save').onclick = function () {
         var n = document.getElementById('xf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        var amount = Number(document.getElementById('xf_amount').value || 0);
+        if (amount <= 0) { showToast('يرجى إدخال مبلغ صحيح', 'error'); return; }
         runApiAction(function () {
-            return API.addExpense({ name: n, amount: document.getElementById('xf_amount').value, date: document.getElementById('xf_date').value, category: document.getElementById('xf_cat').value });
+            return API.addExpense({
+                name: n,
+                amount: amount,
+                date: document.getElementById('xf_date').value,
+                category: document.getElementById('xf_cat').value,
+                expense_type: document.getElementById('xf_type').value,
+                description: document.getElementById('xf_desc').value
+            });
         }, function () {
             showToast('تم إضافة المصروف', 'success');
             closeModal();
@@ -1183,14 +1212,78 @@ function openEditMembershipModal(m) {
 }
 
 function openAddCheckinModal() {
-    var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '" data-name="' + esc(m.name) + '">' + esc(m.name) + '</option>'; });
+    var subOpts = '';
+    DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
+
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="cf_sub">' + subOpts + '</select></div>';
-    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb">' + membOpts + '</select></div>';
+    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div>';
     var footer = '<button class="btn-save" id="cf_save">تسجيل الدخول</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة دخول مشترك جديد', body, footer);
+
+    var subEl = document.getElementById('cf_sub');
+    var membEl = document.getElementById('cf_memb');
+    var saveBtn = document.getElementById('cf_save');
+
+    function rebuildSubscriberMemberships() {
+        var selectedSubscriberId = subEl ? String(subEl.value || '') : '';
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        var subs = DATA.subscriptions.filter(function (sub) {
+            var sid = String(sub.subscriber_id || sub.subId || '');
+            if (sid !== selectedSubscriberId) return false;
+
+            var fromDate = parseDateSafe(sub.from_date || sub.from || '');
+            var toDate = parseDateSafe(sub.to_date || sub.to || '');
+            if (fromDate && toDate) {
+                fromDate.setHours(0, 0, 0, 0);
+                toDate.setHours(0, 0, 0, 0);
+                if (today.getTime() < fromDate.getTime() || today.getTime() > toDate.getTime()) return false;
+            }
+
+            var statusText = normalizeText(sub.status || '');
+            if (statusText && statusText !== normalizeText('فعال')) return false;
+            return true;
+        });
+
+        subs.sort(function (a, b) {
+            return String(b.to_date || b.to || '').localeCompare(String(a.to_date || a.to || ''));
+        });
+
+        var seenMembership = {};
+        var opts = '';
+        subs.forEach(function (sub) {
+            var membId = String(sub.membership_id != null ? sub.membership_id : '');
+            var membName = String(sub.membership_name || '').trim();
+            var key = membId || normalizeText(membName);
+            if (!key || seenMembership[key]) return;
+            seenMembership[key] = true;
+            opts += '<option value="' + esc(membId) + '" data-name="' + esc(membName) + '">' + esc(membName || '—') + '</option>';
+        });
+
+        if (!opts) {
+            opts = '<option value="" data-name="">لا يوجد اشتراك فعال لهذا المشترك</option>';
+            membEl.innerHTML = opts;
+            membEl.disabled = true;
+            saveBtn.disabled = true;
+            return;
+        }
+
+        membEl.innerHTML = opts;
+        membEl.disabled = false;
+        saveBtn.disabled = false;
+    }
+
+    if (subEl) {
+        subEl.onchange = rebuildSubscriberMemberships;
+    }
+    rebuildSubscriberMemberships();
+
     document.getElementById('cf_save').onclick = function () {
-        var subEl = document.getElementById('cf_sub'); var membEl = document.getElementById('cf_memb');
+        if (saveBtn.disabled) {
+            showToast('لا يوجد اشتراك فعال لهذا المشترك', 'warning');
+            return;
+        }
         runApiAction(function () {
             var selectedSub = subEl.options[subEl.selectedIndex];
             var selectedMemb = membEl.options[membEl.selectedIndex];
@@ -1379,17 +1472,6 @@ function renderHome() {
     }
     html += '</tbody></table></div></div>';
 
-    html += '<div class="table-container"><div class="table-title">زيارات اليوم</div><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>وقت الزيارة</th><th>العضوية</th><th>الحالة</th></tr></thead><tbody>';
-    if (!todayVisitRows.length) {
-        html += '<tr><td colspan="5" style="padding:1rem;text-align:center;color:#999">لا توجد زيارات مسجلة اليوم</td></tr>';
-    } else {
-        todayVisitRows.forEach(function (r, i) {
-            var cls2 = i % 2 === 1 ? ' class="row-tinted"' : '';
-            html += '<tr' + cls2 + '><td>' + (i + 1) + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(String(r.date || '')) + '</td><td>' + esc(r.membership || '') + '</td><td>' + esc(r.status || '') + '</td></tr>';
-        });
-    }
-    html += '</tbody></table></div></div>';
-
     var lowVisitsRows = DATA.subscriptions.map(function (sub) {
         var remaining = Number(sub.remaining_visits != null ? sub.remaining_visits : sub.remaining_uses);
         if (isNaN(remaining) || remaining >= 5) return null;
@@ -1405,7 +1487,7 @@ function renderHome() {
         return a.remaining - b.remaining;
     }).slice(0, 12);
 
-    html += '<div class="table-container"><div class="table-title">اشتراكات الزيارات المتبقية أقل من 5</div><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>العضوية</th><th>الزيارات المتبقية</th></tr></thead><tbody>';
+    html += '<div class="table-container"><div class="table-title">اشتراكات الزيارات التي شارفت على الانتهاء</div><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>العضوية</th><th>الزيارات المتبقية</th></tr></thead><tbody>';
     if (!lowVisitsRows.length) {
         html += '<tr><td colspan="5" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات زيارات منخفضة حالياً</td></tr>';
     } else {
@@ -1505,14 +1587,16 @@ function renderSubscriberSubscriptionsPage() {
     html += '<div style="display:flex;gap:.5rem"><button class="add-new-btn" onclick="openRenewModal({ subId: \'' + esc(subscriber.id) + '\' })">إضافة اشتراك جديد</button><button class="search-btn" onclick="navigate(\'subscribers-list\')">رجوع</button></div>';
     html += '</div></div>';
 
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>العضوية</th><th>السعر</th><th>المبلغ المدفوع</th><th>من تاريخ</th><th>إلى تاريخ</th><th>الملاحظات</th><th>العمليات</th></tr></thead><tbody>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>العضوية</th><th>السعر</th><th>المبلغ المدفوع</th><th>من تاريخ</th><th>إلى تاريخ</th><th>الزيارات</th><th>العمليات</th></tr></thead><tbody>';
     if (!rows.length) {
         html += '<tr><td colspan="8" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات لهذا المشترك</td></tr>';
     } else {
         rows.forEach(function (sub, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
             var subId = esc(sub.id || '');
-            html += '<tr' + cls + ' data-type="subscription" data-id="' + subId + '"><td>' + subId + '</td><td>' + esc(sub.membership_name || '') + '</td><td>' + Number(sub.fee || 0).toFixed(2) + '</td><td>' + Number(sub.paid || 0).toFixed(2) + '</td><td>' + esc(String(sub.from_date || '').slice(0, 10)) + '</td><td>' + esc(String(sub.to_date || '').slice(0, 10)) + '</td><td>—</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscription" data-id="' + subId + '"') + '</td></tr>';
+            var hasVisits = sub.total_visits != null || sub.remaining_visits != null;
+            var visitsDisplay = hasVisits ? ((sub.total_visits != null ? Number(sub.total_visits) : 0) + ' / ' + (sub.remaining_visits != null ? Number(sub.remaining_visits) : 0)) : '—';
+            html += '<tr' + cls + ' data-type="subscription" data-id="' + subId + '"><td>' + subId + '</td><td>' + esc(sub.membership_name || '') + '</td><td>' + Number(sub.fee || 0).toFixed(2) + '</td><td>' + Number(sub.paid || 0).toFixed(2) + '</td><td>' + esc(String(sub.from_date || '').slice(0, 10)) + '</td><td>' + esc(String(sub.to_date || '').slice(0, 10)) + '</td><td>' + esc(visitsDisplay) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscription" data-id="' + subId + '"') + '</td></tr>';
         });
     }
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
@@ -1656,24 +1740,90 @@ function renderReportDebts() {
 }
 
 function renderReportSales() {
-    var expensesTotal = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
-    var salesTotal = DATA.payments.reduce(function (sum, p) {
-        return String(p.moveType || 'دائن') === 'دائن' ? sum + Number(p.amount || 0) : sum;
-    }, 0);
-    var netProfit = salesTotal - expensesTotal;
+    var pageFilters = getPageFilters();
+    var typeFilter = pageFilters.salesType || 'الكل';
+    var categoryFilter = pageFilters.expenseCategory || 'الكل';
+    var flowFilter = pageFilters.salesFlow || 'الكل';
+    var searchFilter = normalizeText(pageFilters.search || '');
+    var dateRangeFilter = String(pageFilters.dateRange || '').trim();
 
-    var html = '<h2 class="page-title">تقرير المبيعات والمصاريف</h2>';
-    html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
-    html += '<div class="filter-container">';
-    html += filterBar([{ type: 'select', placeholder: 'إختر الخيارات', optKey: 'salesType' }, { type: 'select', placeholder: 'الفئة', optKey: 'expenseCategory' }, { type: 'select', placeholder: 'إختر النوع', optKey: 'moveType' }, { type: 'date', placeholder: 'التاريخ' }]);
-    html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button><input type="text" class="filter-input" style="max-width:200px" placeholder="إبحث عن ..." /></div></div>';
-    html += '<div class="summary-row"><span class="summary-red">المبيعات : ' + salesTotal.toFixed(2) + '</span> | <span>المصاريف : ' + expensesTotal.toFixed(2) + '</span> | <span>التحسينات : 0.00</span> | <span class="summary-red">صافي الربح : ' + netProfit.toFixed(2) + '</span></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>الفئة</th><th>النوع</th><th>مصروف / قبيع</th><th>أضيف عن طريق</th><th>أضيف بتاريخ</th></tr></thead><tbody>';
-    DATA.expenses.forEach(function (r, i) {
-        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.category || '') + '</td><td>يومي</td><td>مصروف</td><td>' + esc(r.by || '') + '</td><td>' + esc(r.date || '') + '</td></tr>';
+    function parseRange(value) {
+        if (!value) return null;
+        var m = String(value).match(/(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})\s*-\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})/);
+        if (!m) return null;
+        var a = parseDateSafe(m[1]);
+        var b = parseDateSafe(m[2]);
+        if (!a || !b) return null;
+        var from = a.getTime() <= b.getTime() ? a : b;
+        var to = a.getTime() <= b.getTime() ? b : a;
+        from.setHours(0, 0, 0, 0);
+        to.setHours(23, 59, 59, 999);
+        return { from: from, to: to };
+    }
+
+    var dateRange = parseRange(dateRangeFilter);
+
+    var rows = DATA.expenses.filter(function (r) {
+        var itemType = String(r.expense_type || r.type || 'يومي');
+        var itemFlow = 'مصروف';
+        if (typeFilter && typeFilter !== 'الكل' && normalizeText(itemType) !== normalizeText(typeFilter)) return false;
+        if (categoryFilter && categoryFilter !== 'الكل' && normalizeText(r.category || '') !== normalizeText(categoryFilter)) return false;
+        if (flowFilter && flowFilter !== 'الكل' && normalizeText(itemFlow) !== normalizeText(flowFilter)) return false;
+        if (dateRange) {
+            var rowDate = parseDateSafe(r.date || r.addDate);
+            if (!rowDate) return false;
+            var rowTime = rowDate.getTime();
+            if (rowTime < dateRange.from.getTime() || rowTime > dateRange.to.getTime()) return false;
+        }
+        if (searchFilter) {
+            var hay = normalizeText((r.name || '') + ' ' + (r.category || '') + ' ' + (r.expense_type || r.type || '') + ' ' + (r.by || '') + ' ' + (r.description || ''));
+            if (hay.indexOf(searchFilter) === -1) return false;
+        }
+        return true;
     });
-    html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
+
+    var expensesTotal = rows.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+    var salesTotal = DATA.payments.reduce(function (sum, p) {
+        if (String(p.moveType || 'دائن') !== 'دائن') return sum;
+        if (dateRange) {
+            var payDate = parseDateSafe(p.date);
+            if (!payDate) return sum;
+            var payTime = payDate.getTime();
+            if (payTime < dateRange.from.getTime() || payTime > dateRange.to.getTime()) return sum;
+        }
+        return sum + Number(p.amount || 0);
+    }, 0);
+    var improvementsTotal = 0;
+    var netProfit = salesTotal - expensesTotal + improvementsTotal;
+
+    var rangeValue = dateRangeFilter || '04/30/2026 - 04/01/2026';
+    var html = '<h2 class="page-title">تقرير المبيعات والمصاريف</h2>';
+    html += '<div class="export-actions"><button class="print-btn" title="طباعة" onclick="window.print()">\uD83D\uDDA8</button><button class="excel-btn" title="Excel" onclick="exportTableCSV()">\uD83D\uDCD7</button></div>';
+    html += '<div class="filter-container">';
+    html += '<div class="filter-grid" style="grid-template-columns:1.1fr 1fr 1fr 1fr;gap:.8rem">';
+    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(rangeValue) + '" />';
+    html += '<select class="filter-select" data-filter="salesType"><option value="الكل">إختر النوع</option><option value="يومي"' + (normalizeText(typeFilter) === normalizeText('يومي') ? ' selected' : '') + '>يومي</option><option value="شهري"' + (normalizeText(typeFilter) === normalizeText('شهري') ? ' selected' : '') + '>شهري</option><option value="سنوي"' + (normalizeText(typeFilter) === normalizeText('سنوي') ? ' selected' : '') + '>سنوي</option></select>';
+    html += '<select class="filter-select" data-filter="expenseCategory"><option value="الكل">الفئة</option>';
+    getFilterOptions('expenseCategory').forEach(function (cat, i) {
+        if (i === 0) return;
+        html += '<option value="' + esc(cat) + '"' + (normalizeText(categoryFilter) === normalizeText(cat) ? ' selected' : '') + '>' + esc(cat) + '</option>';
+    });
+    html += '</select>';
+    html += '<select class="filter-select" data-filter="salesFlow"><option value="الكل">Select Some Options</option><option value="مصروف"' + (normalizeText(flowFilter) === normalizeText('مصروف') ? ' selected' : '') + '>مصروف</option><option value="مبيع"' + (normalizeText(flowFilter) === normalizeText('مبيع') ? ' selected' : '') + '>مبيع</option><option value="تحسين"' + (normalizeText(flowFilter) === normalizeText('تحسين') ? ' selected' : '') + '>تحسين</option></select>';
+    html += '</div>';
+    html += '<div class="filter-actions" style="justify-content:flex-end;gap:.8rem;margin-top:.8rem"><button class="search-btn" onclick="handleFilter()">بحث</button><input type="text" class="filter-input" data-filter="search" style="max-width:280px" placeholder="إبحث عن ..." value="' + esc(pageFilters.search || '') + '" /></div>';
+    html += '</div>';
+    html += '<div class="summary-row"><span style="color:#f59e0b;font-weight:700">المبيعات : ' + salesTotal.toFixed(2) + '</span> | <span style="font-weight:700">المصاريف : ' + expensesTotal.toFixed(2) + '</span> | <span style="color:#22c55e;font-weight:700">التحسينات : ' + improvementsTotal.toFixed(2) + '</span> | <span style="color:#ef4444;font-weight:700">صافي الربح : ' + netProfit.toFixed(2) + '</span></div>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>الفئة</th><th>النوع</th><th>مصروف / مبيع</th><th>أضيف عن طريق</th><th>أضيف بتاريخ</th></tr></thead><tbody>';
+    if (!rows.length) {
+        html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد بيانات مطابقة</td></tr>';
+    } else {
+        rows.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.category || '') + '</td><td>' + esc(r.expense_type || r.type || 'يومي') + '</td><td>مصروف</td><td>' + esc(r.by || '') + '</td><td>' + esc(r.date || '') + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
 
@@ -2381,19 +2531,30 @@ function renderCharts(page) {
     var colors = ['rgba(244,63,94,0.82)', 'rgba(37,99,235,0.82)', 'rgba(234,179,8,0.86)', 'rgba(14,165,233,0.82)', 'rgba(99,102,241,0.86)', 'rgba(249,115,22,0.86)', 'rgba(202,138,4,0.88)', 'rgba(29,78,216,0.84)', 'rgba(225,29,72,0.82)', 'rgba(8,145,178,0.84)', 'rgba(124,58,237,0.86)', 'rgba(217,119,6,0.88)'];
 
     function monthIndexFromDate(v) {
+        if (!v) return -1;
+        var dateStr = String(v).trim();
+        var ymdMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (ymdMatch) {
+            var monthNum = Number(ymdMatch[2]);
+            if (monthNum >= 1 && monthNum <= 12) return monthNum - 1;
+        }
         var d = parseDateSafe(v);
-        return d ? d.getMonth() : -1;
+        if (!d || isNaN(d.getTime())) return -1;
+        return d.getMonth();
     }
 
     function buildMonthTotals(rows, dateFields) {
         var totals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         rows.forEach(function (row) {
             var idx = -1;
+            if (!row) return;
             for (var i = 0; i < dateFields.length; i++) {
-                idx = monthIndexFromDate(row[dateFields[i]]);
+                var fieldVal = row[dateFields[i]];
+                if (!fieldVal) continue;
+                idx = monthIndexFromDate(fieldVal);
                 if (idx !== -1) break;
             }
-            if (idx !== -1) totals[idx] += 1;
+            if (idx !== -1 && idx >= 0 && idx < 12) totals[idx] += 1;
         });
         return totals;
     }
@@ -2559,7 +2720,7 @@ function handleActionClick(btn) {
                 });
             }
         }
-        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': e.by || '—' }); }
+        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': e.by || '—' }); }
         else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—', 'أضيف بواسطة': emp.by || '—' }); }
         else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months, 'أضيف بواسطة': m.by || '—' }); }
         else if (type === 'subscription') {
@@ -2609,11 +2770,11 @@ function handleActionClick(btn) {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
             body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
-            body += '<div class="form-row"><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div></div>';
+            body += '<div class="form-row"><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div><div class="form-group"><label>الراتب الشهري</label><input type="number" class="form-control" id="eef_salary" min="0" step="0.01" value="' + Number(emp.salary || emp.monthly_salary || emp.salary_amount || 0) + '" /></div></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
             document.getElementById('eef_save').onclick = function () {
                 runApiAction(function () {
-                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, job_title: document.getElementById('eef_job').value });
+                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, job_title: document.getElementById('eef_job').value, salary: document.getElementById('eef_salary').value });
                 }, function () {
                     showToast('تم التعديل', 'success');
                     closeModal();

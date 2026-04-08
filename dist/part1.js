@@ -836,6 +836,7 @@ function openEditSubscriptionModal(subscriptionId) {
     var body = '<div class="form-group"><label>العضوية</label><select class="form-control" id="es_memb">' + membOpts + '</select></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="es_from" value="' + esc(fromVal) + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="es_to" value="' + esc(toVal) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control" id="es_fee" value="' + Number(sub.fee || 0).toFixed(2) + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="es_paid" value="' + Number(sub.paid || 0).toFixed(2) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>إجمالي الزيارات</label><input type="number" class="form-control" id="es_total_visits" value="' + Number(sub.total_visits || 0) + '" min="0" /></div><div class="form-group"><label>الزيارات المتبقية</label><input type="number" class="form-control" id="es_remaining_visits" value="' + Number(sub.remaining_visits || 0) + '" min="0" /></div></div>';
     body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="es_status"><option' + (String(sub.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(sub.status || '') === 'منتهي' ? ' selected' : '') + '>منتهي</option><option' + (String(sub.status || '') === 'مجمد' ? ' selected' : '') + '>مجمد</option></select></div>';
     openModal('تعديل الاشتراك', body, '<button class="btn-save" id="es_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
 
@@ -887,7 +888,9 @@ function openEditSubscriptionModal(subscriptionId) {
                 to: toInput.value,
                 fee: fee,
                 paid: paid,
-                status: document.getElementById('es_status').value
+                status: document.getElementById('es_status').value,
+                total_visits: Number(document.getElementById('es_total_visits').value || 0),
+                remaining_visits: Number(document.getElementById('es_remaining_visits').value || 0)
             });
         }, function () {
             showToast('تم تعديل الاشتراك بنجاح', 'success');
@@ -904,7 +907,23 @@ function openPayEmployeeSalaryModal(employeeId) {
         return;
     }
 
-    var salary = Number(emp.salary || 0);
+    var salary = Number(
+        emp.salary != null ? emp.salary
+            : (emp.monthly_salary != null ? emp.monthly_salary
+                : (emp.salary_amount != null ? emp.salary_amount : 0))
+    );
+    if (isNaN(salary)) {
+        var rawSalary = String(emp.salary != null ? emp.salary : (emp.monthly_salary != null ? emp.monthly_salary : (emp.salary_amount != null ? emp.salary_amount : ''))).trim();
+        var normalizedSalary = rawSalary
+            .replace(/\u0660/g, '0').replace(/\u0661/g, '1').replace(/\u0662/g, '2').replace(/\u0663/g, '3').replace(/\u0664/g, '4')
+            .replace(/\u0665/g, '5').replace(/\u0666/g, '6').replace(/\u0667/g, '7').replace(/\u0668/g, '8').replace(/\u0669/g, '9')
+            .replace(/\u06F0/g, '0').replace(/\u06F1/g, '1').replace(/\u06F2/g, '2').replace(/\u06F3/g, '3').replace(/\u06F4/g, '4')
+            .replace(/\u06F5/g, '5').replace(/\u06F6/g, '6').replace(/\u06F7/g, '7').replace(/\u06F8/g, '8').replace(/\u06F9/g, '9')
+            .replace(/،/g, '.')
+            .replace(/,/g, '.')
+            .replace(/[^0-9.\-]/g, '');
+        salary = Number(normalizedSalary || 0);
+    }
     if (salary <= 0) {
         showToast('لا يوجد راتب محدد لهذا الموظف', 'warning');
         return;
@@ -987,15 +1006,25 @@ function openEditSubscriberModal(sub) {
 
 function openAddExpenseModal() {
     var catOpts = ''; var cats = getFilterOptions('expenseCategory'); cats.forEach(function (c, i) { if (i > 0) catOpts += '<option>' + esc(c) + '</option>'; }); catOpts += '<option>أخرى</option>';
-    var body = '<div class="form-group"><label>اسم المصروف</label><input class="form-control" id="xf_name" /></div>';
-    body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="xf_amount" /></div><div class="form-group"><label>التاريخ</label><input type="date" class="form-control" id="xf_date" value="' + new Date().toISOString().split('T')[0] + '" /></div></div>';
-    body += '<div class="form-group"><label>الفئة</label><select class="form-control" id="xf_cat">' + catOpts + '</select></div>';
-    var footer = '<button class="btn-save" id="xf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="xf_name" /></div><div class="form-group"><label>المبلغ <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="xf_amount" min="0" step="0.01" value="0.00" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>النوع <span style="color:#ef4444">*</span></label><select class="form-control" id="xf_type"><option value="يومي">يومي</option><option value="شهري">شهري</option><option value="سنوي">سنوي</option><option value="طارئ">طارئ</option></select></div><div class="form-group"><label>الفئة</label><select class="form-control" id="xf_cat">' + catOpts + '</select></div></div>';
+    body += '<div class="form-group"><label>التاريخ <span style="color:#ef4444">*</span></label><input type="date" class="form-control" id="xf_date" value="' + new Date().toISOString().split('T')[0] + '" /></div>';
+    body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="xf_desc" rows="3"></textarea></div>';
+    var footer = '<button class="btn-save" id="xf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
     openModal('إضافة مصروف جديد', body, footer);
     document.getElementById('xf_save').onclick = function () {
         var n = document.getElementById('xf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        var amount = Number(document.getElementById('xf_amount').value || 0);
+        if (amount <= 0) { showToast('يرجى إدخال مبلغ صحيح', 'error'); return; }
         runApiAction(function () {
-            return API.addExpense({ name: n, amount: document.getElementById('xf_amount').value, date: document.getElementById('xf_date').value, category: document.getElementById('xf_cat').value });
+            return API.addExpense({
+                name: n,
+                amount: amount,
+                date: document.getElementById('xf_date').value,
+                category: document.getElementById('xf_cat').value,
+                expense_type: document.getElementById('xf_type').value,
+                description: document.getElementById('xf_desc').value
+            });
         }, function () {
             showToast('تم إضافة المصروف', 'success');
             closeModal();
@@ -1183,14 +1212,78 @@ function openEditMembershipModal(m) {
 }
 
 function openAddCheckinModal() {
-    var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '" data-name="' + esc(m.name) + '">' + esc(m.name) + '</option>'; });
+    var subOpts = '';
+    DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
+
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="cf_sub">' + subOpts + '</select></div>';
-    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb">' + membOpts + '</select></div>';
+    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div>';
     var footer = '<button class="btn-save" id="cf_save">تسجيل الدخول</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة دخول مشترك جديد', body, footer);
+
+    var subEl = document.getElementById('cf_sub');
+    var membEl = document.getElementById('cf_memb');
+    var saveBtn = document.getElementById('cf_save');
+
+    function rebuildSubscriberMemberships() {
+        var selectedSubscriberId = subEl ? String(subEl.value || '') : '';
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        var subs = DATA.subscriptions.filter(function (sub) {
+            var sid = String(sub.subscriber_id || sub.subId || '');
+            if (sid !== selectedSubscriberId) return false;
+
+            var fromDate = parseDateSafe(sub.from_date || sub.from || '');
+            var toDate = parseDateSafe(sub.to_date || sub.to || '');
+            if (fromDate && toDate) {
+                fromDate.setHours(0, 0, 0, 0);
+                toDate.setHours(0, 0, 0, 0);
+                if (today.getTime() < fromDate.getTime() || today.getTime() > toDate.getTime()) return false;
+            }
+
+            var statusText = normalizeText(sub.status || '');
+            if (statusText && statusText !== normalizeText('فعال')) return false;
+            return true;
+        });
+
+        subs.sort(function (a, b) {
+            return String(b.to_date || b.to || '').localeCompare(String(a.to_date || a.to || ''));
+        });
+
+        var seenMembership = {};
+        var opts = '';
+        subs.forEach(function (sub) {
+            var membId = String(sub.membership_id != null ? sub.membership_id : '');
+            var membName = String(sub.membership_name || '').trim();
+            var key = membId || normalizeText(membName);
+            if (!key || seenMembership[key]) return;
+            seenMembership[key] = true;
+            opts += '<option value="' + esc(membId) + '" data-name="' + esc(membName) + '">' + esc(membName || '—') + '</option>';
+        });
+
+        if (!opts) {
+            opts = '<option value="" data-name="">لا يوجد اشتراك فعال لهذا المشترك</option>';
+            membEl.innerHTML = opts;
+            membEl.disabled = true;
+            saveBtn.disabled = true;
+            return;
+        }
+
+        membEl.innerHTML = opts;
+        membEl.disabled = false;
+        saveBtn.disabled = false;
+    }
+
+    if (subEl) {
+        subEl.onchange = rebuildSubscriberMemberships;
+    }
+    rebuildSubscriberMemberships();
+
     document.getElementById('cf_save').onclick = function () {
-        var subEl = document.getElementById('cf_sub'); var membEl = document.getElementById('cf_memb');
+        if (saveBtn.disabled) {
+            showToast('لا يوجد اشتراك فعال لهذا المشترك', 'warning');
+            return;
+        }
         runApiAction(function () {
             var selectedSub = subEl.options[subEl.selectedIndex];
             var selectedMemb = membEl.options[membEl.selectedIndex];
