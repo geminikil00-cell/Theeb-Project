@@ -1072,6 +1072,27 @@ var API = {
                 return { success: true };
             });
     },
+    updateCheckin: function (id, data) {
+        if (id == null || id === '') {
+            return Promise.reject(new Error('معرّف الدخول غير صالح.'));
+        }
+
+        var payload = {
+            name: String(data && data.name || ''),
+            date: String(data && data.date || ''),
+            subDate: String(data && data.subDate || ''),
+            membership: String(data && data.membership || ''),
+            status: String(data && data.status || 'فعال')
+        };
+
+        return supabaseRequest('PATCH', SUPABASE.tables.checkins, '&id=eq.' + encodeURIComponent(id), payload, { returnRows: true })
+            .then(function (rows) {
+                var saved = normalizeRows(rows)[0] || payload;
+                var idx = DATA.checkins.findIndex(function (c) { return String(c.id) === String(id); });
+                if (idx !== -1) DATA.checkins[idx] = Object.assign({}, DATA.checkins[idx], saved);
+                return saved;
+            });
+    },
 
     getMemberships: function () {
         return supabaseRequest('GET', SUPABASE.tables.memberships, '', null, { returnRows: false })

@@ -32,15 +32,15 @@ function renderHome() {
     }, 0);
 
     var html = '<h2 class="page-title">الصفحة الرئيسية</h2><div class="stats-grid">';
-    html += '<div class="stat-card stat-green"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
-    html += '<div class="stat-card stat-yellow"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
-    html += '<div class="stat-card" style="background:#F87171"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
-    html += '<div class="stat-card" style="background:#1E1E1E"><div class="stat-info"><div class="stat-value">' + totalEmployees + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
+    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
+    html += '<div class="stat-card" style="background:#F87171;cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card" style="background:#1E1E1E;cursor:pointer" onclick="navigate(\'employees\')"><div class="stat-info"><div class="stat-value">' + totalEmployees + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👤</div></div>';
     html += '</div><div class="stats-grid">';
-    html += '<div class="stat-card stat-yellow"><div class="stat-info"><div class="stat-value">' + budget.toFixed(2) + '</div><div class="stat-label">الميزانية</div></div><div class="stat-icon">⚖</div></div>';
-    html += '<div class="stat-card stat-green"><div class="stat-info"><div class="stat-value">' + expensesTotal.toFixed(2) + '</div><div class="stat-label">المصاريف</div></div><div class="stat-icon">ⓘ</div></div>';
-    html += '<div class="stat-card stat-teal"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
-    html += '<div class="stat-card stat-orange"><div class="stat-info"><div class="stat-value">' + debtsTotal.toFixed(2) + '</div><div class="stat-label">ديون المشتركين</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-budget\')"><div class="stat-info"><div class="stat-value">' + budget.toFixed(2) + '</div><div class="stat-label">الميزانية</div></div><div class="stat-icon">⚖</div></div>';
+    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'expenses\')"><div class="stat-info"><div class="stat-value">' + expensesTotal.toFixed(2) + '</div><div class="stat-label">المصاريف</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-teal" style="cursor:pointer" onclick="navigate(\'subscribers-checkin\')"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
+    html += '<div class="stat-card stat-orange" style="cursor:pointer" onclick="navigate(\'report-debts\')"><div class="stat-info"><div class="stat-value">' + debtsTotal.toFixed(2) + '</div><div class="stat-label">ديون المشتركين</div></div><div class="stat-icon">ⓘ</div></div>';
     html += '</div>';
 
     var todayObj = new Date();

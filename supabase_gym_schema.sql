@@ -100,7 +100,7 @@ create table if not exists public.payments (
   subId bigint,
   name text,
   source text,
-  desc text,
+  "desc" text,
   amount numeric default 0,
   type text,
   bank text,

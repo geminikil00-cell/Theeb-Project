@@ -1301,6 +1301,115 @@ function openAddCheckinModal() {
     };
 }
 
+function openEditCheckinModal(checkinId) {
+    var checkin = DATA.checkins.find(function (c) { return String(c.id) === String(checkinId); });
+    if (!checkin) {
+        showToast('تعذر العثور على سجل الدخول', 'error');
+        return;
+    }
+
+    var subOpts = '';
+    DATA.subscribers.forEach(function (s) {
+        subOpts += '<option value="' + s.id + '"' + (normalizeText(s.name || '') === normalizeText(checkin.name || '') ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+    });
+
+    var checkinDate = parseDateSafe(checkin.date);
+    var dateValue = checkinDate ? toYmd(checkinDate) : toYmd(new Date());
+    var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="ecf_sub">' + subOpts + '</select></div>';
+    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="ecf_memb"></select></div>';
+    body += '<div class="form-row"><div class="form-group"><label>تاريخ الدخول</label><input type="date" class="form-control" id="ecf_date" value="' + esc(dateValue) + '" /></div><div class="form-group"><label>الحالة</label><select class="form-control" id="ecf_status"><option' + (String(checkin.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(checkin.status || '') === 'غير فعال' ? ' selected' : '') + '>غير فعال</option></select></div></div>';
+
+    openModal('تعديل دخول مشترك', body, '<button class="btn-save" id="ecf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+
+    var subEl = document.getElementById('ecf_sub');
+    var membEl = document.getElementById('ecf_memb');
+    var saveBtn = document.getElementById('ecf_save');
+
+    function rebuildMemberships() {
+        var selectedSubscriberId = String(subEl.value || '');
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+        var opts = '';
+        var seen = {};
+
+        DATA.subscriptions.filter(function (sub) {
+            var sid = String(sub.subscriber_id || sub.subId || '');
+            if (sid !== selectedSubscriberId) return false;
+            var fromDate = parseDateSafe(sub.from_date || sub.from || '');
+            var toDate = parseDateSafe(sub.to_date || sub.to || '');
+            if (fromDate && toDate) {
+                fromDate.setHours(0, 0, 0, 0);
+                toDate.setHours(0, 0, 0, 0);
+                if (today.getTime() < fromDate.getTime() || today.getTime() > toDate.getTime()) return false;
+            }
+            var statusText = normalizeText(sub.status || '');
+            if (statusText && statusText !== normalizeText('فعال')) return false;
+            return true;
+        }).sort(function (a, b) {
+            return String(b.to_date || b.to || '').localeCompare(String(a.to_date || a.to || ''));
+        }).forEach(function (sub) {
+            var membId = String(sub.membership_id != null ? sub.membership_id : '');
+            var membName = String(sub.membership_name || '').trim();
+            var key = membId || normalizeText(membName);
+            if (!key || seen[key]) return;
+            seen[key] = true;
+            var selected = normalizeText(membName) === normalizeText(checkin.membership || '') ? ' selected' : '';
+            opts += '<option value="' + esc(membId) + '" data-name="' + esc(membName) + '"' + selected + '>' + esc(membName || '—') + '</option>';
+        });
+
+        if (!opts) {
+            opts = '<option value="" data-name="">لا يوجد اشتراك فعال لهذا المشترك</option>';
+            membEl.innerHTML = opts;
+            membEl.disabled = true;
+            saveBtn.disabled = true;
+            return;
+        }
+
+        membEl.innerHTML = opts;
+        membEl.disabled = false;
+        saveBtn.disabled = false;
+    }
+
+    subEl.onchange = rebuildMemberships;
+    rebuildMemberships();
+
+    saveBtn.onclick = function () {
+        if (saveBtn.disabled) {
+            showToast('لا يوجد اشتراك فعال لهذا المشترك', 'warning');
+            return;
+        }
+
+        runApiAction(function () {
+            var selectedSub = subEl.options[subEl.selectedIndex];
+            var selectedMemb = membEl.options[membEl.selectedIndex];
+            var selectedName = selectedSub ? String(selectedSub.text || '') : '';
+            var membershipName = selectedMemb ? String(selectedMemb.dataset.name || selectedMemb.text || '') : '';
+            var selectedSubscriberId = selectedSub ? String(selectedSub.value || '') : '';
+            var matched = DATA.subscriptions.filter(function (sub) {
+                return String(sub.subscriber_id || sub.subId || '') === selectedSubscriberId
+                    && normalizeText(sub.membership_name || '') === normalizeText(membershipName);
+            }).sort(function (a, b) {
+                return String(b.to_date || b.to || '').localeCompare(String(a.to_date || a.to || ''));
+            })[0] || null;
+            var subDateText = matched
+                ? ('(' + String(matched.from_date || matched.from || '').slice(0, 10) + ' - ' + String(matched.to_date || matched.to || '').slice(0, 10) + ')')
+                : String(checkin.subDate || '');
+
+            return API.updateCheckin(checkinId, {
+                name: selectedName,
+                membership: membershipName,
+                date: document.getElementById('ecf_date').value,
+                status: document.getElementById('ecf_status').value,
+                subDate: subDateText
+            });
+        }, function () {
+            showToast('تم تعديل سجل الدخول', 'success');
+            closeModal();
+            navigate(state.currentPage);
+        });
+    };
+}
+
 function openAddRoleModal() {
     var body = '<div class="form-group"><label>اسم الدور</label><input class="form-control" id="rlf_name" /></div>';
     body += '<div class="form-group"><label>الوصف</label><input class="form-control" id="rlf_desc" /></div>';
@@ -1419,15 +1528,15 @@ function renderHome() {
     }, 0);
 
     var html = '<h2 class="page-title">الصفحة الرئيسية</h2><div class="stats-grid">';
-    html += '<div class="stat-card stat-green"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
-    html += '<div class="stat-card stat-yellow"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
-    html += '<div class="stat-card" style="background:#F87171"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
-    html += '<div class="stat-card" style="background:#1E1E1E"><div class="stat-info"><div class="stat-value">' + totalEmployees + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
+    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
+    html += '<div class="stat-card" style="background:#F87171;cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card" style="background:#1E1E1E;cursor:pointer" onclick="navigate(\'employees\')"><div class="stat-info"><div class="stat-value">' + totalEmployees + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👤</div></div>';
     html += '</div><div class="stats-grid">';
-    html += '<div class="stat-card stat-yellow"><div class="stat-info"><div class="stat-value">' + budget.toFixed(2) + '</div><div class="stat-label">الميزانية</div></div><div class="stat-icon">⚖</div></div>';
-    html += '<div class="stat-card stat-green"><div class="stat-info"><div class="stat-value">' + expensesTotal.toFixed(2) + '</div><div class="stat-label">المصاريف</div></div><div class="stat-icon">ⓘ</div></div>';
-    html += '<div class="stat-card stat-teal"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
-    html += '<div class="stat-card stat-orange"><div class="stat-info"><div class="stat-value">' + debtsTotal.toFixed(2) + '</div><div class="stat-label">ديون المشتركين</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-budget\')"><div class="stat-info"><div class="stat-value">' + budget.toFixed(2) + '</div><div class="stat-label">الميزانية</div></div><div class="stat-icon">⚖</div></div>';
+    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'expenses\')"><div class="stat-info"><div class="stat-value">' + expensesTotal.toFixed(2) + '</div><div class="stat-label">المصاريف</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-teal" style="cursor:pointer" onclick="navigate(\'subscribers-checkin\')"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
+    html += '<div class="stat-card stat-orange" style="cursor:pointer" onclick="navigate(\'report-debts\')"><div class="stat-info"><div class="stat-value">' + debtsTotal.toFixed(2) + '</div><div class="stat-label">ديون المشتركين</div></div><div class="stat-icon">ⓘ</div></div>';
     html += '</div>';
 
     var todayObj = new Date();
@@ -2608,7 +2717,7 @@ function renderCharts(page) {
             DATA.expenses.forEach(function (e) {
                 if (monthIndexFromDate(e.date || e.addDate) === idx) monthExpense += Number(e.amount || 0);
             });
-            return monthIncome - monthExpense;
+            return Math.max(monthIncome - monthExpense, 0);
         });
 
         var pe = document.getElementById('pieChart');
@@ -2756,6 +2865,9 @@ function handleActionClick(btn) {
     }
     else if (action === 'edit') {
         if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openEditSubscriberModal(s); }
+        else if (type === 'checkin') {
+            openEditCheckinModal(id);
+        }
         else if (type === 'debt') {
             openEditDebtModal(id);
         }

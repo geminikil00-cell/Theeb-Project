@@ -484,7 +484,7 @@ function renderCharts(page) {
             DATA.expenses.forEach(function (e) {
                 if (monthIndexFromDate(e.date || e.addDate) === idx) monthExpense += Number(e.amount || 0);
             });
-            return monthIncome - monthExpense;
+            return Math.max(monthIncome - monthExpense, 0);
         });
 
         var pe = document.getElementById('pieChart');
@@ -632,6 +632,9 @@ function handleActionClick(btn) {
     }
     else if (action === 'edit') {
         if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openEditSubscriberModal(s); }
+        else if (type === 'checkin') {
+            openEditCheckinModal(id);
+        }
         else if (type === 'debt') {
             openEditDebtModal(id);
         }
