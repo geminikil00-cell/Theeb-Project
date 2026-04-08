@@ -134,7 +134,7 @@ function normalizeRows(rows) {
 }
 
 function normalizeEmployeeRow(row) {
-    var out = Object.assign({}, row || {});
+    var out = normalizeAuditFields(row);
     if ((out.salary == null || String(out.salary).trim() === '') && out.monthly_salary != null) {
         out.salary = out.monthly_salary;
     }
@@ -150,6 +150,19 @@ function normalizeEmployeeRow(row) {
     if ((out.lastLogin == null || String(out.lastLogin).trim() === '') && out.last_login != null) {
         out.lastLogin = out.last_login;
     }
+    return out;
+}
+
+function normalizeAuditFields(row) {
+    var out = Object.assign({}, row || {});
+    var auditBy = String(out.by || out.added_by || out.created_by || out.createdBy || '').trim();
+    if (auditBy) {
+        if (!String(out.by || '').trim()) out.by = auditBy;
+        if (!String(out.added_by || '').trim()) out.added_by = auditBy;
+        if (!String(out.created_by || '').trim()) out.created_by = auditBy;
+    }
+    if (!String(out.created_at || '').trim() && String(out.createdAt || '').trim()) out.created_at = out.createdAt;
+    if (!String(out.createdAt || '').trim() && String(out.created_at || '').trim()) out.createdAt = out.created_at;
     return out;
 }
 
@@ -610,7 +623,7 @@ function todayDateOnly() {
 }
 
 function normalizeSubscriberRow(row) {
-    var out = Object.assign({}, row || {});
+    var out = normalizeAuditFields(row);
     if (!out.birthDate && out.birth_date) out.birthDate = out.birth_date;
     if (!out.birthDate && out.birthdate) out.birthDate = out.birthdate;
     if (!out.birthDate && out.date_of_birth) out.birthDate = out.date_of_birth;
@@ -711,13 +724,20 @@ function toNumberLoose(v) {
 }
 
 function getAuditActorLabel() {
-    if (!state || !state.currentUser) return 'System (system)';
+    var now = new Date();
+    var stamp = now.getFullYear() + '-'
+        + String(now.getMonth() + 1).padStart(2, '0') + '-'
+        + String(now.getDate()).padStart(2, '0') + ' '
+        + String(now.getHours()).padStart(2, '0') + ':'
+        + String(now.getMinutes()).padStart(2, '0') + ':'
+        + String(now.getSeconds()).padStart(2, '0');
+    if (!state || !state.currentUser) return 'System (system) @ ' + stamp;
     var userName = String(state.currentUser.name || '').trim();
     var userEmail = String(state.currentUser.email || '').trim().toLowerCase();
-    if (userName && userEmail) return userName + ' (' + userEmail + ')';
-    if (userEmail) return userEmail + ' (' + userEmail + ')';
-    if (userName) return userName + ' (system)';
-    return 'System (system)';
+    if (userName && userEmail) return userName + ' (' + userEmail + ') @ ' + stamp;
+    if (userEmail) return userEmail + ' @ ' + stamp;
+    if (userName) return userName + ' (system) @ ' + stamp;
+    return 'System (system) @ ' + stamp;
 }
 
 function patchWithColumnFallback(table, query, record, fallbackColumns, options) {
@@ -990,6 +1010,7 @@ var API = {
             });
     },
     addSubscriber: function (data) {
+        var auditLabel = getAuditActorLabel();
         var phone = String(data.phone || '').trim();
         if (!/^07\d{8}$/.test(phone)) {
             return Promise.reject(new Error('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX'));
@@ -1010,7 +1031,10 @@ var API = {
             responsible_employee: data.responsible_employee || data.employee || '',
             occupation: data.occupation || data.job || '',
             national_id: data.national_id || data.nationalId || '',
-            by: getAuditActorLabel(),
+            by: auditLabel,
+            added_by: auditLabel,
+            created_by: auditLabel,
+            created_at: new Date().toISOString(),
             status: data.status || 'فعال',
             date: data.date || new Date().toISOString().split('T')[0],
             subs: 1
@@ -1025,7 +1049,7 @@ var API = {
         var dates = resolveSubscriptionDates(data.from, data.to, membership);
         var amounts = resolveSubscriptionAmounts(data, membership);
 
-        return insertWithColumnFallback(SUPABASE.tables.subscribers, rec, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'by', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.subscribers, rec, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'by', 'added_by', 'created_by', 'created_at', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
             .then(function (rows) {
             var saved = normalizeSubscriberRow(normalizeRows(rows)[0] || rec);
                 var fromDate = formatYmd(dates.fromDate);
@@ -1040,7 +1064,10 @@ var API = {
                     fee: amounts.fee,
                     paid: amounts.paid,
                     status: 'فعال',
-                    by: getAuditActorLabel()
+                    by: auditLabel,
+                    added_by: auditLabel,
+                    created_by: auditLabel,
+                    created_at: new Date().toISOString()
                 };
 
                 var allowsVisits = membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1);
@@ -1055,7 +1082,7 @@ var API = {
                     subscriptionRec.used_visits = null;
                 }
 
-                return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
+                return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'added_by', 'created_by', 'created_at', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
                     .then(function () {
                         if (amounts.paid > 0) {
                             var payRec = {
@@ -1107,11 +1134,12 @@ var API = {
     getCheckins: function (filters) {
         return supabaseRequest('GET', SUPABASE.tables.checkins, toQuery(filters), null, { returnRows: false })
             .then(function (rows) {
-                DATA.checkins = normalizeRows(rows);
+                DATA.checkins = normalizeRows(rows).map(normalizeAuditFields);
                 return DATA.checkins;
             });
     },
     addCheckin: function (data) {
+        var auditLabel = getAuditActorLabel();
         var subscriberId = Number(data && data.subId || 0);
         var membership = getMembershipByAny(data && data.membId, data && data.membership);
         var today = todayDateOnly();
@@ -1184,12 +1212,15 @@ var API = {
             membership: data.membership || '',
             status: 'فعال',
             exit_date: String(data.exit_date || ''),
-            by: getAuditActorLabel()
+            by: auditLabel,
+            added_by: auditLabel,
+            created_by: auditLabel,
+            created_at: new Date().toISOString()
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.checkins, rec, ['by', 'exit_date'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.checkins, rec, ['by', 'added_by', 'created_by', 'created_at', 'exit_date'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || rec;
+                var saved = normalizeAuditFields(normalizeRows(rows)[0] || rec);
                 DATA.checkins.unshift(saved);
                 if (!trackableSub) return saved;
 
@@ -1254,11 +1285,12 @@ var API = {
     getMemberships: function () {
         return supabaseRequest('GET', SUPABASE.tables.memberships, '', null, { returnRows: false })
             .then(function (rows) {
-                DATA.membershipTypes = normalizeRows(rows);
+                DATA.membershipTypes = normalizeRows(rows).map(normalizeAuditFields);
                 return DATA.membershipTypes;
             });
     },
     addMembership: function (data) {
+        var auditLabel = getAuditActorLabel();
         var rec = {
             name: data.name,
             price: parseFloat(data.price || 0),
@@ -1276,12 +1308,15 @@ var API = {
             from: data.from || new Date().toISOString().split('T')[0],
             to: data.to || '2030-12-31',
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
-            by: getAuditActorLabel()
+            by: auditLabel,
+            added_by: auditLabel,
+            created_by: auditLabel,
+            created_at: new Date().toISOString()
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.memberships, rec, ['by', 'allow_visits', 'visits_count', 'converted_price', 'description', 'show_for_users'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.memberships, rec, ['by', 'added_by', 'created_by', 'created_at', 'allow_visits', 'visits_count', 'converted_price', 'description', 'show_for_users'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || rec;
+                var saved = normalizeAuditFields(normalizeRows(rows)[0] || rec);
                 DATA.membershipTypes.unshift(saved);
                 return saved;
             });
@@ -1307,11 +1342,12 @@ var API = {
     getExpenses: function () {
         return supabaseRequest('GET', SUPABASE.tables.expenses, '', null, { returnRows: false })
             .then(function (rows) {
-                DATA.expenses = normalizeRows(rows);
+                DATA.expenses = normalizeRows(rows).map(normalizeAuditFields);
                 return DATA.expenses;
             });
     },
     addExpense: function (data) {
+        var auditLabel = getAuditActorLabel();
         var rec = {
             name: data.name,
             amount: parseFloat(data.amount || 0),
@@ -1319,13 +1355,16 @@ var API = {
             category: data.category || '',
             expense_type: data.expense_type || data.type || 'يومي',
             description: data.description || data.desc || '',
-            by: getAuditActorLabel(),
+            by: auditLabel,
+            added_by: auditLabel,
+            created_by: auditLabel,
+            created_at: new Date().toISOString(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'expense_type', 'description'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'added_by', 'created_by', 'created_at', 'expense_type', 'description'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || rec;
+                var saved = normalizeAuditFields(normalizeRows(rows)[0] || rec);
                 DATA.expenses.unshift(saved);
                 return saved;
             });
@@ -1364,6 +1403,7 @@ var API = {
             });
     },
     addEmployee: function (data) {
+        var auditLabel = getAuditActorLabel();
         var salaryValue = toNumberLoose(data.salary);
         var rec = {
             name: data.name,
@@ -1375,12 +1415,15 @@ var API = {
             salary: salaryValue,
             monthly_salary: salaryValue,
             salary_amount: salaryValue,
-            by: getAuditActorLabel(),
+            by: auditLabel,
+            added_by: auditLabel,
+            created_by: auditLabel,
+            created_at: new Date().toISOString(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.employees, rec, ['salary', 'monthly_salary', 'salary_amount', 'by'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.employees, rec, ['salary', 'monthly_salary', 'salary_amount', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeEmployeeRow(normalizeRows(rows)[0] || rec);
                 DATA.employees.unshift(saved);
@@ -1420,7 +1463,7 @@ var API = {
     getPayments: function (filters) {
         return supabaseRequest('GET', SUPABASE.tables.payments, toQuery(filters), null, { returnRows: false })
             .then(function (rows) {
-                DATA.payments = normalizeRows(rows);
+                DATA.payments = normalizeRows(rows).map(normalizeAuditFields);
                 return DATA.payments;
             });
     },
@@ -1440,7 +1483,7 @@ var API = {
         };
         return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || rec;
+                var saved = normalizeAuditFields(normalizeRows(rows)[0] || rec);
                 DATA.payments.unshift(saved);
                 return saved;
             });
@@ -1449,7 +1492,7 @@ var API = {
     getSubscriptions: function (filters) {
         return supabaseRequest('GET', SUPABASE.tables.subscriptions, toQuery(filters), null, { returnRows: false })
             .then(function (rows) {
-                DATA.subscriptions = normalizeRows(rows);
+                DATA.subscriptions = normalizeRows(rows).map(normalizeAuditFields);
                 applySubscriberStateFromSubscriptions();
                 return DATA.subscriptions;
             });
@@ -1677,6 +1720,7 @@ var API = {
     },
 
     renewSubscription: function (data) {
+        var auditLabel = getAuditActorLabel();
         var subId = Number(data.subId || 0);
         var subscriber = normalizeRows(DATA.subscribers).find(function (s) { return String(s.id) === String(subId); });
         var membership = getMembershipByAny(data.membId, data.membershipName);
@@ -1699,7 +1743,10 @@ var API = {
             fee: amounts.fee,
             paid: amounts.paid,
             status: 'فعال',
-            by: getAuditActorLabel()
+            by: auditLabel,
+            added_by: auditLabel,
+            created_by: auditLabel,
+            created_at: new Date().toISOString()
         };
 
         var allowsVisits = membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1);
@@ -1725,10 +1772,10 @@ var API = {
             payment_type: data.paymentType || 'تجديد',
             moveType: 'دائن',
             date: new Date().toISOString().replace('T', ' ').substring(0, 19),
-            by: getAuditActorLabel()
+            by: auditLabel
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'added_by', 'created_by', 'created_at', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
             .then(function () {
                 if (amounts.paid > 0) {
                     return API.addPayment(rec);

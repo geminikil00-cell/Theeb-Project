@@ -1436,9 +1436,12 @@ a.subscriptions-link:hover {
 
 .modal-body {
   padding: 1.2rem;
-  max-height: calc(96vh - 140px);
   overflow-y: auto;
   overflow-x: visible;
+}
+
+.modal-box.modal-tall .modal-body {
+  max-height: calc(96vh - 140px);
 }
 
 .modal-footer {
@@ -1453,6 +1456,10 @@ a.subscriptions-link:hover {
 .form-group {
   margin-bottom: 1rem;
   position: relative;
+}
+
+.modal-body .form-group:last-child {
+  margin-bottom: 0;
 }
 
 .form-group label {

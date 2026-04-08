@@ -249,11 +249,63 @@ function actionBtns(types, dataAttrs) {
 
 function pagination(page, total, perPage) {
     var pages = Math.ceil(total / perPage) || 1;
-    var html = '<div class="pagination"><span class="pagination-info">صفحة ' + page + ' من ' + pages + ' عدد العناصر: ' + total + '</span><div class="pagination-btns">';
-    if (pages > 1) html += '<button class="page-btn">\u2039</button>';
-    for (var i = pages; i >= 1; i--) html += '<button class="page-btn' + (i === page ? ' active' : '') + '">' + i + '</button>';
-    if (pages > 1) html += '<button class="page-btn">\u203A</button>';
+    var html = '<div class="pagination" data-current="' + page + '" data-total="' + total + '" data-per-page="' + perPage + '"><span class="pagination-info">صفحة ' + page + ' من ' + pages + ' عدد العناصر: ' + total + '</span><div class="pagination-btns">';
+    if (pages > 1) html += '<button class="page-btn" data-page-nav="prev">\u2039</button>';
+    for (var i = pages; i >= 1; i--) html += '<button class="page-btn' + (i === page ? ' active' : '') + '" data-page-number="' + i + '">' + i + '</button>';
+    if (pages > 1) html += '<button class="page-btn" data-page-nav="next">\u203A</button>';
     return html + '</div></div>';
+}
+
+function initPagePagination(scope) {
+    var root = scope || document;
+    root.querySelectorAll('.pagination').forEach(function (pager) {
+        var perPage = Number(pager.dataset.perPage || 10);
+        if (!isFinite(perPage) || perPage < 1) perPage = 10;
+        var tableWrap = pager.previousElementSibling;
+        if (!tableWrap) return;
+        var tbody = tableWrap.querySelector('tbody');
+        if (!tbody) return;
+
+        var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr')).filter(function (tr) {
+            return !tr.classList.contains('empty-state-row');
+        });
+        if (!rows.length) return;
+
+        var pages = Math.max(1, Math.ceil(rows.length / perPage));
+        var current = Number(pager.dataset.current || 1);
+        if (!isFinite(current) || current < 1) current = 1;
+        if (current > pages) current = pages;
+
+        function renderPage(targetPage) {
+            var pageNum = Number(targetPage || 1);
+            if (!isFinite(pageNum)) pageNum = 1;
+            if (pageNum < 1) pageNum = 1;
+            if (pageNum > pages) pageNum = pages;
+            current = pageNum;
+            pager.dataset.current = String(current);
+
+            var start = (current - 1) * perPage;
+            var end = start + perPage;
+            rows.forEach(function (tr, idx) {
+                tr.style.display = idx >= start && idx < end ? '' : 'none';
+            });
+
+            var infoEl = pager.querySelector('.pagination-info');
+            if (infoEl) infoEl.textContent = 'صفحة ' + current + ' من ' + pages + ' عدد العناصر: ' + rows.length;
+
+            pager.querySelectorAll('.page-btn[data-page-number]').forEach(function (btn) {
+                btn.classList.toggle('active', Number(btn.dataset.pageNumber) === current);
+            });
+
+            var prevBtn = pager.querySelector('.page-btn[data-page-nav="prev"]');
+            var nextBtn = pager.querySelector('.page-btn[data-page-nav="next"]');
+            if (prevBtn) prevBtn.disabled = current <= 1;
+            if (nextBtn) nextBtn.disabled = current >= pages;
+        }
+
+        pager.__renderPage = renderPage;
+        renderPage(current);
+    });
 }
 
 function renderEmptyTableRow(colspan, message) {
@@ -1623,6 +1675,7 @@ function openAddMembershipModal() {
     syncVisitsUi();
     document.getElementById('mbf_save').onclick = function () {
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        var convertedEl = document.getElementById('mbf_converted');
         var kind = kindEl.value;
         var preset = getMembershipPromoPresetById(presetEl.value);
         var discount = Number(discountEl.value || 0);
@@ -1642,7 +1695,7 @@ function openAddMembershipModal() {
                 membership_preset: preset ? preset.id : '',
                 allow_visits: allowVisits,
                 visits_count: allowVisits ? visitsCount : 0,
-                converted_price: document.getElementById('mbf_converted').value,
+                converted_price: convertedEl ? convertedEl.value : 0,
                 description: document.getElementById('mbf_desc').value,
                 show_for_users: !!document.getElementById('mbf_show_users').checked,
                 from: document.getElementById('mbf_from').value,
@@ -2733,7 +2786,7 @@ function renderReportSubscribers() {
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }), pageFilters);
-    rows.slice(0, 50).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>' });
+    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -2746,7 +2799,7 @@ function renderReportInactiveSubscribers() {
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status !== 'فعال'; }), pageFilters);
-    rows.slice(0, 10).forEach(function (r, i) {
+    rows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || 'مز') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>';
     });
@@ -2833,7 +2886,7 @@ function renderReportSubscriptions() {
     if (!rows.length) {
         html += renderEmptyTableRow(10, 'لا توجد بيانات لعرضها');
     } else {
-        rows.slice(0, 100).forEach(function (r, i) {
+        rows.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
             html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
         });
@@ -3117,8 +3170,12 @@ function updateCurrentUserLabel() {
 
 function getAddedByLabel(record) {
     if (!record || typeof record !== 'object') return '—';
-    var label = String(record.by || record.created_by || record.createdBy || '').trim();
-    return label || '—';
+    var label = String(record.by || record.added_by || record.created_by || record.createdBy || '').trim();
+    var when = String(record.created_at || record.createdAt || record.addDate || record.date || '').trim();
+    if (!label) return '—';
+    if (/@\s*\d{4}-\d{2}-\d{2}/.test(label)) return label;
+    if (!when) return label;
+    return label + ' @ ' + when;
 }
 
 function updateSuperuserTabVisibility() {
@@ -3517,6 +3574,7 @@ function navigate(page) {
         state.currentPage = page;
         var fn = PAGE_MAP[page] || renderHome;
         pageContent.innerHTML = fn();
+        initPagePagination(pageContent);
         refreshSidebarByPermissions();
         document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
         document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) {
@@ -3791,13 +3849,13 @@ function handleActionClick(btn) {
                     'الاشتراك': subDateText || '—',
                     'العضوية': c.membership,
                     'الحالة': c.status,
-                    'أضيف بواسطة': c.by || '—'
+                    'أضيف بواسطة': getAddedByLabel(c)
                 });
             }
         }
-        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': e.by || '—' }); }
-        else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—', 'أضيف بواسطة': emp.by || '—' }); }
-        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months, 'أضيف بواسطة': m.by || '—' }); }
+        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': getAddedByLabel(e) }); }
+        else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—', 'أضيف بواسطة': getAddedByLabel(emp) }); }
+        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months, 'أضيف بواسطة': getAddedByLabel(m) }); }
         else if (type === 'subscription') {
             var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(id); });
             if (sub) {
@@ -3810,7 +3868,7 @@ function handleActionClick(btn) {
                     'السعر': Number(sub.fee || 0).toFixed(2),
                     'المدفوع': Number(sub.paid || 0).toFixed(2),
                     'الحالة': sub.status || '',
-                    'أضيف بواسطة': sub.by || '—'
+                    'أضيف بواسطة': getAddedByLabel(sub)
                 });
             }
         }
@@ -3981,6 +4039,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Action button delegation (delete, edit, info, etc.)
     document.getElementById('pageContent').addEventListener('click', function (e) {
+        var pageBtn = e.target.closest('.page-btn');
+        if (pageBtn) {
+            var pager = pageBtn.closest('.pagination');
+            if (pager && typeof pager.__renderPage === 'function') {
+                var current = Number(pager.dataset.current || 1);
+                var target = current;
+                if (pageBtn.dataset.pageNumber) target = Number(pageBtn.dataset.pageNumber);
+                else if (pageBtn.dataset.pageNav === 'prev') target = current - 1;
+                else if (pageBtn.dataset.pageNav === 'next') target = current + 1;
+                pager.__renderPage(target);
+            }
+            return;
+        }
         var btn = e.target.closest('.action-btn-sm');
         if (btn && btn.dataset.action) { handleActionClick(btn); }
     });
