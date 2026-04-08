@@ -256,6 +256,12 @@ function pagination(page, total, perPage) {
     return html + '</div></div>';
 }
 
+function renderEmptyTableRow(colspan, message) {
+    var span = Number(colspan || 1);
+    if (!isFinite(span) || span < 1) span = 1;
+    return '<tr class="empty-state-row"><td colspan="' + span + '">' + esc(message || 'لا توجد بيانات لعرضها') + '</td></tr>';
+}
+
 // Filter options from live data
 function getFilterOptions(key) {
     var opts = { 'gender': ['الكل', 'ذكر', 'أنثى'], 'status': ['الكل', 'فعال', 'غير فعال', 'مجمد'], 'hasDebt': ['الكل', 'نعم', 'لا'], 'todayAttend': ['الكل', 'نعم', 'لا'], 'priceSame': ['الكل', 'نعم', 'لا'], 'duplication': ['الكل', 'بدون تكرار', 'مكرر'], 'hasPhone': ['الكل', 'نعم', 'لا'], 'howKnow': ['الكل', 'إنستغرام', 'صديق', 'إعلان', 'فيسبوك', 'أخرى'], 'payType': ['الكل', 'نقدي', 'فيزا', 'شيك', 'كليك', 'المحفظة'], 'paymentType': ['الكل', 'أول مرة', 'تجديد', 'دين'], 'moveType': ['الكل', 'دائن', 'مدين'], 'bank': ['الكل', 'بدون بنك', 'بنك القاهرة عمان', 'البنك العربي', 'بنك الإسكان'], 'source': ['الكل', 'إشتراك', 'دين', 'إشتراك حرية', 'محفظة', 'مبيعات'], 'shiftType': ['الكل', 'دوام كامل', 'دوام جزئي'], 'subStatus': ['الكل', 'فعال', 'منتهي', 'مجمد'] };
@@ -727,13 +733,20 @@ function getMembershipPromoPresets() {
 }
 
 function getMembershipPromoPresetById(id) {
-    return getMembershipPromoPresets().find(function (p) { return String(p.id) === String(id); }) || null;
+    return getMembershipPromoPresets().find(function (p) {
+        return p && String(p.id || '') === String(id || '');
+    }) || null;
 }
 
 function buildMembershipPromoPresetHtml(selectedId) {
     var html = '<option value="">قالب جاهز</option>';
     getMembershipPromoPresets().forEach(function (p) {
-        html += '<option value="' + esc(p.id) + '"' + (String(selectedId || '') === String(p.id) ? ' selected' : '') + '>' + esc(p.label + ' - ' + p.discount + '% - ' + p.icon) + '</option>';
+        if (!p) return;
+        var optionId = String(p.id || '');
+        var optionLabel = String(p.label || 'عرض');
+        var optionDiscount = Number(p.discount || 0);
+        var optionIcon = String(p.icon || '🏷');
+        html += '<option value="' + esc(optionId) + '"' + (String(selectedId || '') === optionId ? ' selected' : '') + '>' + esc(optionLabel + ' - ' + optionDiscount + '% - ' + optionIcon) + '</option>';
     });
     return html;
 }
@@ -1591,11 +1604,11 @@ function openAddMembershipModal() {
     }
 
     function syncMembershipPreset() {
-        var preset = getMembershipPromoPresetById(presetEl.value);
+        var preset = getMembershipPromoPresetById(presetEl && presetEl.value);
         if (!preset) return;
         kindEl.value = 'deal';
-        discountEl.value = preset.discount;
-        badgeEl.value = preset.icon;
+        discountEl.value = Number(preset.discount || 0);
+        badgeEl.value = String(preset.icon || '🏷');
     }
 
     presetEl.onchange = syncMembershipPreset;
@@ -1670,11 +1683,11 @@ function openEditMembershipModal(m) {
     }
 
     function syncEditMembershipPreset() {
-        var preset = getMembershipPromoPresetById(presetEl.value);
+        var preset = getMembershipPromoPresetById(presetEl && presetEl.value);
         if (!preset) return;
         kindEl.value = 'deal';
-        discountEl.value = preset.discount;
-        badgeEl.value = preset.icon;
+        discountEl.value = Number(preset.discount || 0);
+        badgeEl.value = String(preset.icon || '🏷');
     }
 
     presetEl.onchange = syncEditMembershipPreset;
@@ -1945,19 +1958,21 @@ function openAddRoleModal() {
     if (!requirePermission('roles.add', 'ليس لديك صلاحية إضافة دور')) return;
     var body = '<div class="form-group"><label>اسم الدور</label><input class="form-control" id="rlf_name" /></div>';
     body += '<div class="form-group"><label>الوصف</label><input class="form-control" id="rlf_desc" /></div>';
-    body += '<div style="border:1px solid #e5e7eb;border-radius:8px;max-height:420px;overflow:auto;padding:.5rem" id="rlf_permissions_wrap">';
+    body += '<div class="role-permissions-wrap" id="rlf_permissions_wrap">';
     getRolePermissionCatalog().forEach(function (group) {
-        body += '<div style="background:#1f3b56;color:#fff;border-radius:6px;padding:.35rem .6rem;margin:.5rem 0;font-weight:700">' + esc(group.section) + '</div>';
-        body += '<div class="form-row" style="align-items:center">';
+        body += '<div class="role-permissions-group">';
+        body += '<div class="role-permissions-title">' + esc(group.section) + '</div>';
+        body += '<div class="role-permissions-grid">';
         (group.options || []).forEach(function (opt) {
-            body += '<label style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .5rem;min-width:220px"><input type="checkbox" class="rlf_perm" value="' + esc(opt.key) + '" />' + esc(opt.label) + '</label>';
+            body += '<label class="role-permission-item"><input type="checkbox" class="rlf_perm" value="' + esc(opt.key) + '" />' + esc(opt.label) + '</label>';
         });
+        body += '</div>';
         body += '</div>';
     });
     body += '</div>';
     var footer = '<button class="btn-save" id="rlf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة دور جديد', body, footer);
-    var addRoleModalBox = document.querySelector('#modalRoot .modal-box');
+    var addRoleModalBox = document.querySelector('#modalContainer .modal-box');
     if (addRoleModalBox) {
         addRoleModalBox.classList.add('modal-wide', 'modal-tall');
     }
@@ -2005,21 +2020,23 @@ function openEditRoleModal(roleName) {
 
     var body = '<div class="form-group"><label>اسم الدور</label><input class="form-control" id="erf_name" value="' + esc(role.name || '') + '" disabled /></div>';
     body += '<div class="form-group"><label>الوصف</label><input class="form-control" id="erf_desc" value="' + esc(role.description || '') + '" /></div>';
-    body += '<div style="border:1px solid #e5e7eb;border-radius:8px;max-height:420px;overflow:auto;padding:.5rem" id="erf_permissions_wrap">';
+    body += '<div class="role-permissions-wrap" id="erf_permissions_wrap">';
     var currentPermissions = Array.isArray(role.permissions) ? role.permissions : [];
     getRolePermissionCatalog().forEach(function (group) {
-        body += '<div style="background:#1f3b56;color:#fff;border-radius:6px;padding:.35rem .6rem;margin:.5rem 0;font-weight:700">' + esc(group.section) + '</div>';
-        body += '<div class="form-row" style="align-items:center">';
+        body += '<div class="role-permissions-group">';
+        body += '<div class="role-permissions-title">' + esc(group.section) + '</div>';
+        body += '<div class="role-permissions-grid">';
         (group.options || []).forEach(function (opt) {
             var checked = currentPermissions.indexOf(opt.key) !== -1 ? ' checked' : '';
-            body += '<label style="display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .5rem;min-width:220px"><input type="checkbox" class="erf_perm" value="' + esc(opt.key) + '"' + checked + ' />' + esc(opt.label) + '</label>';
+            body += '<label class="role-permission-item"><input type="checkbox" class="erf_perm" value="' + esc(opt.key) + '"' + checked + ' />' + esc(opt.label) + '</label>';
         });
+        body += '</div>';
         body += '</div>';
     });
     body += '</div>';
 
     openModal('تعديل الدور', body, '<button class="btn-save" id="erf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
-    var editRoleModalBox = document.querySelector('#modalRoot .modal-box');
+    var editRoleModalBox = document.querySelector('#modalContainer .modal-box');
     if (editRoleModalBox) {
         editRoleModalBox.classList.add('modal-wide', 'modal-tall');
     }
@@ -2162,7 +2179,7 @@ function renderHome() {
     var nearSubRows = nearRows.slice(0, 12);
     html += '<div class="table-container"><div class="table-title">الاشتراكات التي قاربت على الإنتهاء</div><div class="table-wrap"><table><thead><tr><th>#</th><th>الإسم</th><th>الهاتف</th><th>من تاريخ</th><th>إلى تاريخ</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th></tr></thead><tbody>';
     if (!nearSubRows.length) {
-        html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات قاربت على الإنتهاء</td></tr>';
+        html += renderEmptyTableRow(7, 'لا توجد بيانات لعرضها');
     } else {
         nearSubRows.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
@@ -2196,7 +2213,7 @@ function renderHome() {
 
     html += '<div class="table-container"><div class="table-title">اشتراكات الزيارات التي شارفت على الانتهاء</div><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>العضوية</th><th>الزيارات المتبقية</th></tr></thead><tbody>';
     if (!lowVisitsRows.length) {
-        html += '<tr><td colspan="5" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات زيارات منخفضة حالياً</td></tr>';
+        html += renderEmptyTableRow(5, 'لا توجد بيانات لعرضها');
     } else {
         lowVisitsRows.forEach(function (r, i) {
             var cls3 = i % 2 === 1 ? ' class="row-tinted"' : '';
@@ -2252,18 +2269,22 @@ function renderSubscribersList() {
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddSubscriberModal()">إضافة مشترك جديد</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم المشترك</th><th>الاسم</th><th>رقم الهاتف</th><th>العنوان</th><th>حالة المشترك</th><th>تاريخ الإنضمام</th><th>عدد الاشتراكات</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers, pageFilters);
-    rows.forEach(function (r, i) {
-        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        var sid = esc(r.id);
-        var actions = ['delete', 'info', 'edit'];
-        if (String(r.status || '') !== 'فعال') {
-            actions.unshift('renew');
-        } else if (isSubscriptionCloseToRenew(r)) {
-            actions.unshift('renew');
-        }
-        var subsCount = getSubscriberSubscriptionCount(r.id);
-        html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td><a class="subscriptions-link" href="#" onclick="event.preventDefault();openSubscriberSubscriptionsPage(\'' + sid + '\')">' + subsCount + '</a></td><td>' + actionBtns(actions, 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
-    });
+    if (!rows.length) {
+        html += renderEmptyTableRow(8, 'لا توجد بيانات لعرضها');
+    } else {
+        rows.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            var sid = esc(r.id);
+            var actions = ['delete', 'info', 'edit'];
+            if (String(r.status || '') !== 'فعال') {
+                actions.unshift('renew');
+            } else if (isSubscriptionCloseToRenew(r)) {
+                actions.unshift('renew');
+            }
+            var subsCount = getSubscriberSubscriptionCount(r.id);
+            html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td><a class="subscriptions-link" href="#" onclick="event.preventDefault();openSubscriberSubscriptionsPage(\'' + sid + '\')">' + subsCount + '</a></td><td>' + actionBtns(actions, 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
+        });
+    }
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -2296,7 +2317,7 @@ function renderSubscriberSubscriptionsPage() {
 
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>العضوية</th><th>السعر</th><th>المبلغ المدفوع</th><th>من تاريخ</th><th>إلى تاريخ</th><th>الزيارات</th><th>العمليات</th></tr></thead><tbody>';
     if (!rows.length) {
-        html += '<tr><td colspan="8" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات لهذا المشترك</td></tr>';
+        html += renderEmptyTableRow(8, 'لا توجد بيانات لعرضها');
     } else {
         rows.forEach(function (sub, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
@@ -2339,10 +2360,14 @@ function renderCheckins() {
         if (pageFilters.search && normalizeText(r.name + ' ' + r.membership).indexOf(normalizeText(pageFilters.search)) === -1) return false;
         return true;
     });
-    rows.forEach(function (r, i) {
-        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + ' data-type="checkin" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + r.date + '</td><td>' + r.subDate + '</td><td>' + esc(r.membership) + '</td><td>' + esc(r.status) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="checkin" data-id="' + r.id + '"') + '</td></tr>';
-    });
+    if (!rows.length) {
+        html += renderEmptyTableRow(7, 'لا توجد بيانات لعرضها');
+    } else {
+        rows.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            html += '<tr' + cls + ' data-type="checkin" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + r.date + '</td><td>' + r.subDate + '</td><td>' + esc(r.membership) + '</td><td>' + esc(r.status) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="checkin" data-id="' + r.id + '"') + '</td></tr>';
+        });
+    }
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -2362,19 +2387,23 @@ function renderMemberships() {
     var html = '<h2 class="page-title">العضويات</h2><div class="filter-container"><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddMembershipModal()">إضافة عضوية جديدة</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>النوع</th><th>الشعار</th><th>السعر الأساسي</th><th>الخصم</th><th>السعر بعد الخصم</th><th>عدد الأشهر</th><th>نظام الزيارات</th><th>إظهار للمشتركين</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.membershipTypes.forEach(function (r, i) {
-        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        var kind = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? 'عرض' : 'عادية';
-        var discount = Number(r.discount_percent || 0);
-        var basePrice = Number(r.price || 0);
-        var finalPrice = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? Math.max(basePrice - (basePrice * discount / 100), 0) : basePrice;
-        var badge = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? (r.badge_icon || '🏷') : '—';
-        var allowVisits = (r.allow_visits === true || r.allow_visits === 'true' || Number(r.allow_visits || 0) === 1);
-        var showForUsers = (r.show_for_users === true || r.show_for_users === 'true' || Number(r.show_for_users || 0) === 1);
-        var visitsSymbol = allowVisits ? ('✅ (' + Number(r.visits_count || 0) + ')') : '⛔';
-        var showSymbol = showForUsers ? '👁️ ✅' : '🙈 ⛔';
-        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + esc(badge) + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
-    });
+    if (!DATA.membershipTypes.length) {
+        html += renderEmptyTableRow(12, 'لا توجد بيانات لعرضها');
+    } else {
+        DATA.membershipTypes.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            var kind = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? 'عرض' : 'عادية';
+            var discount = Number(r.discount_percent || 0);
+            var basePrice = Number(r.price || 0);
+            var finalPrice = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? Math.max(basePrice - (basePrice * discount / 100), 0) : basePrice;
+            var badge = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? (r.badge_icon || '🏷') : '—';
+            var allowVisits = (r.allow_visits === true || r.allow_visits === 'true' || Number(r.allow_visits || 0) === 1);
+            var showForUsers = (r.show_for_users === true || r.show_for_users === 'true' || Number(r.show_for_users || 0) === 1);
+            var visitsSymbol = allowVisits ? ('✅ (' + Number(r.visits_count || 0) + ')') : '⛔';
+            var showSymbol = showForUsers ? '👁️ ✅' : '🙈 ⛔';
+            html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + esc(badge) + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
+        });
+    }
     html += '</tbody></table></div>' + pagination(1, DATA.membershipTypes.length, 10) + '</div>';
     return html;
 }
@@ -2383,11 +2412,15 @@ function renderExpenses() {
     var html = '<h2 class="page-title">المصاريف</h2><div class="filter-container"><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddExpenseModal()">إضافة مصروف جديد</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th><th>الفئة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.expenses.forEach(function (r, i) {
-        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        var eid = esc(r.id != null ? r.id : '');
-        html += '<tr' + cls + ' data-type="expense" data-id="' + eid + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid + '"') + '</td></tr>';
-    });
+    if (!DATA.expenses.length) {
+        html += renderEmptyTableRow(6, 'لا توجد بيانات لعرضها');
+    } else {
+        DATA.expenses.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            var eid = esc(r.id != null ? r.id : '');
+            html += '<tr' + cls + ' data-type="expense" data-id="' + eid + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid + '"') + '</td></tr>';
+        });
+    }
     html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
     return html;
 }
@@ -2442,11 +2475,15 @@ function renderReportDebts() {
     html += '<div class="summary-row"><span class="summary-red">المبلغ الكلي : ' + total.toFixed(2) + '</span></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">\u2B07 تنزيل ديون المشتركين</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>العنوان</th><th>نوع الدين</th><th>إجمالي دين المشترك</th><th>سعر الاشتراك</th><th>المدفوع</th><th>المتبقي</th><th>الفترة</th><th>التاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    rows.forEach(function (r, i) {
-        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        var key = String(r.subscriberId || r.name || '');
-        html += '<tr' + cls + ' data-type="debt" data-id="' + esc(r.id || '') + '"><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(totalsBySubscriber[key] || 0).toFixed(2) + '</td><td>' + Number(r.fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc((r.from || '') + ' - ' + (r.to || '')) + '</td><td>' + esc(r.date || '') + '</td><td>' + actionBtns(['pay', 'edit'], 'data-type="debt" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
-    });
+    if (!rows.length) {
+        html += renderEmptyTableRow(10, 'لا توجد بيانات لعرضها');
+    } else {
+        rows.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            var key = String(r.subscriberId || r.name || '');
+            html += '<tr' + cls + ' data-type="debt" data-id="' + esc(r.id || '') + '"><td>' + esc(r.name) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.type) + '</td><td>' + Number(totalsBySubscriber[key] || 0).toFixed(2) + '</td><td>' + Number(r.fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc((r.from || '') + ' - ' + (r.to || '')) + '</td><td>' + esc(r.date || '') + '</td><td>' + actionBtns(['pay', 'edit'], 'data-type="debt" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+        });
+    }
     html += '</tbody></table></div></div>';
     var debtPaymentRows = DATA.payments.filter(function (p) {
         return normalizeText(p.source || '') === normalizeText('تسديد دين') || normalizeText(p.payment_type || '') === normalizeText('سداد دين');
@@ -2520,7 +2557,7 @@ function renderReportSales() {
     html += '<div class="summary-row"><span style="color:#f59e0b;font-weight:700">المبيعات : ' + salesTotal.toFixed(2) + '</span> | <span style="font-weight:700">المصاريف : ' + expensesTotal.toFixed(2) + '</span> | <span style="color:#22c55e;font-weight:700">التحسينات : ' + improvementsTotal.toFixed(2) + '</span> | <span style="color:#ef4444;font-weight:700">صافي الربح : ' + netProfit.toFixed(2) + '</span></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>الفئة</th><th>النوع</th><th>مصروف / مبيع</th><th>أضيف عن طريق</th><th>أضيف بتاريخ</th></tr></thead><tbody>';
     if (!rows.length) {
-        html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد بيانات مطابقة</td></tr>';
+        html += renderEmptyTableRow(7, 'لا توجد بيانات لعرضها');
     } else {
         rows.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
@@ -2549,7 +2586,7 @@ function renderReportSalaries() {
         return true;
     });
     if (rows.length === 0) {
-        html += '<tr><td colspan="8" style="padding:2rem;color:#999">لا توجد بيانات</td></tr>';
+        html += renderEmptyTableRow(8, 'لا توجد بيانات لعرضها');
     } else {
         rows.forEach(function (e, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
@@ -2793,10 +2830,14 @@ function renderReportSubscriptions() {
     });
     html += '<div class="summary-row"><span class="summary-blue">سعر الإشتراكات : ' + totalFee.toFixed(2) + '</span> | <span class="summary-green">المبلغ المدفوع : ' + totalPaid.toFixed(2) + '</span> | <span class="summary-red">المبلغ المتبقي : ' + totalRemaining.toFixed(2) + '</span></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
-    rows.slice(0, 100).forEach(function (r, i) {
-        var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
-    });
+    if (!rows.length) {
+        html += renderEmptyTableRow(10, 'لا توجد بيانات لعرضها');
+    } else {
+        rows.slice(0, 100).forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+        });
+    }
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -2807,7 +2848,7 @@ function renderReportFrozenSubscriptions() {
     html += filterBar([{ type: 'text', placeholder: 'إبحث عن ...' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th><th>تاريخ الإشتراك</th><th>التاريخ</th><th>الأيام المتبقية</th><th>الأيام المجمدة</th><th>سبب التجميد</th><th>العمليات</th></tr></thead><tbody>';
-    html += '<tr><td colspan="9" style="padding:2rem;color:#999;text-align:center">لا توجد بيانات</td></tr>';
+    html += renderEmptyTableRow(9, 'لا توجد بيانات لعرضها');
     html += '</tbody></table></div>' + pagination(1, 0, 10) + '</div>';
     return html;
 }
@@ -2906,7 +2947,11 @@ function renderEmployees() {
         if (pageFilters.search && normalizeText((r.name || '') + ' ' + (r.email || '') + ' ' + (r.phone || '')).indexOf(normalizeText(pageFilters.search)) === -1) return false;
         return true;
     });
-    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['pay', 'password', 'delete', 'info', 'edit', 'freeze'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
+    if (!rows.length) {
+        html += renderEmptyTableRow(7, 'لا توجد بيانات لعرضها');
+    } else {
+        rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['pay', 'password', 'delete', 'info', 'edit', 'freeze'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
+    }
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     var salaryPaymentRows = DATA.payments.filter(function (p) {
         return normalizeText(p.source || '') === normalizeText('راتب موظف') || normalizeText(p.payment_type || '') === normalizeText('راتب');
@@ -2923,7 +2968,7 @@ function renderRoles() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الإسم</th><th>الوصف</th><th>العمليات</th></tr></thead><tbody>';
     var roles = getRoleEntries();
     if (!roles.length) {
-        html += '<tr><td colspan="3" style="padding:1.5rem;color:#999">لا توجد بيانات أدوار مخزنة</td></tr>';
+        html += renderEmptyTableRow(3, 'لا توجد بيانات لعرضها');
     } else {
         roles.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
@@ -2946,7 +2991,7 @@ function renderUserManagement() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>البريد الإلكتروني</th><th>الدور</th><th>الحالة</th><th>تاريخ الإنشاء</th><th>آخر دخول</th><th>العمليات</th></tr></thead><tbody>';
 
     if (!DATA.users.length) {
-        html += '<tr><td colspan="7" style="padding:1.5rem;color:#999">لا توجد حسابات مستخدمين بعد</td></tr>';
+        html += renderEmptyTableRow(7, 'لا توجد بيانات لعرضها');
     }
 
     DATA.users.forEach(function (u, i) {
@@ -2966,7 +3011,11 @@ function renderUserManagement() {
 function renderDefinitions() {
     var html = '<h2 class="page-title">التعريفات</h2><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الكود</th><th>الاسم</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.definitions.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="definition"><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['info'], 'data-type="definition"') + '</td></tr>' });
+    if (!DATA.definitions.length) {
+        html += renderEmptyTableRow(4, 'لا توجد بيانات لعرضها');
+    } else {
+        DATA.definitions.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="definition"><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['info'], 'data-type="definition"') + '</td></tr>' });
+    }
     html += '</tbody></table></div>' + pagination(1, DATA.definitions.length, 10) + '</div>';
     return html;
 }
@@ -3616,7 +3665,17 @@ function renderCharts(page) {
             state.charts.push(new Chart(pe, {
                 type: 'pie',
                 data: { labels: ['إناث', 'ذكور'], datasets: [{ data: genderCounts, backgroundColor: ['#FDA4AF', '#93C5FD'] }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: { padding: 8 },
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { boxWidth: 12, boxHeight: 12, padding: 14 }
+                        }
+                    }
+                }
             }));
         }
 
