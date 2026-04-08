@@ -291,7 +291,7 @@ function handleFilter() {
 function showSubscriberInfo(id) {
     var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); });
     if (!s) return;
-    openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'عدد الاشتراكات': getSubscriberSubscriptionCount(s.id) });
+    openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'عدد الاشتراكات': getSubscriberSubscriptionCount(s.id), 'أضيف بواسطة': s.by || '—' });
 }
 
 // ============= TOPBAR SEARCH =============
@@ -404,7 +404,7 @@ function renderCharts(page) {
     if (typeof Chart === 'undefined') return;
     Chart.defaults.font.family = 'Cairo';
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    var colors = ['rgba(251,191,191,0.5)', 'rgba(147,197,253,0.5)', 'rgba(251,191,36,0.5)', 'rgba(103,232,249,0.5)', 'rgba(196,181,253,0.5)', 'rgba(253,186,116,0.5)', 'rgba(251,191,36,0.5)', 'rgba(147,197,253,0.5)', 'rgba(251,191,191,0.5)', 'rgba(103,232,249,0.5)', 'rgba(196,181,253,0.5)', 'rgba(253,186,116,0.5)'];
+    var colors = ['rgba(244,63,94,0.82)', 'rgba(37,99,235,0.82)', 'rgba(234,179,8,0.86)', 'rgba(14,165,233,0.82)', 'rgba(99,102,241,0.86)', 'rgba(249,115,22,0.86)', 'rgba(202,138,4,0.88)', 'rgba(29,78,216,0.84)', 'rgba(225,29,72,0.82)', 'rgba(8,145,178,0.84)', 'rgba(124,58,237,0.86)', 'rgba(217,119,6,0.88)'];
 
     function monthIndexFromDate(v) {
         var d = parseDateSafe(v);
@@ -563,11 +563,31 @@ function handleActionClick(btn) {
         });
     }
     else if (action === 'info') {
-        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date }); }
-        else if (type === 'checkin') { var c = DATA.checkins.find(function (c) { return String(c.id) === String(id); }); if (c) openInfoModal('تفاصيل الدخول', { 'الرقم': c.id, 'المشترك': c.name, 'التاريخ': c.date, 'الاشتراك': c.subDate, 'العضوية': c.membership, 'الحالة': c.status }); }
-        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate }); }
-        else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—' }); }
-        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months }); }
+        if (type === 'subscriber') { var s = DATA.subscribers.find(function (s) { return String(s.id) === String(id); }); if (s) openInfoModal('تفاصيل المشترك', { 'رقم المشترك': s.id, 'الاسم': s.name, 'الهاتف': s.phone, 'العنوان': s.addr, 'الحالة': s.status, 'تاريخ الإنضمام': s.date, 'أضيف بواسطة': s.by || '—' }); }
+        else if (type === 'checkin') {
+            var c = DATA.checkins.find(function (c) { return String(c.id) === String(id); });
+            if (c) {
+                var latestByName = DATA.subscriptions.find(function (sub) {
+                    return normalizeText(sub.subscriber_name || sub.name || '') === normalizeText(c.name || '');
+                });
+                var subDateText = c.subDate;
+                if (!subDateText && latestByName) {
+                    subDateText = '(' + String(latestByName.from_date || latestByName.from || '').slice(0, 10) + ' - ' + String(latestByName.to_date || latestByName.to || '').slice(0, 10) + ')';
+                }
+                openInfoModal('تفاصيل الدخول', {
+                    'الرقم': c.id,
+                    'المشترك': c.name,
+                    'التاريخ': c.date,
+                    'الاشتراك': subDateText || '—',
+                    'العضوية': c.membership,
+                    'الحالة': c.status,
+                    'أضيف بواسطة': c.by || '—'
+                });
+            }
+        }
+        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'التاريخ': e.date, 'الفئة': e.category, 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': e.by || '—' }); }
+        else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—', 'أضيف بواسطة': emp.by || '—' }); }
+        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months, 'أضيف بواسطة': m.by || '—' }); }
         else if (type === 'subscription') {
             var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(id); });
             if (sub) {
@@ -579,7 +599,8 @@ function handleActionClick(btn) {
                     'إلى تاريخ': String(sub.to_date || '').slice(0, 10),
                     'السعر': Number(sub.fee || 0).toFixed(2),
                     'المدفوع': Number(sub.paid || 0).toFixed(2),
-                    'الحالة': sub.status || ''
+                    'الحالة': sub.status || '',
+                    'أضيف بواسطة': sub.by || '—'
                 });
             }
         }

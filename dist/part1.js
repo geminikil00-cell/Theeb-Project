@@ -1027,15 +1027,28 @@ function openAddEmployeeModal() {
 function openAddMembershipModal() {
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="mbf_name" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="mbf_months" value="1" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>السعر المحول ($)</label><input type="number" class="form-control" id="mbf_converted" value="0" step="0.01" /></div><div class="form-group"><label>الأيام الإضافية</label><input type="number" class="form-control" id="mbf_extra" value="0" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="mbf_kind"><option value="normal">عادية</option><option value="deal">عرض</option></select></div><div class="form-group"><label>قالب العرض</label><select class="form-control" id="mbf_preset">' + buildMembershipPromoPresetHtml() + '</select></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="mbf_discount" value="0" min="0" max="100" /></div><div class="form-group"><label>أيقونة العرض</label><input class="form-control" id="mbf_badge" value="🏷" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label><input type="checkbox" id="mbf_allow_visits" /> السماح بعدد الزيارات</label></div><div class="form-group" id="mbf_visits_wrap" style="display:none"><label>عدد الزيارات *</label><input type="number" class="form-control" id="mbf_visits_count" min="1" value="10" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="mbf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="mbf_to" value="' + new Date().toISOString().split('T')[0] + '" /></div></div>';
+    body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="mbf_desc" rows="2"></textarea></div>';
+    body += '<div class="form-group"><label><input type="checkbox" id="mbf_show_users" /> إظهار للمشتركين</label></div>';
     var footer = '<button class="btn-save" id="mbf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة عضوية جديدة', body, footer);
     var kindEl = document.getElementById('mbf_kind');
     var presetEl = document.getElementById('mbf_preset');
     var discountEl = document.getElementById('mbf_discount');
     var badgeEl = document.getElementById('mbf_badge');
+    var allowVisitsEl = document.getElementById('mbf_allow_visits');
+    var visitsWrapEl = document.getElementById('mbf_visits_wrap');
+    var visitsCountEl = document.getElementById('mbf_visits_count');
+
+    function syncVisitsUi() {
+        var on = allowVisitsEl.checked;
+        visitsWrapEl.style.display = on ? 'block' : 'none';
+        visitsCountEl.disabled = !on;
+    }
 
     function syncMembershipPreset() {
         var preset = getMembershipPromoPresetById(presetEl.value);
@@ -1046,6 +1059,7 @@ function openAddMembershipModal() {
     }
 
     presetEl.onchange = syncMembershipPreset;
+    allowVisitsEl.onchange = syncVisitsUi;
     kindEl.onchange = function () {
         if (kindEl.value === 'normal') {
             presetEl.value = '';
@@ -1053,14 +1067,34 @@ function openAddMembershipModal() {
             badgeEl.value = '🏷';
         }
     };
+    syncVisitsUi();
     document.getElementById('mbf_save').onclick = function () {
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
         var kind = kindEl.value;
         var preset = getMembershipPromoPresetById(presetEl.value);
         var discount = Number(discountEl.value || 0);
         if (kind === 'deal' && (discount <= 0 || discount > 100)) { showToast('يرجى إدخال نسبة خصم صحيحة', 'error'); return; }
+        var allowVisits = !!allowVisitsEl.checked;
+        var visitsCount = Number(visitsCountEl.value || 0);
+        if (allowVisits && visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
         runApiAction(function () {
-            return API.addMembership({ name: n, price: document.getElementById('mbf_price').value, months: document.getElementById('mbf_months').value, membership_kind: kind, discount_percent: discount, badge_icon: document.getElementById('mbf_badge').value, membership_preset: preset ? preset.id : '', from: document.getElementById('mbf_from').value, to: document.getElementById('mbf_to').value });
+            return API.addMembership({
+                name: n,
+                price: document.getElementById('mbf_price').value,
+                months: document.getElementById('mbf_months').value,
+                extra: document.getElementById('mbf_extra').value,
+                membership_kind: kind,
+                discount_percent: discount,
+                badge_icon: document.getElementById('mbf_badge').value,
+                membership_preset: preset ? preset.id : '',
+                allow_visits: allowVisits,
+                visits_count: allowVisits ? visitsCount : 0,
+                converted_price: document.getElementById('mbf_converted').value,
+                description: document.getElementById('mbf_desc').value,
+                show_for_users: !!document.getElementById('mbf_show_users').checked,
+                from: document.getElementById('mbf_from').value,
+                to: document.getElementById('mbf_to').value
+            });
         }, function () {
             showToast('تم إضافة العضوية', 'success');
             closeModal();
@@ -1072,15 +1106,28 @@ function openAddMembershipModal() {
 function openEditMembershipModal(m) {
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="embf_name" value="' + esc(m.name || '') + '" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="embf_price" value="' + Number(m.price || 0) + '" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="embf_months" value="' + Number(m.months || 1) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>السعر المحول ($)</label><input type="number" class="form-control" id="embf_converted" value="' + Number(m.converted_price || 0) + '" step="0.01" /></div><div class="form-group"><label>الأيام الإضافية</label><input type="number" class="form-control" id="embf_extra" value="' + Number(m.extra || 0) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="embf_kind"><option value="normal"' + (String(m.membership_kind || 'normal') === 'normal' ? ' selected' : '') + '>عادية</option><option value="deal"' + (String(m.membership_kind || 'normal') === 'deal' ? ' selected' : '') + '>عرض</option></select></div><div class="form-group"><label>قالب العرض</label><select class="form-control" id="embf_preset">' + buildMembershipPromoPresetHtml(m.membership_preset || '') + '</select></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="embf_discount" value="' + Number(m.discount_percent || 0) + '" min="0" max="100" /></div><div class="form-group"><label>أيقونة العرض</label><input class="form-control" id="embf_badge" value="' + esc(m.badge_icon || '🏷') + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label><input type="checkbox" id="embf_allow_visits"' + ((m.allow_visits === true || m.allow_visits === 'true' || Number(m.allow_visits || 0) === 1) ? ' checked' : '') + ' /> السماح بعدد الزيارات</label></div><div class="form-group" id="embf_visits_wrap" style="display:none"><label>عدد الزيارات *</label><input type="number" class="form-control" id="embf_visits_count" min="1" value="' + Number(m.visits_count || 0) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="embf_from" value="' + esc(m.from || '') + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="embf_to" value="' + esc(m.to || '') + '" /></div></div>';
+    body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="embf_desc" rows="2">' + esc(m.description || '') + '</textarea></div>';
+    body += '<div class="form-group"><label><input type="checkbox" id="embf_show_users"' + ((m.show_for_users === true || m.show_for_users === 'true' || Number(m.show_for_users || 0) === 1) ? ' checked' : '') + ' /> إظهار للمشتركين</label></div>';
     openModal('تعديل نوع العضوية', body, '<button class="btn-save" id="embf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
 
     var kindEl = document.getElementById('embf_kind');
     var presetEl = document.getElementById('embf_preset');
     var discountEl = document.getElementById('embf_discount');
     var badgeEl = document.getElementById('embf_badge');
+    var allowVisitsEl = document.getElementById('embf_allow_visits');
+    var visitsWrapEl = document.getElementById('embf_visits_wrap');
+    var visitsCountEl = document.getElementById('embf_visits_count');
+
+    function syncEditVisitsUi() {
+        var on = allowVisitsEl.checked;
+        visitsWrapEl.style.display = on ? 'block' : 'none';
+        visitsCountEl.disabled = !on;
+    }
 
     function syncEditMembershipPreset() {
         var preset = getMembershipPromoPresetById(presetEl.value);
@@ -1091,6 +1138,7 @@ function openEditMembershipModal(m) {
     }
 
     presetEl.onchange = syncEditMembershipPreset;
+    allowVisitsEl.onchange = syncEditVisitsUi;
     kindEl.onchange = function () {
         if (kindEl.value === 'normal') {
             presetEl.value = '';
@@ -1098,21 +1146,31 @@ function openEditMembershipModal(m) {
             badgeEl.value = '🏷';
         }
     };
+    syncEditVisitsUi();
 
     document.getElementById('embf_save').onclick = function () {
         var kind = kindEl.value;
         var preset = getMembershipPromoPresetById(presetEl.value);
         var discount = Number(discountEl.value || 0);
         if (kind === 'deal' && (discount <= 0 || discount > 100)) { showToast('يرجى إدخال نسبة خصم صحيحة', 'error'); return; }
+        var allowVisits = !!allowVisitsEl.checked;
+        var visitsCount = Number(visitsCountEl.value || 0);
+        if (allowVisits && visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
         runApiAction(function () {
             return API.updateMembership(m.id, {
                 name: document.getElementById('embf_name').value,
                 price: Number(document.getElementById('embf_price').value || 0),
                 months: Number(document.getElementById('embf_months').value || 1),
+                extra: Number(document.getElementById('embf_extra').value || 0),
                 membership_kind: kind,
                 discount_percent: discount,
                 badge_icon: document.getElementById('embf_badge').value,
                 membership_preset: preset ? preset.id : '',
+                allow_visits: allowVisits,
+                visits_count: allowVisits ? visitsCount : 0,
+                converted_price: Number(document.getElementById('embf_converted').value || 0),
+                description: document.getElementById('embf_desc').value,
+                show_for_users: !!document.getElementById('embf_show_users').checked,
                 from: document.getElementById('embf_from').value,
                 to: document.getElementById('embf_to').value
             });
@@ -1126,7 +1184,7 @@ function openEditMembershipModal(m) {
 
 function openAddCheckinModal() {
     var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + '</option>'; });
-    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '">' + esc(m.name) + '</option>'; });
+    var membOpts = ''; DATA.membershipTypes.forEach(function (m) { membOpts += '<option value="' + m.id + '" data-name="' + esc(m.name) + '">' + esc(m.name) + '</option>'; });
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="cf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb">' + membOpts + '</select></div>';
     var footer = '<button class="btn-save" id="cf_save">تسجيل الدخول</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
@@ -1134,7 +1192,14 @@ function openAddCheckinModal() {
     document.getElementById('cf_save').onclick = function () {
         var subEl = document.getElementById('cf_sub'); var membEl = document.getElementById('cf_memb');
         runApiAction(function () {
-            return API.addCheckin({ name: subEl.options[subEl.selectedIndex].text, membership: membEl.options[membEl.selectedIndex].text });
+            var selectedSub = subEl.options[subEl.selectedIndex];
+            var selectedMemb = membEl.options[membEl.selectedIndex];
+            return API.addCheckin({
+                subId: selectedSub ? selectedSub.value : '',
+                membId: selectedMemb ? selectedMemb.value : '',
+                name: selectedSub ? selectedSub.text : '',
+                membership: selectedMemb ? (selectedMemb.dataset.name || selectedMemb.text) : ''
+            });
         }, function () {
             showToast('تم تسجيل الدخول', 'success');
             closeModal();

@@ -45,14 +45,15 @@ function renderHome() {
 
     var todayObj = new Date();
     todayObj.setHours(0, 0, 0, 0);
+    var currentMonth = todayObj.getMonth();
+    var currentYear = todayObj.getFullYear();
     var nearRows = DATA.subscriptions.map(function (sub) {
         var toDate = parseDateSafe(sub.to_date || sub.to || sub.subscription_to);
         if (!toDate) return null;
         toDate.setHours(0, 0, 0, 0);
-        var diffDays = Math.ceil((toDate.getTime() - todayObj.getTime()) / (24 * 60 * 60 * 1000));
-        if (diffDays < 0 || diffDays > 7) return null;
+        if (toDate.getTime() < todayObj.getTime()) return null;
+        if (toDate.getMonth() !== currentMonth || toDate.getFullYear() !== currentYear) return null;
         var person = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); }) || {};
-        var membershipName = String(sub.membership_name || sub.membership || '').toLowerCase();
         return {
             id: sub.id,
             name: sub.subscriber_name || person.name || '',
@@ -60,16 +61,18 @@ function renderHome() {
             from: String(sub.from_date || sub.from || '').slice(0, 10),
             to: String(sub.to_date || sub.to || '').slice(0, 10),
             fee: Number(sub.fee || 0),
-            paid: Number(sub.paid || 0),
-            remainingVisits: sub.remaining_visits != null ? sub.remaining_visits : (sub.remaining_uses != null ? sub.remaining_uses : '—'),
-            isVisit: membershipName.indexOf('زيارة') !== -1
+            paid: Number(sub.paid || 0)
         };
     }).filter(function (x) { return !!x; }).sort(function (a, b) {
         return String(a.to || '').localeCompare(String(b.to || ''));
     });
 
-    var nearSubRows = nearRows.filter(function (r) { return !r.isVisit; }).slice(0, 12);
-    var nearVisitRows = nearRows.filter(function (r) { return r.isVisit; }).slice(0, 12);
+    var nearSubRows = nearRows.slice(0, 12);
+    var todayVisitRows = DATA.checkins.filter(function (visit) {
+        return String(visit.date || '').indexOf(today) === 0;
+    }).sort(function (a, b) {
+        return String(b.date || '').localeCompare(String(a.date || ''));
+    }).slice(0, 12);
 
     html += '<div class="table-container"><div class="table-title">الاشتراكات التي قاربت على الإنتهاء</div><div class="table-wrap"><table><thead><tr><th>#</th><th>الإسم</th><th>الهاتف</th><th>من تاريخ</th><th>إلى تاريخ</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th></tr></thead><tbody>';
     if (!nearSubRows.length) {
@@ -82,13 +85,39 @@ function renderHome() {
     }
     html += '</tbody></table></div></div>';
 
-    html += '<div class="table-container"><div class="table-title">الاشتراكات (الزيارات) التي قاربت على الإنتهاء</div><div class="table-wrap"><table><thead><tr><th>الإسم</th><th>الهاتف</th><th>من تاريخ</th><th>إلى تاريخ</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th><th>عدد الزيارات المتبقية</th></tr></thead><tbody>';
-    if (!nearVisitRows.length) {
-        html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات زيارات قاربت على الإنتهاء</td></tr>';
+    html += '<div class="table-container"><div class="table-title">زيارات اليوم</div><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>وقت الزيارة</th><th>العضوية</th><th>الحالة</th></tr></thead><tbody>';
+    if (!todayVisitRows.length) {
+        html += '<tr><td colspan="5" style="padding:1rem;text-align:center;color:#999">لا توجد زيارات مسجلة اليوم</td></tr>';
     } else {
-        nearVisitRows.forEach(function (r, i) {
+        todayVisitRows.forEach(function (r, i) {
             var cls2 = i % 2 === 1 ? ' class="row-tinted"' : '';
-            html += '<tr' + cls2 + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.from) + '</td><td>' + esc(r.to) + '</td><td>' + r.fee.toFixed(2) + '</td><td>' + r.paid.toFixed(2) + '</td><td>' + esc(r.remainingVisits) + '</td></tr>';
+            html += '<tr' + cls2 + '><td>' + (i + 1) + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(String(r.date || '')) + '</td><td>' + esc(r.membership || '') + '</td><td>' + esc(r.status || '') + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div></div>';
+
+    var lowVisitsRows = DATA.subscriptions.map(function (sub) {
+        var remaining = Number(sub.remaining_visits != null ? sub.remaining_visits : sub.remaining_uses);
+        if (isNaN(remaining) || remaining >= 5) return null;
+        var person = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); }) || {};
+        return {
+            id: sub.id,
+            name: sub.subscriber_name || person.name || '',
+            phone: person.phone || '',
+            membership: sub.membership_name || '',
+            remaining: remaining
+        };
+    }).filter(function (x) { return !!x; }).sort(function (a, b) {
+        return a.remaining - b.remaining;
+    }).slice(0, 12);
+
+    html += '<div class="table-container"><div class="table-title">اشتراكات الزيارات المتبقية أقل من 5</div><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>العضوية</th><th>الزيارات المتبقية</th></tr></thead><tbody>';
+    if (!lowVisitsRows.length) {
+        html += '<tr><td colspan="5" style="padding:1rem;text-align:center;color:#999">لا توجد اشتراكات زيارات منخفضة حالياً</td></tr>';
+    } else {
+        lowVisitsRows.forEach(function (r, i) {
+            var cls3 = i % 2 === 1 ? ' class="row-tinted"' : '';
+            html += '<tr' + cls3 + '><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.membership) + '</td><td>' + esc(r.remaining) + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';
@@ -236,7 +265,7 @@ function renderAccountingOverview() {
 function renderMemberships() {
     var html = '<h2 class="page-title">العضويات</h2><div class="filter-container"><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddMembershipModal()">إضافة عضوية جديدة</button></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>النوع</th><th>الشعار</th><th>السعر الأساسي</th><th>الخصم</th><th>السعر بعد الخصم</th><th>عدد الأشهر</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>النوع</th><th>الشعار</th><th>السعر الأساسي</th><th>الخصم</th><th>السعر بعد الخصم</th><th>عدد الأشهر</th><th>نظام الزيارات</th><th>إظهار للمشتركين</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
     DATA.membershipTypes.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var kind = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? 'عرض' : 'عادية';
@@ -244,7 +273,11 @@ function renderMemberships() {
         var basePrice = Number(r.price || 0);
         var finalPrice = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? Math.max(basePrice - (basePrice * discount / 100), 0) : basePrice;
         var badge = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? (r.badge_icon || '🏷') : '—';
-        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + esc(badge) + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
+        var allowVisits = (r.allow_visits === true || r.allow_visits === 'true' || Number(r.allow_visits || 0) === 1);
+        var showForUsers = (r.show_for_users === true || r.show_for_users === 'true' || Number(r.show_for_users || 0) === 1);
+        var visitsSymbol = allowVisits ? ('✅ (' + Number(r.visits_count || 0) + ')') : '⛔';
+        var showSymbol = showForUsers ? '👁️ ✅' : '🙈 ⛔';
+        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + esc(badge) + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, DATA.membershipTypes.length, 10) + '</div>';
     return html;

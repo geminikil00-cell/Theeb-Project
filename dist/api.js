@@ -602,6 +602,35 @@ function toMoney(v) {
     return isNaN(n) ? 0 : n;
 }
 
+function getAuditActorLabel() {
+    if (!state || !state.currentUser) return 'System (system)';
+    var userName = String(state.currentUser.name || '').trim();
+    var userEmail = String(state.currentUser.email || '').trim().toLowerCase();
+    if (userName && userEmail) return userName + ' (' + userEmail + ')';
+    if (userEmail) return userEmail + ' (' + userEmail + ')';
+    if (userName) return userName + ' (system)';
+    return 'System (system)';
+}
+
+function patchWithColumnFallback(table, query, record, fallbackColumns, options) {
+    var payload = Object.assign({}, record || {});
+    var allowed = Array.isArray(fallbackColumns) ? fallbackColumns.slice() : [];
+
+    function attempt() {
+        return supabaseRequest('PATCH', table, query, payload, options).catch(function (err) {
+            var missing = extractMissingColumnName(err);
+            if (missing && allowed.indexOf(missing) !== -1 && Object.prototype.hasOwnProperty.call(payload, missing)) {
+                delete payload[missing];
+                allowed = allowed.filter(function (c) { return c !== missing; });
+                return attempt();
+            }
+            throw err;
+        });
+    }
+
+    return attempt();
+}
+
 function addMonthsToDate(date, months) {
     var d = new Date(date.getTime());
     d.setMonth(d.getMonth() + Math.max(1, Number(months || 1)));
@@ -828,7 +857,7 @@ var API = {
             city: data.city || '',
             address_details: data.address_details || '',
             birthDate: data.birthDate || '',
-            by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system',
+            by: getAuditActorLabel(),
             status: data.status || 'فعال',
             date: data.date || new Date().toISOString().split('T')[0],
             subs: 1
@@ -857,10 +886,19 @@ var API = {
                     to_date: toDate,
                     fee: amounts.fee,
                     paid: amounts.paid,
-                    status: 'فعال'
+                    status: 'فعال',
+                    by: getAuditActorLabel()
                 };
 
-                return supabaseRequest('POST', SUPABASE.tables.subscriptions, '', subscriptionRec, { returnRows: true })
+                var allowsVisits = membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1);
+                var totalVisits = Math.max(0, Number(membership && (membership.visits_count != null ? membership.visits_count : membership.allowed_visits) || 0));
+                if (allowsVisits && totalVisits > 0) {
+                    subscriptionRec.total_visits = totalVisits;
+                    subscriptionRec.remaining_visits = totalVisits;
+                    subscriptionRec.used_visits = 0;
+                }
+
+                return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
                     .then(function () {
                         if (amounts.paid > 0) {
                             var payRec = {
@@ -874,7 +912,7 @@ var API = {
                                 payment_type: data.paymentType || 'أول مرة',
                                 moveType: 'دائن',
                                 date: new Date().toISOString().replace('T', ' ').substring(0, 19),
-                                by: state.currentUser ? String(state.currentUser.email || 'system') : 'system'
+                                by: getAuditActorLabel()
                             };
                             return API.addPayment(payRec);
                         }
@@ -911,19 +949,104 @@ var API = {
             });
     },
     addCheckin: function (data) {
+        var subscriberId = Number(data && data.subId || 0);
+        var membership = getMembershipByAny(data && data.membId, data && data.membership);
+        var today = todayDateOnly();
+        var sameSubscriberRows = normalizeRows(DATA.subscriptions).filter(function (sub) {
+            return String(sub.subscriber_id || sub.subId || '') === String(subscriberId || '');
+        });
+
+        sameSubscriberRows.sort(function (a, b) {
+            var da = parseDateOnly(a.to_date || a.to || a.subscription_to);
+            var db = parseDateOnly(b.to_date || b.to || b.subscription_to);
+            return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
+        });
+
+        var matchedMembershipSub = sameSubscriberRows.find(function (sub) {
+            var sameMembById = membership && String(sub.membership_id || '') === String(membership.id || '');
+            var sameMembByName = membership && normalizeText(sub.membership_name || '') === normalizeText(membership.name || '');
+            return sameMembById || sameMembByName;
+        }) || null;
+
+        var latestSub = matchedMembershipSub || sameSubscriberRows[0] || null;
+        var subDateText = '';
+        if (latestSub) {
+            var fromText = String(latestSub.from_date || latestSub.from || '').slice(0, 10);
+            var toText = String(latestSub.to_date || latestSub.to || '').slice(0, 10);
+            subDateText = '(' + fromText + ' - ' + toText + ')';
+        }
+
+        var trackableSub = null;
+        for (var i = 0; i < sameSubscriberRows.length; i++) {
+            var row = sameSubscriberRows[i];
+            var fromDate = parseDateOnly(row.from_date || row.from || row.subscription_from);
+            var toDate = parseDateOnly(row.to_date || row.to || row.subscription_to);
+            var activeNow = fromDate && toDate && fromDate.getTime() <= today.getTime() && today.getTime() <= toDate.getTime();
+            if (!activeNow) continue;
+            var rowMembership = getMembershipByAny(row.membership_id, row.membership_name);
+            var allowsVisits = (row.remaining_visits != null)
+                || (row.total_visits != null)
+                || (rowMembership && (rowMembership.allow_visits === true || rowMembership.allow_visits === 'true' || Number(rowMembership.allow_visits || 0) === 1));
+            if (!allowsVisits) continue;
+            if (membership) {
+                var sameById = String(row.membership_id || '') === String(membership.id || '');
+                var sameByName = normalizeText(row.membership_name || '') === normalizeText(membership.name || '');
+                if (!sameById && !sameByName) continue;
+            }
+            trackableSub = row;
+            break;
+        }
+
+        if (trackableSub) {
+            var trackMembership = getMembershipByAny(trackableSub.membership_id, trackableSub.membership_name);
+            var totalVisits = Number(trackableSub.total_visits != null ? trackableSub.total_visits : (trackMembership && (trackMembership.visits_count != null ? trackMembership.visits_count : trackMembership.allowed_visits) || 0));
+            if (totalVisits < 0) totalVisits = 0;
+            var remainingVisits = Number(trackableSub.remaining_visits != null ? trackableSub.remaining_visits : totalVisits);
+            if (remainingVisits <= 0) {
+                return Promise.reject(new Error('لا يمكن تسجيل الدخول: لا توجد زيارات متبقية لهذا الاشتراك.'));
+            }
+        }
+
         var rec = {
             name: data.name,
             date: new Date().toISOString().replace('T', ' ').substring(0, 19),
-            subDate: data.subDate || '',
+            subDate: data.subDate || subDateText || '',
             membership: data.membership || '',
-            status: 'فعال'
+            status: 'فعال',
+            by: getAuditActorLabel()
         };
 
-        return supabaseRequest('POST', SUPABASE.tables.checkins, '', rec, { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.checkins, rec, ['by'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 DATA.checkins.unshift(saved);
-                return saved;
+                if (!trackableSub) return saved;
+
+                var currentTotal = Number(trackableSub.total_visits != null ? trackableSub.total_visits : 0);
+                var currentRemaining = Number(trackableSub.remaining_visits != null ? trackableSub.remaining_visits : currentTotal);
+                var nextRemaining = Math.max(currentRemaining - 1, 0);
+                var currentUsed = Number(trackableSub.used_visits != null ? trackableSub.used_visits : (currentTotal - currentRemaining));
+                var nextUsed = Math.max(currentUsed + 1, 0);
+
+                return patchWithColumnFallback(
+                    SUPABASE.tables.subscriptions,
+                    '?id=eq.' + Number(trackableSub.id),
+                    {
+                        total_visits: currentTotal,
+                        remaining_visits: nextRemaining,
+                        used_visits: nextUsed
+                    },
+                    ['total_visits', 'remaining_visits', 'used_visits'],
+                    { returnRows: true }
+                ).then(function () {
+                    return API.getSubscriptions().then(function () {
+                        return API.getSubscribers().then(function () {
+                            return saved;
+                        });
+                    });
+                }).catch(function () {
+                    return saved;
+                });
             });
     },
     deleteCheckin: function (id) {
@@ -952,12 +1075,18 @@ var API = {
             membership_preset: String(data.membership_preset || ''),
             months: parseInt(data.months || 1, 10),
             extra: parseInt(data.extra || 0, 10),
+            allow_visits: data.allow_visits === true || data.allow_visits === 'true',
+            visits_count: parseInt(data.visits_count || 0, 10),
+            converted_price: parseFloat(data.converted_price || 0),
+            description: String(data.description || ''),
+            show_for_users: data.show_for_users === true || data.show_for_users === 'true',
             from: data.from || new Date().toISOString().split('T')[0],
             to: data.to || '2030-12-31',
-            addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
+            addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
+            by: getAuditActorLabel()
         };
 
-        return supabaseRequest('POST', SUPABASE.tables.memberships, '', rec, { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.memberships, rec, ['by', 'allow_visits', 'visits_count', 'converted_price', 'description', 'show_for_users'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || rec;
                 DATA.membershipTypes.unshift(saved);
@@ -973,7 +1102,7 @@ var API = {
             });
     },
     updateMembership: function (id, data) {
-        return supabaseRequest('PATCH', SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), data, { returnRows: true })
+        return patchWithColumnFallback(SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), data, ['allow_visits', 'visits_count', 'converted_price', 'description', 'show_for_users'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeRows(rows)[0] || data;
                 var idx = DATA.membershipTypes.findIndex(function (m) { return String(m.id) === String(id); });
@@ -995,7 +1124,7 @@ var API = {
             amount: parseFloat(data.amount || 0),
             date: data.date || new Date().toISOString().split('T')[0],
             category: data.category || '',
-            by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system',
+            by: getAuditActorLabel(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
 
@@ -1035,7 +1164,7 @@ var API = {
             shiftType: data.shiftType || '',
             job_title: data.job_title || '',
             salary: data.salary ? Number(data.salary) : 0,
-            by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system',
+            by: getAuditActorLabel(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0],
             lastLogin: ''
         };
@@ -1084,7 +1213,7 @@ var API = {
             payment_type: data.payment_type || '',
             moveType: data.moveType || 'دائن',
             date: data.date || new Date().toISOString().replace('T', ' ').substring(0, 19),
-            by: data.by || (state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system')
+            by: data.by || getAuditActorLabel()
         };
         return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true })
             .then(function (rows) {
@@ -1346,8 +1475,17 @@ var API = {
             to_date: toDate,
             fee: amounts.fee,
             paid: amounts.paid,
-            status: 'فعال'
+            status: 'فعال',
+            by: getAuditActorLabel()
         };
+
+        var allowsVisits = membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1);
+        var totalVisits = Math.max(0, Number(membership && (membership.visits_count != null ? membership.visits_count : membership.allowed_visits) || 0));
+        if (allowsVisits && totalVisits > 0) {
+            subscriptionRec.total_visits = totalVisits;
+            subscriptionRec.remaining_visits = totalVisits;
+            subscriptionRec.used_visits = 0;
+        }
 
         var rec = {
             subId: subId,
@@ -1360,10 +1498,10 @@ var API = {
             payment_type: data.paymentType || 'تجديد',
             moveType: 'دائن',
             date: new Date().toISOString().replace('T', ' ').substring(0, 19),
-            by: state.currentUser ? String(state.currentUser.email || 'system') : 'system'
+            by: getAuditActorLabel()
         };
 
-        return supabaseRequest('POST', SUPABASE.tables.subscriptions, '', subscriptionRec, { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
             .then(function () {
                 if (amounts.paid > 0) {
                     return API.addPayment(rec);
