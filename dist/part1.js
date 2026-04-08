@@ -419,12 +419,65 @@ function filterBar(fields) {
         } else if (f.type === 'date') {
             var dateKey = String(f.optKey || 'dateRange');
             var dateValue = pageFilters[dateKey] || '';
-            html += '<input type="text" class="filter-input" data-filter="' + esc(dateKey) + '" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(dateValue) + '" />';
+            var presetKey = String(f.presetKey || (dateKey + 'Preset'));
+            var presetValue = pageFilters[presetKey] || 'custom';
+            html += renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValue);
         } else {
             html += '<input type="text" class="filter-input" data-filter="' + esc(f.optKey || 'search') + '" placeholder="' + esc(f.placeholder) + '" />';
         }
     });
     return html + '</div>';
+}
+
+function formatMdy(d) {
+    if (!d) return '';
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return mm + '/' + dd + '/' + d.getFullYear();
+}
+
+function buildDateRangeFromPreset(preset, now) {
+    var key = String(preset || 'custom').trim().toLowerCase();
+    if (!key || key === 'custom') return '';
+    if (key === 'all') return '';
+    var ref = now ? new Date(now.getTime()) : new Date();
+    ref.setHours(0, 0, 0, 0);
+    var from = new Date(ref.getTime());
+    var to = new Date(ref.getTime());
+    if (key === 'today') {
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    if (key === 'week') {
+        from.setDate(ref.getDate() - 6);
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    if (key === 'month') {
+        from = new Date(ref.getFullYear(), ref.getMonth(), 1);
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    if (key === 'year') {
+        from = new Date(ref.getFullYear(), 0, 1);
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    return '';
+}
+
+function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValue) {
+    var rangeKey = String(dateKey || 'dateRange');
+    var pKey = String(presetKey || (rangeKey + 'Preset'));
+    var pVal = String(presetValue || 'custom');
+    var html = '<div class="date-filter-wrap">';
+    html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
+    html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
+    html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
+    html += '<option value="month"' + (pVal === 'month' ? ' selected' : '') + '>هذا الشهر</option>';
+    html += '<option value="year"' + (pVal === 'year' ? ' selected' : '') + '>هذه السنة</option>';
+    html += '<option value="custom"' + (pVal === 'custom' ? ' selected' : '') + '>مخصص</option>';
+    html += '<option value="all"' + (pVal === 'all' ? ' selected' : '') + '>الكل</option>';
+    html += '</select>';
+    html += '<input type="text" class="filter-input" data-filter="' + esc(rangeKey) + '" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(dateValue || '') + '" />';
+    html += '</div>';
+    return html;
 }
 
 function getPageFilters(page) {
@@ -634,7 +687,7 @@ function applySubscribersFilters(rows, filters) {
             if ((f.priceSame === 'نعم' && !same) || (f.priceSame === 'لا' && same)) return false;
         }
         if (dateRange) {
-            var rowDate = parseDateSafe(r.birthDate || r.date || r.subscription_to || r.subscription_from);
+            var rowDate = parseDateSafe(r.birthDate || r.birthdate || r.date || r.subscription_to || r.subscription_from);
             if (!rowDate) return false;
             var rowTime = rowDate.getTime();
             if (rowTime < dateRange.from.getTime() || rowTime > dateRange.to.getTime()) return false;

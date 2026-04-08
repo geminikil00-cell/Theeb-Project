@@ -303,6 +303,22 @@ function handleFilter() {
         }
         filters[key] = inp.value;
     });
+
+    Object.keys(filters).forEach(function (k) {
+        if (!/Preset$/i.test(k)) return;
+        var preset = String(filters[k] || '').trim().toLowerCase();
+        var rangeKey = k.replace(/Preset$/i, '');
+        if (!rangeKey) return;
+        if (preset === 'all') {
+            delete filters[rangeKey];
+            return;
+        }
+        if (preset && preset !== 'custom') {
+            var autoRange = buildDateRangeFromPreset(preset);
+            if (autoRange) filters[rangeKey] = autoRange;
+        }
+    });
+
     state.currentFilters[state.currentPage] = filters;
     navigate(state.currentPage);
     showToast('تم تطبيق الفلتر', 'success');
@@ -564,8 +580,30 @@ function renderCharts(page) {
     function buildAgeBuckets() {
         var buckets = { female: [0, 0, 0, 0, 0, 0], male: [0, 0, 0, 0, 0, 0] };
         var bucketLabels = ['0-10', '11-20', '21-30', '31-40', '41-50', '51+'];
+
+        function parseBirthDate(v) {
+            if (!v) return null;
+            var s = String(v).trim().replace(/\u200f|\u200e/g, '');
+            if (!s) return null;
+            var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (iso) {
+                var id = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+                return isNaN(id.getTime()) ? null : id;
+            }
+            var dmy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+            if (dmy) {
+                var dd = Number(dmy[1]);
+                var mm = Number(dmy[2]);
+                if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+                    var d = new Date(Number(dmy[3]), mm - 1, dd);
+                    if (!isNaN(d.getTime())) return d;
+                }
+            }
+            return parseDateSafe(s);
+        }
+
         DATA.subscribers.forEach(function (s) {
-            var dob = parseDateSafe(s.birthDate || s.date_of_birth || s.birth_date);
+            var dob = parseBirthDate(s.birthDate || s.birthdate || s.date_of_birth || s.birth_date);
             if (!dob) return;
             var age = Math.floor((Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
             if (!isFinite(age) || age < 0 || age > 120) return;
@@ -596,7 +634,7 @@ function renderCharts(page) {
             DATA.expenses.forEach(function (e) {
                 if (monthIndexFromDate(e.date || e.addDate) === idx) monthExpense += Number(e.amount || 0);
             });
-            return monthIncome - monthExpense;
+            return Math.max(monthIncome - monthExpense, 0);
         });
 
         var pe = document.getElementById('pieChart');

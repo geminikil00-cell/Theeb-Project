@@ -560,11 +560,37 @@ function ensureDeleteAffected(rows, label) {
 
 function parseDateOnly(v) {
     if (!v) return null;
-    var s = String(v).trim();
+    var s = String(v).trim().replace(/\u200f|\u200e/g, '');
     if (!s) return null;
-    var m = s.match(/\d{4}-\d{2}-\d{2}/);
-    var raw = m ? m[0] : s;
-    var d = new Date(raw);
+    var iso = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) {
+        var id = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+        if (!isNaN(id.getTime())) {
+            id.setHours(0, 0, 0, 0);
+            return id;
+        }
+    }
+    var slash = s.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+    if (slash) {
+        var a = Number(slash[1]);
+        var b = Number(slash[2]);
+        var y = Number(slash[3]);
+        var day = a;
+        var month = b;
+        if (a <= 12 && b <= 12) {
+            month = a;
+            day = b;
+        } else if (a <= 12 && b > 12) {
+            month = a;
+            day = b;
+        }
+        var sd = new Date(y, month - 1, day);
+        if (!isNaN(sd.getTime())) {
+            sd.setHours(0, 0, 0, 0);
+            return sd;
+        }
+    }
+    var d = new Date(s);
     if (isNaN(d.getTime())) return null;
     d.setHours(0, 0, 0, 0);
     return d;
@@ -581,6 +607,15 @@ function todayDateOnly() {
     var d = new Date();
     d.setHours(0, 0, 0, 0);
     return d;
+}
+
+function normalizeSubscriberRow(row) {
+    var out = Object.assign({}, row || {});
+    if (!out.birthDate && out.birth_date) out.birthDate = out.birth_date;
+    if (!out.birthDate && out.birthdate) out.birthDate = out.birthdate;
+    if (!out.birthDate && out.date_of_birth) out.birthDate = out.date_of_birth;
+    if (!out.date && out.addDate) out.date = out.addDate;
+    return out;
 }
 
 function getMembershipNameById(id) {
@@ -914,7 +949,7 @@ var API = {
     getSubscribers: function (filters) {
         return supabaseRequest('GET', SUPABASE.tables.subscribers, toQuery(filters), null, { returnRows: false })
             .then(function (rows) {
-                DATA.subscribers = normalizeRows(rows);
+                DATA.subscribers = normalizeRows(rows).map(normalizeSubscriberRow);
                 applySubscriberStateFromSubscriptions();
                 return DATA.subscribers;
             });
@@ -933,6 +968,9 @@ var API = {
             city: data.city || '',
             address_details: data.address_details || '',
             birthDate: data.birthDate || '',
+            birthdate: data.birthDate || '',
+            birth_date: data.birthDate || '',
+            date_of_birth: data.birthDate || '',
             how_known: data.how_known || data.howKnow || '',
             responsible_employee: data.responsible_employee || data.employee || '',
             occupation: data.occupation || data.job || '',
@@ -952,9 +990,9 @@ var API = {
         var dates = resolveSubscriptionDates(data.from, data.to, membership);
         var amounts = resolveSubscriptionAmounts(data, membership);
 
-        return insertWithColumnFallback(SUPABASE.tables.subscribers, rec, ['birthDate', 'by', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.subscribers, rec, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'by', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || rec;
+            var saved = normalizeSubscriberRow(normalizeRows(rows)[0] || rec);
                 var fromDate = formatYmd(dates.fromDate);
                 var toDate = formatYmd(dates.toDate);
                 var subscriptionRec = {
@@ -976,6 +1014,10 @@ var API = {
                     subscriptionRec.total_visits = totalVisits;
                     subscriptionRec.remaining_visits = totalVisits;
                     subscriptionRec.used_visits = 0;
+                } else {
+                    subscriptionRec.total_visits = null;
+                    subscriptionRec.remaining_visits = null;
+                    subscriptionRec.used_visits = null;
                 }
 
                 return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
@@ -1012,9 +1054,15 @@ var API = {
             });
     },
     updateSubscriber: function (id, data) {
-        return supabaseRequest('PATCH', SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), data, { returnRows: true })
+        var payload = Object.assign({}, data || {});
+        if (Object.prototype.hasOwnProperty.call(payload, 'birthDate')) {
+            payload.birthdate = payload.birthDate;
+            payload.birth_date = payload.birthDate;
+            payload.date_of_birth = payload.birthDate;
+        }
+        return patchWithColumnFallback(SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), payload, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeRows(rows)[0] || data;
+                var saved = normalizeSubscriberRow(normalizeRows(rows)[0] || payload);
                 var idx = DATA.subscribers.findIndex(function (x) { return String(x.id) === String(id); });
                 if (idx !== -1) DATA.subscribers[idx] = Object.assign({}, DATA.subscribers[idx], saved);
                 return saved;
@@ -1607,6 +1655,10 @@ var API = {
             subscriptionRec.total_visits = totalVisits;
             subscriptionRec.remaining_visits = totalVisits;
             subscriptionRec.used_visits = 0;
+        } else {
+            subscriptionRec.total_visits = null;
+            subscriptionRec.remaining_visits = null;
+            subscriptionRec.used_visits = null;
         }
 
         var rec = {
@@ -1682,13 +1734,19 @@ var API = {
             paid: amounts.paid,
             status: data.status || 'فعال'
         };
+        var membershipAllowsVisits = (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1);
+        if (!membershipAllowsVisits) {
+            payload.total_visits = null;
+            payload.remaining_visits = null;
+            payload.used_visits = null;
+        }
         if (data.total_visits != null) {
             payload.total_visits = Math.max(0, Number(data.total_visits) || 0);
         }
         if (data.remaining_visits != null) {
             payload.remaining_visits = Math.max(0, Number(data.remaining_visits) || 0);
         }
-        if (payload.total_visits != null || payload.remaining_visits != null) {
+        if (membershipAllowsVisits && (payload.total_visits != null || payload.remaining_visits != null)) {
             var totalVisits = payload.total_visits != null ? payload.total_visits : Math.max(0, Number(data.total_visits) || 0);
             var remainingVisits = payload.remaining_visits != null ? payload.remaining_visits : Math.max(0, Number(data.remaining_visits) || 0);
             if (remainingVisits > totalVisits) remainingVisits = totalVisits;

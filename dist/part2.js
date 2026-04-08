@@ -84,8 +84,8 @@ function renderHome() {
             return String(m.id || '') === String(sub.membership_id || '')
                 || normalizeText(m.name || '') === normalizeText(sub.membership_name || '');
         }) || null;
-        var allowsVisits = (sub.total_visits != null)
-            || (sub.remaining_visits != null)
+        var allowsVisits = (sub.total_visits != null && Number(sub.total_visits) > 0)
+            || (sub.remaining_visits != null && Number(sub.remaining_visits) > 0)
             || (membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1));
         if (!allowsVisits) return null;
         var remaining = Number(sub.remaining_visits != null ? sub.remaining_visits : sub.remaining_uses);
@@ -209,8 +209,14 @@ function renderSubscriberSubscriptionsPage() {
         rows.forEach(function (sub, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
             var subId = esc(sub.id || '');
-            var hasVisits = sub.total_visits != null || sub.remaining_visits != null;
-            var visitsDisplay = hasVisits ? ((sub.total_visits != null ? Number(sub.total_visits) : 0) + ' / ' + (sub.remaining_visits != null ? Number(sub.remaining_visits) : 0)) : '—';
+            var membershipRow = DATA.membershipTypes.find(function (m) {
+                return String(m.id || '') === String(sub.membership_id || '') || normalizeText(m.name || '') === normalizeText(sub.membership_name || '');
+            }) || null;
+            var membershipAllowsVisits = membershipRow && (membershipRow.allow_visits === true || membershipRow.allow_visits === 'true' || Number(membershipRow.allow_visits || 0) === 1);
+            var totalVisits = Number(sub.total_visits != null ? sub.total_visits : 0);
+            var remainingVisits = Number(sub.remaining_visits != null ? sub.remaining_visits : 0);
+            var hasVisits = membershipAllowsVisits || totalVisits > 0 || remainingVisits > 0;
+            var visitsDisplay = hasVisits ? (Math.max(totalVisits, 0) + ' / ' + Math.max(remainingVisits, 0)) : 'غير محدود';
             html += '<tr' + cls + ' data-type="subscription" data-id="' + subId + '"><td>' + subId + '</td><td>' + esc(sub.membership_name || '') + '</td><td>' + Number(sub.fee || 0).toFixed(2) + '</td><td>' + Number(sub.paid || 0).toFixed(2) + '</td><td>' + esc(String(sub.from_date || '').slice(0, 10)) + '</td><td>' + esc(String(sub.to_date || '').slice(0, 10)) + '</td><td>' + esc(visitsDisplay) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscription" data-id="' + subId + '"') + '</td></tr>';
         });
     }
@@ -407,7 +413,7 @@ function renderReportSales() {
     html += '<div class="export-actions"><button class="print-btn" title="طباعة" onclick="window.print()">\uD83D\uDDA8</button><button class="excel-btn" title="Excel" onclick="exportTableCSV()">\uD83D\uDCD7</button></div>';
     html += '<div class="filter-container">';
     html += '<div class="filter-grid" style="grid-template-columns:1.1fr 1fr 1fr 1fr;gap:.8rem">';
-    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(rangeValue) + '" />';
+    html += renderDateRangeFilterControls('dateRange', 'dateRangePreset', rangeValue, pageFilters.dateRangePreset || 'custom');
     html += '<select class="filter-select" data-filter="salesType"><option value="الكل">إختر النوع</option><option value="يومي"' + (normalizeText(typeFilter) === normalizeText('يومي') ? ' selected' : '') + '>يومي</option><option value="شهري"' + (normalizeText(typeFilter) === normalizeText('شهري') ? ' selected' : '') + '>شهري</option><option value="سنوي"' + (normalizeText(typeFilter) === normalizeText('سنوي') ? ' selected' : '') + '>سنوي</option></select>';
     html += '<select class="filter-select" data-filter="expenseCategory"><option value="الكل">الفئة</option>';
     getFilterOptions('expenseCategory').forEach(function (cat, i) {
@@ -503,7 +509,7 @@ function renderReportPayments() {
     });
     html += '</select>';
     html += '<select class="filter-select" data-filter="payType"><option value="الكل">إختر نوع الدفعة</option><option value="نقدي"' + (normalizeText(pageFilters.payType || '') === normalizeText('نقدي') ? ' selected' : '') + '>نقدي</option><option value="فيزا"' + (normalizeText(pageFilters.payType || '') === normalizeText('فيزا') ? ' selected' : '') + '>فيزا</option><option value="شيك"' + (normalizeText(pageFilters.payType || '') === normalizeText('شيك') ? ' selected' : '') + '>شيك</option><option value="كليك"' + (normalizeText(pageFilters.payType || '') === normalizeText('كليك') ? ' selected' : '') + '>كليك</option><option value="المحفظة"' + (normalizeText(pageFilters.payType || '') === normalizeText('المحفظة') ? ' selected' : '') + '>المحفظة</option></select>';
-    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(rangeValue) + '" />';
+    html += renderDateRangeFilterControls('dateRange', 'dateRangePreset', rangeValue, pageFilters.dateRangePreset || 'custom');
     html += '<select class="filter-select" data-filter="subscriber"><option value="الكل">إختر المشترك</option>';
     getFilterOptions('subscriber').forEach(function (subscriber, idx) {
         if (idx === 0) return;
@@ -580,7 +586,7 @@ function renderReportBudget() {
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
-    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem"><input type="text" class="filter-input" data-filter="dateRange" style="max-width:280px" value="' + esc(dateRangeFilter || '04/30/2026 - 04/01/2026') + '" /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter || '04/30/2026 - 04/01/2026', pageFilters.dateRangePreset || 'custom') + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr><td>مجموع المدفوعات</td><td>' + totalPayments.toFixed(2) + '</td></tr><tr><td>مجموع قيمة الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-green"><td>الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>ديون الإشتراكات</td><td>' + totalDebts.toFixed(2) + '</td></tr>';
@@ -627,7 +633,7 @@ function renderReportSubscriptions() {
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }]);
     html += '<div class="filter-grid filter-grid-3">';
     html += '<select class="filter-select" data-filter="subStatus"><option value="الكل">حالة الاشتراك</option><option value="فعال"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('فعال') ? ' selected' : '') + '>فعال</option><option value="منتهي"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('منتهي') ? ' selected' : '') + '>منتهي</option><option value="مجمد"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('مجمد') ? ' selected' : '') + '>مجمد</option></select>';
-    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(dateRangeFilter || '04/30/2026 - 04/01/2026') + '" />';
+    html += renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter || '04/30/2026 - 04/01/2026', pageFilters.dateRangePreset || 'custom');
     html += '<input type="text" class="filter-input" data-filter="search" placeholder="إبحث عن ..." value="' + esc(pageFilters.search || '') + '" />';
     html += '</div>';
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';

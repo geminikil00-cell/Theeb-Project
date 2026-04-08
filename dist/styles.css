@@ -555,6 +555,13 @@ nav {
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.15);
 }
 
+.date-filter-wrap {
+  display: grid;
+  grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+}
+
 .filter-actions {
   display: flex;
   align-items: center;
@@ -1199,6 +1206,10 @@ a.subscriptions-link:hover {
   }
 
   .filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .date-filter-wrap {
     grid-template-columns: 1fr;
   }
 

@@ -419,12 +419,65 @@ function filterBar(fields) {
         } else if (f.type === 'date') {
             var dateKey = String(f.optKey || 'dateRange');
             var dateValue = pageFilters[dateKey] || '';
-            html += '<input type="text" class="filter-input" data-filter="' + esc(dateKey) + '" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(dateValue) + '" />';
+            var presetKey = String(f.presetKey || (dateKey + 'Preset'));
+            var presetValue = pageFilters[presetKey] || 'custom';
+            html += renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValue);
         } else {
             html += '<input type="text" class="filter-input" data-filter="' + esc(f.optKey || 'search') + '" placeholder="' + esc(f.placeholder) + '" />';
         }
     });
     return html + '</div>';
+}
+
+function formatMdy(d) {
+    if (!d) return '';
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return mm + '/' + dd + '/' + d.getFullYear();
+}
+
+function buildDateRangeFromPreset(preset, now) {
+    var key = String(preset || 'custom').trim().toLowerCase();
+    if (!key || key === 'custom') return '';
+    if (key === 'all') return '';
+    var ref = now ? new Date(now.getTime()) : new Date();
+    ref.setHours(0, 0, 0, 0);
+    var from = new Date(ref.getTime());
+    var to = new Date(ref.getTime());
+    if (key === 'today') {
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    if (key === 'week') {
+        from.setDate(ref.getDate() - 6);
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    if (key === 'month') {
+        from = new Date(ref.getFullYear(), ref.getMonth(), 1);
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    if (key === 'year') {
+        from = new Date(ref.getFullYear(), 0, 1);
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
+    return '';
+}
+
+function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValue) {
+    var rangeKey = String(dateKey || 'dateRange');
+    var pKey = String(presetKey || (rangeKey + 'Preset'));
+    var pVal = String(presetValue || 'custom');
+    var html = '<div class="date-filter-wrap">';
+    html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
+    html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
+    html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
+    html += '<option value="month"' + (pVal === 'month' ? ' selected' : '') + '>هذا الشهر</option>';
+    html += '<option value="year"' + (pVal === 'year' ? ' selected' : '') + '>هذه السنة</option>';
+    html += '<option value="custom"' + (pVal === 'custom' ? ' selected' : '') + '>مخصص</option>';
+    html += '<option value="all"' + (pVal === 'all' ? ' selected' : '') + '>الكل</option>';
+    html += '</select>';
+    html += '<input type="text" class="filter-input" data-filter="' + esc(rangeKey) + '" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(dateValue || '') + '" />';
+    html += '</div>';
+    return html;
 }
 
 function getPageFilters(page) {
@@ -634,7 +687,7 @@ function applySubscribersFilters(rows, filters) {
             if ((f.priceSame === 'نعم' && !same) || (f.priceSame === 'لا' && same)) return false;
         }
         if (dateRange) {
-            var rowDate = parseDateSafe(r.birthDate || r.date || r.subscription_to || r.subscription_from);
+            var rowDate = parseDateSafe(r.birthDate || r.birthdate || r.date || r.subscription_to || r.subscription_from);
             if (!rowDate) return false;
             var rowTime = rowDate.getTime();
             if (rowTime < dateRange.from.getTime() || rowTime > dateRange.to.getTime()) return false;
@@ -723,14 +776,7 @@ function runApiAction(action, onSuccess) {
     Promise.resolve()
         .then(action)
         .then(onSuccess)
-        .catch(function (err) {
-            // Re-enable any loading save buttons on error
-            document.querySelectorAll('.btn-save.btn-loading').forEach(function (btn) {
-                btn.classList.remove('btn-loading');
-                btn.disabled = false;
-            });
-            handleApiError(err);
-        });
+        .catch(handleApiError);
 }
 
 function getSalaryMonthKey(dateObj) {
@@ -936,26 +982,6 @@ function openAddSubscriberModal() {
         var finalAddress = city + (addrDetails ? ' - ' + addrDetails : '');
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
         if (!isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
-
-        // Phone duplicate check
-        var existingWithPhone = DATA.subscribers.find(function (s) {
-            return String(s.phone || '').trim() === phone;
-        });
-        var warningEl = document.getElementById('mf_phone_warning');
-        if (existingWithPhone && !document.getElementById('mf_phone_acknowledged')) {
-            if (!warningEl) {
-                var warnHtml = '<div class="phone-warning-banner" id="mf_phone_warning"><span class="warn-icon">⚠️</span><span>هذا الرقم مسجل بالفعل للمشترك: <strong>' + esc(existingWithPhone.name) + '</strong></span><button type="button" class="add-new-btn" id="mf_phone_continue" style="margin-right:auto;font-size:0.75rem;padding:0.3rem 0.7rem">متابعة على أي حال</button></div>';
-                document.getElementById('mf_phone').closest('.form-row').insertAdjacentHTML('afterend', warnHtml);
-                document.getElementById('mf_phone_continue').onclick = function () {
-                    var ack = document.createElement('input');
-                    ack.type = 'hidden'; ack.id = 'mf_phone_acknowledged'; ack.value = '1';
-                    document.getElementById('mf_phone_warning').appendChild(ack);
-                    document.getElementById('mf_phone_warning').innerHTML = '<span class="warn-icon">✅</span><span>تم تأكيد المتابعة بالرقم المكرر</span><input type="hidden" id="mf_phone_acknowledged" value="1" />';
-                    document.getElementById('mf_save').click();
-                };
-            }
-            return;
-        }
         var mode = getDiscountMode();
         var globalDiscount = Number(globalDiscountEl.value || 0);
         if (mode === 'all' && (globalDiscount < 0 || globalDiscount > 100)) {
@@ -1008,10 +1034,6 @@ function openAddSubscriberModal() {
             });
         }
 
-        var mfSaveBtn = document.getElementById('mf_save');
-        if (mfSaveBtn.classList.contains('btn-loading')) return;
-        mfSaveBtn.classList.add('btn-loading');
-        mfSaveBtn.disabled = true;
         runApiAction(function () {
             var first = subscriptionsPayload[0];
             var firstSelect = rowElements[0].querySelector('.mf_membership');
@@ -1784,9 +1806,6 @@ function openAddCheckinModal() {
             showToast('لا يوجد اشتراك فعال لهذا المشترك', 'warning');
             return;
         }
-        if (saveBtn.classList.contains('btn-loading')) return;
-        saveBtn.classList.add('btn-loading');
-        saveBtn.disabled = true;
         runApiAction(function () {
             var selectedSub = subEl.options[subEl.selectedIndex];
             var selectedMemb = membEl.options[membEl.selectedIndex];
@@ -2159,8 +2178,8 @@ function renderHome() {
             return String(m.id || '') === String(sub.membership_id || '')
                 || normalizeText(m.name || '') === normalizeText(sub.membership_name || '');
         }) || null;
-        var allowsVisits = (sub.total_visits != null)
-            || (sub.remaining_visits != null)
+        var allowsVisits = (sub.total_visits != null && Number(sub.total_visits) > 0)
+            || (sub.remaining_visits != null && Number(sub.remaining_visits) > 0)
             || (membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1));
         if (!allowsVisits) return null;
         var remaining = Number(sub.remaining_visits != null ? sub.remaining_visits : sub.remaining_uses);
@@ -2206,33 +2225,7 @@ function renderSubscribersOverview() {
         return sum + Number(sub.fee || 0);
     }, 0);
 
-    var pageFilters = getPageFilters();
-    var selectedPreset = pageFilters._datePreset || '';
-    var displayLabel = selectedPreset || 'اختر الفترة';
-    var todayFormatted = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
-
-    var html = '<h2 class="page-title">نظرة عامة</h2>';
-    html += '<div class="filter-container" style="margin-bottom:1.2rem">';
-    html += '<div style="display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap">';
-    html += '<div class="date-range-wrapper" id="overviewDateRangeWrap">';
-    html += '<div class="date-range-trigger" id="overviewDateRangeTrigger"><span id="overviewDateRangeLabel">' + esc(displayLabel) + '</span><span class="dr-arrow">▼</span></div>';
-    html += '<div class="date-range-dropdown" id="overviewDateRangeDropdown">';
-    html += '<button class="dr-option remove-date" data-preset="">إزالة التاريخ</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'اليوم' ? ' active' : '') + '" data-preset="اليوم">اليوم</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'أمس' ? ' active' : '') + '" data-preset="أمس">أمس</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'هذا الشهر' ? ' active' : '') + '" data-preset="هذا الشهر">هذا الشهر</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'الشهر الماضي' ? ' active' : '') + '" data-preset="الشهر الماضي">الشهر الماضي</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'هذه السنة' ? ' active' : '') + '" data-preset="هذه السنة">هذه السنة</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'السنة الماضية' ? ' active' : '') + '" data-preset="السنة الماضية">السنة الماضية</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'هذا الربع' ? ' active' : '') + '" data-preset="هذا الربع">هذا الربع</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'الربع الماضي' ? ' active' : '') + '" data-preset="الربع الماضي">الربع الماضي</button>';
-    html += '<button class="dr-option' + (selectedPreset === 'تاريخ محدد' ? ' active' : '') + '" data-preset="تاريخ محدد">تاريخ محدد</button>';
-    html += '</div></div>';
-    html += '<input type="text" class="filter-input" data-filter="dateRange" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="' + esc(pageFilters.dateRange || '') + '" style="max-width:280px;display:' + (selectedPreset === 'تاريخ محدد' ? 'block' : 'none') + '" id="overviewCustomDateInput" />';
-    html += '<button class="search-btn" onclick="handleFilter()">بحث</button>';
-    html += '</div></div>';
-
-    html += '<div class="stats-grid">';
+    var html = '<h2 class="page-title">نظرة عامة</h2><div class="stats-grid">';
     html += '<div class="stat-card" style="background:#1E1E1E;cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
     html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
     html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
@@ -2250,16 +2243,6 @@ function renderSubscribersOverview() {
     html += '</div><div class="charts-grid">';
     html += '<div class="chart-card"><h3>زيارات المشتركين لكل شهر</h3><div class="chart-wrapper"><canvas id="visitsChart"></canvas></div></div>';
     html += '<div class="chart-card"><h3>ربح الاشتراكات لكل شهر</h3><div class="chart-wrapper"><canvas id="profitChart"></canvas></div></div></div>';
-
-    html += '<div class="chart-legend-box"><h4>دليل الألوان</h4><div class="chart-legend-items">';
-    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#FDA4AF"></span>إناث</div>';
-    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#93C5FD"></span>ذكور</div>';
-    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#4ADE80"></span>مشتركين جدد / نشاط</div>';
-    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#A78BFA"></span>اشتراكات</div>';
-    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#38BDF8"></span>زيارات</div>';
-    html += '<div class="chart-legend-item"><span class="chart-legend-dot" style="background:#FB923C"></span>أرباح / مصاريف</div>';
-    html += '</div></div>';
-
     return html;
 }
 
@@ -2320,8 +2303,14 @@ function renderSubscriberSubscriptionsPage() {
         rows.forEach(function (sub, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
             var subId = esc(sub.id || '');
-            var hasVisits = sub.total_visits != null || sub.remaining_visits != null;
-            var visitsDisplay = hasVisits ? ((sub.total_visits != null ? Number(sub.total_visits) : 0) + ' / ' + (sub.remaining_visits != null ? Number(sub.remaining_visits) : 0)) : '—';
+            var membershipRow = DATA.membershipTypes.find(function (m) {
+                return String(m.id || '') === String(sub.membership_id || '') || normalizeText(m.name || '') === normalizeText(sub.membership_name || '');
+            }) || null;
+            var membershipAllowsVisits = membershipRow && (membershipRow.allow_visits === true || membershipRow.allow_visits === 'true' || Number(membershipRow.allow_visits || 0) === 1);
+            var totalVisits = Number(sub.total_visits != null ? sub.total_visits : 0);
+            var remainingVisits = Number(sub.remaining_visits != null ? sub.remaining_visits : 0);
+            var hasVisits = membershipAllowsVisits || totalVisits > 0 || remainingVisits > 0;
+            var visitsDisplay = hasVisits ? (Math.max(totalVisits, 0) + ' / ' + Math.max(remainingVisits, 0)) : 'غير محدود';
             html += '<tr' + cls + ' data-type="subscription" data-id="' + subId + '"><td>' + subId + '</td><td>' + esc(sub.membership_name || '') + '</td><td>' + Number(sub.fee || 0).toFixed(2) + '</td><td>' + Number(sub.paid || 0).toFixed(2) + '</td><td>' + esc(String(sub.from_date || '').slice(0, 10)) + '</td><td>' + esc(String(sub.to_date || '').slice(0, 10)) + '</td><td>' + esc(visitsDisplay) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscription" data-id="' + subId + '"') + '</td></tr>';
         });
     }
@@ -2518,7 +2507,7 @@ function renderReportSales() {
     html += '<div class="export-actions"><button class="print-btn" title="طباعة" onclick="window.print()">\uD83D\uDDA8</button><button class="excel-btn" title="Excel" onclick="exportTableCSV()">\uD83D\uDCD7</button></div>';
     html += '<div class="filter-container">';
     html += '<div class="filter-grid" style="grid-template-columns:1.1fr 1fr 1fr 1fr;gap:.8rem">';
-    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(rangeValue) + '" />';
+    html += renderDateRangeFilterControls('dateRange', 'dateRangePreset', rangeValue, pageFilters.dateRangePreset || 'custom');
     html += '<select class="filter-select" data-filter="salesType"><option value="الكل">إختر النوع</option><option value="يومي"' + (normalizeText(typeFilter) === normalizeText('يومي') ? ' selected' : '') + '>يومي</option><option value="شهري"' + (normalizeText(typeFilter) === normalizeText('شهري') ? ' selected' : '') + '>شهري</option><option value="سنوي"' + (normalizeText(typeFilter) === normalizeText('سنوي') ? ' selected' : '') + '>سنوي</option></select>';
     html += '<select class="filter-select" data-filter="expenseCategory"><option value="الكل">الفئة</option>';
     getFilterOptions('expenseCategory').forEach(function (cat, i) {
@@ -2614,7 +2603,7 @@ function renderReportPayments() {
     });
     html += '</select>';
     html += '<select class="filter-select" data-filter="payType"><option value="الكل">إختر نوع الدفعة</option><option value="نقدي"' + (normalizeText(pageFilters.payType || '') === normalizeText('نقدي') ? ' selected' : '') + '>نقدي</option><option value="فيزا"' + (normalizeText(pageFilters.payType || '') === normalizeText('فيزا') ? ' selected' : '') + '>فيزا</option><option value="شيك"' + (normalizeText(pageFilters.payType || '') === normalizeText('شيك') ? ' selected' : '') + '>شيك</option><option value="كليك"' + (normalizeText(pageFilters.payType || '') === normalizeText('كليك') ? ' selected' : '') + '>كليك</option><option value="المحفظة"' + (normalizeText(pageFilters.payType || '') === normalizeText('المحفظة') ? ' selected' : '') + '>المحفظة</option></select>';
-    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(rangeValue) + '" />';
+    html += renderDateRangeFilterControls('dateRange', 'dateRangePreset', rangeValue, pageFilters.dateRangePreset || 'custom');
     html += '<select class="filter-select" data-filter="subscriber"><option value="الكل">إختر المشترك</option>';
     getFilterOptions('subscriber').forEach(function (subscriber, idx) {
         if (idx === 0) return;
@@ -2691,7 +2680,7 @@ function renderReportBudget() {
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
-    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem"><input type="text" class="filter-input" data-filter="dateRange" style="max-width:280px" value="' + esc(dateRangeFilter || '04/30/2026 - 04/01/2026') + '" /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter || '04/30/2026 - 04/01/2026', pageFilters.dateRangePreset || 'custom') + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr><td>مجموع المدفوعات</td><td>' + totalPayments.toFixed(2) + '</td></tr><tr><td>مجموع قيمة الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-green"><td>الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>ديون الإشتراكات</td><td>' + totalDebts.toFixed(2) + '</td></tr>';
@@ -2738,7 +2727,7 @@ function renderReportSubscriptions() {
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }, { type: 'select', placeholder: 'إختر الموظف', optKey: 'employee' }]);
     html += '<div class="filter-grid filter-grid-3">';
     html += '<select class="filter-select" data-filter="subStatus"><option value="الكل">حالة الاشتراك</option><option value="فعال"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('فعال') ? ' selected' : '') + '>فعال</option><option value="منتهي"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('منتهي') ? ' selected' : '') + '>منتهي</option><option value="مجمد"' + (normalizeText(pageFilters.subStatus || '') === normalizeText('مجمد') ? ' selected' : '') + '>مجمد</option></select>';
-    html += '<input type="text" class="filter-input" data-filter="dateRange" value="' + esc(dateRangeFilter || '04/30/2026 - 04/01/2026') + '" />';
+    html += renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter || '04/30/2026 - 04/01/2026', pageFilters.dateRangePreset || 'custom');
     html += '<input type="text" class="filter-input" data-filter="search" placeholder="إبحث عن ..." value="' + esc(pageFilters.search || '') + '" />';
     html += '</div>';
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
@@ -3290,6 +3279,22 @@ function handleFilter() {
         }
         filters[key] = inp.value;
     });
+
+    Object.keys(filters).forEach(function (k) {
+        if (!/Preset$/i.test(k)) return;
+        var preset = String(filters[k] || '').trim().toLowerCase();
+        var rangeKey = k.replace(/Preset$/i, '');
+        if (!rangeKey) return;
+        if (preset === 'all') {
+            delete filters[rangeKey];
+            return;
+        }
+        if (preset && preset !== 'custom') {
+            var autoRange = buildDateRangeFromPreset(preset);
+            if (autoRange) filters[rangeKey] = autoRange;
+        }
+    });
+
     state.currentFilters[state.currentPage] = filters;
     navigate(state.currentPage);
     showToast('تم تطبيق الفلتر', 'success');
@@ -3478,74 +3483,6 @@ function navigate(page) {
             } catch (chartErr) {
                 console.error(chartErr);
             }
-            // Date range dropdown handler for overview pages
-            var drTrigger = document.getElementById('overviewDateRangeTrigger');
-            var drDropdown = document.getElementById('overviewDateRangeDropdown');
-            var drLabel = document.getElementById('overviewDateRangeLabel');
-            var drCustomInput = document.getElementById('overviewCustomDateInput');
-            if (drTrigger && drDropdown) {
-                drTrigger.onclick = function (e) {
-                    e.stopPropagation();
-                    drDropdown.classList.toggle('open');
-                };
-                document.addEventListener('click', function closeDr(ev) {
-                    if (!drDropdown.contains(ev.target) && ev.target !== drTrigger) {
-                        drDropdown.classList.remove('open');
-                    }
-                });
-                drDropdown.querySelectorAll('.dr-option').forEach(function (btn) {
-                    btn.onclick = function () {
-                        var preset = btn.dataset.preset || '';
-                        var now = new Date();
-                        var dateStr = '';
-                        if (preset === 'اليوم') {
-                            var td = (now.getMonth() + 1) + '/' + now.getDate() + '/' + now.getFullYear();
-                            dateStr = td + ' - ' + td;
-                        } else if (preset === 'أمس') {
-                            var yd = new Date(now); yd.setDate(yd.getDate() - 1);
-                            var yds = (yd.getMonth() + 1) + '/' + yd.getDate() + '/' + yd.getFullYear();
-                            dateStr = yds + ' - ' + yds;
-                        } else if (preset === 'هذا الشهر') {
-                            var ms = new Date(now.getFullYear(), now.getMonth(), 1);
-                            var me = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                            dateStr = (ms.getMonth() + 1) + '/' + ms.getDate() + '/' + ms.getFullYear() + ' - ' + (me.getMonth() + 1) + '/' + me.getDate() + '/' + me.getFullYear();
-                        } else if (preset === 'الشهر الماضي') {
-                            var pms = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-                            var pme = new Date(now.getFullYear(), now.getMonth(), 0);
-                            dateStr = (pms.getMonth() + 1) + '/' + pms.getDate() + '/' + pms.getFullYear() + ' - ' + (pme.getMonth() + 1) + '/' + pme.getDate() + '/' + pme.getFullYear();
-                        } else if (preset === 'هذه السنة') {
-                            dateStr = '1/1/' + now.getFullYear() + ' - 12/31/' + now.getFullYear();
-                        } else if (preset === 'السنة الماضية') {
-                            dateStr = '1/1/' + (now.getFullYear() - 1) + ' - 12/31/' + (now.getFullYear() - 1);
-                        } else if (preset === 'هذا الربع') {
-                            var q = Math.floor(now.getMonth() / 3);
-                            var qs = new Date(now.getFullYear(), q * 3, 1);
-                            var qe = new Date(now.getFullYear(), q * 3 + 3, 0);
-                            dateStr = (qs.getMonth() + 1) + '/' + qs.getDate() + '/' + qs.getFullYear() + ' - ' + (qe.getMonth() + 1) + '/' + qe.getDate() + '/' + qe.getFullYear();
-                        } else if (preset === 'الربع الماضي') {
-                            var pq = Math.floor(now.getMonth() / 3) - 1;
-                            var pqy = now.getFullYear(); if (pq < 0) { pq = 3; pqy--; }
-                            var pqs = new Date(pqy, pq * 3, 1);
-                            var pqe = new Date(pqy, pq * 3 + 3, 0);
-                            dateStr = (pqs.getMonth() + 1) + '/' + pqs.getDate() + '/' + pqs.getFullYear() + ' - ' + (pqe.getMonth() + 1) + '/' + pqe.getDate() + '/' + pqe.getFullYear();
-                        } else if (preset === 'تاريخ محدد') {
-                            if (drCustomInput) drCustomInput.style.display = 'block';
-                            if (drLabel) drLabel.textContent = 'تاريخ محدد';
-                            drDropdown.classList.remove('open');
-                            if (!state.currentFilters[page]) state.currentFilters[page] = {};
-                            state.currentFilters[page]._datePreset = preset;
-                            return;
-                        }
-                        if (drLabel) drLabel.textContent = preset || 'اختر الفترة';
-                        if (drCustomInput) drCustomInput.style.display = preset === 'تاريخ محدد' ? 'block' : 'none';
-                        drDropdown.classList.remove('open');
-                        if (!state.currentFilters[page]) state.currentFilters[page] = {};
-                        state.currentFilters[page]._datePreset = preset;
-                        state.currentFilters[page].dateRange = dateStr;
-                        handleFilter();
-                    };
-                });
-            }
         }, 100);
     } catch (err) {
         console.error(err);
@@ -3565,10 +3502,7 @@ function renderCharts(page) {
     if (typeof Chart === 'undefined') return;
     Chart.defaults.font.family = 'Cairo';
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    var colors = ['rgba(74,222,128,0.82)', 'rgba(74,222,128,0.72)', 'rgba(74,222,128,0.82)', 'rgba(74,222,128,0.75)', 'rgba(74,222,128,0.85)', 'rgba(74,222,128,0.78)', 'rgba(74,222,128,0.82)', 'rgba(74,222,128,0.72)', 'rgba(74,222,128,0.85)', 'rgba(74,222,128,0.78)', 'rgba(74,222,128,0.82)', 'rgba(74,222,128,0.75)'];
-    var subscriptionColors = ['rgba(167,139,250,0.82)', 'rgba(167,139,250,0.72)', 'rgba(167,139,250,0.82)', 'rgba(167,139,250,0.75)', 'rgba(167,139,250,0.85)', 'rgba(167,139,250,0.78)', 'rgba(167,139,250,0.82)', 'rgba(167,139,250,0.72)', 'rgba(167,139,250,0.85)', 'rgba(167,139,250,0.78)', 'rgba(167,139,250,0.82)', 'rgba(167,139,250,0.75)'];
-    var visitColors = ['rgba(56,189,248,0.82)', 'rgba(56,189,248,0.72)', 'rgba(56,189,248,0.82)', 'rgba(56,189,248,0.75)', 'rgba(56,189,248,0.85)', 'rgba(56,189,248,0.78)', 'rgba(56,189,248,0.82)', 'rgba(56,189,248,0.72)', 'rgba(56,189,248,0.85)', 'rgba(56,189,248,0.78)', 'rgba(56,189,248,0.82)', 'rgba(56,189,248,0.75)'];
-    var profitColors = ['rgba(251,146,60,0.82)', 'rgba(251,146,60,0.72)', 'rgba(251,146,60,0.82)', 'rgba(251,146,60,0.75)', 'rgba(251,146,60,0.85)', 'rgba(251,146,60,0.78)', 'rgba(251,146,60,0.82)', 'rgba(251,146,60,0.72)', 'rgba(251,146,60,0.85)', 'rgba(251,146,60,0.78)', 'rgba(251,146,60,0.82)', 'rgba(251,146,60,0.75)'];
+    var colors = ['rgba(244,63,94,0.82)', 'rgba(37,99,235,0.82)', 'rgba(234,179,8,0.86)', 'rgba(14,165,233,0.82)', 'rgba(99,102,241,0.86)', 'rgba(249,115,22,0.86)', 'rgba(202,138,4,0.88)', 'rgba(29,78,216,0.84)', 'rgba(225,29,72,0.82)', 'rgba(8,145,178,0.84)', 'rgba(124,58,237,0.86)', 'rgba(217,119,6,0.88)'];
 
     function monthIndexFromDate(v) {
         if (!v) return -1;
@@ -3622,8 +3556,30 @@ function renderCharts(page) {
     function buildAgeBuckets() {
         var buckets = { female: [0, 0, 0, 0, 0, 0], male: [0, 0, 0, 0, 0, 0] };
         var bucketLabels = ['0-10', '11-20', '21-30', '31-40', '41-50', '51+'];
+
+        function parseBirthDate(v) {
+            if (!v) return null;
+            var s = String(v).trim().replace(/\u200f|\u200e/g, '');
+            if (!s) return null;
+            var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (iso) {
+                var id = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+                return isNaN(id.getTime()) ? null : id;
+            }
+            var dmy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+            if (dmy) {
+                var dd = Number(dmy[1]);
+                var mm = Number(dmy[2]);
+                if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+                    var d = new Date(Number(dmy[3]), mm - 1, dd);
+                    if (!isNaN(d.getTime())) return d;
+                }
+            }
+            return parseDateSafe(s);
+        }
+
         DATA.subscribers.forEach(function (s) {
-            var dob = parseDateSafe(s.birthDate || s.date_of_birth || s.birth_date);
+            var dob = parseBirthDate(s.birthDate || s.birthdate || s.date_of_birth || s.birth_date);
             if (!dob) return;
             var age = Math.floor((Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
             if (!isFinite(age) || age < 0 || age > 120) return;
@@ -3654,7 +3610,7 @@ function renderCharts(page) {
             DATA.expenses.forEach(function (e) {
                 if (monthIndexFromDate(e.date || e.addDate) === idx) monthExpense += Number(e.amount || 0);
             });
-            return monthIncome - monthExpense;
+            return Math.max(monthIncome - monthExpense, 0);
         });
 
         var pe = document.getElementById('pieChart');
@@ -3688,7 +3644,7 @@ function renderCharts(page) {
         if (c2) {
             state.charts.push(new Chart(c2, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'الاشتراكات', data: subscriptionMonthTotals, backgroundColor: subscriptionColors }] },
+                data: { labels: months, datasets: [{ label: 'الاشتراكات', data: subscriptionMonthTotals, backgroundColor: colors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3697,7 +3653,7 @@ function renderCharts(page) {
         if (c3) {
             state.charts.push(new Chart(c3, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'زيارات', data: visitMonthTotals, backgroundColor: visitColors }] },
+                data: { labels: months, datasets: [{ label: 'زيارات', data: visitMonthTotals, backgroundColor: colors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3706,7 +3662,7 @@ function renderCharts(page) {
         if (c4) {
             state.charts.push(new Chart(c4, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'ربح', data: profitTotals, backgroundColor: profitColors }] },
+                data: { labels: months, datasets: [{ label: 'ربح', data: profitTotals, backgroundColor: colors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3717,7 +3673,7 @@ function renderCharts(page) {
         if (ec) {
             state.charts.push(new Chart(ec, {
                 type: 'bar',
-                data: { labels: months, datasets: [{ label: 'المصاريف', data: expensesMonthTotals, backgroundColor: profitColors }] },
+                data: { labels: months, datasets: [{ label: 'المصاريف', data: expensesMonthTotals, backgroundColor: colors }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -3778,7 +3734,7 @@ function handleActionClick(btn) {
                     'الاشتراك': subDateText || '—',
                     'العضوية': c.membership,
                     'الحالة': c.status,
-                    'أضيف بواسطة': getAddedByLabel(c)
+                    'أضيف بواسطة': c.by || '—'
                 });
             }
         }
