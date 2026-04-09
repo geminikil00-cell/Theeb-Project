@@ -602,6 +602,17 @@ function usersFromRows(rows) {
     });
 }
 
+function normalizePaymentRow(row) {
+    var out = normalizeAuditFields(row || {});
+    if (out.subId == null && out.subid != null) out.subId = out.subid;
+    if (out.subId == null && out.subscriber_id != null) out.subId = out.subscriber_id;
+    if (!String(out.moveType || '').trim() && out.movetype != null) out.moveType = out.movetype;
+    if (!String(out.moveType || '').trim() && out.move_type != null) out.moveType = out.move_type;
+    if (!String(out.desc || '').trim() && out.description != null) out.desc = out.description;
+    if (!String(out.payment_type || '').trim() && out.paymentType != null) out.payment_type = out.paymentType;
+    return out;
+}
+
 function ensureDeleteAffected(rows, label) {
     if (!normalizeRows(rows).length) {
         throw new Error(label + ' غير موجود أو تم حذفه مسبقاً.');
@@ -1719,7 +1730,7 @@ var API = {
     getPayments: function (filters) {
         return supabaseRequest('GET', SUPABASE.tables.payments, toQuery(filters), null, { returnRows: false })
             .then(function (rows) {
-                DATA.payments = normalizeRows(rows).map(normalizeAuditFields);
+                DATA.payments = normalizeRows(rows).map(normalizePaymentRow);
                 return DATA.payments;
             });
     },
@@ -1737,9 +1748,17 @@ var API = {
             date: data.date || new Date().toISOString().replace('T', ' ').substring(0, 19),
             by: data.by || getAuditActorLabel()
         };
-        return supabaseRequest('POST', SUPABASE.tables.payments, '', rec, { returnRows: true })
+        var payload = Object.assign({}, rec, {
+            subid: rec.subId,
+            subscriber_id: rec.subId,
+            description: rec.desc,
+            movetype: rec.moveType,
+            move_type: rec.moveType,
+            paymentType: rec.payment_type
+        });
+        return insertWithColumnFallback(SUPABASE.tables.payments, payload, ['subId', 'subid', 'subscriber_id', 'desc', 'description', 'moveType', 'movetype', 'move_type', 'payment_type', 'paymentType', 'bank', 'type', 'source', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeAuditFields(normalizeRows(rows)[0] || rec);
+                var saved = normalizePaymentRow(normalizeRows(rows)[0] || rec);
                 DATA.payments.unshift(saved);
                 return saved;
             });
