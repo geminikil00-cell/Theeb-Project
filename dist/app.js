@@ -252,9 +252,9 @@ function pagination(page, total, perPage) {
     var pages = Math.ceil(total / perPage) || 1;
     var pagerId = 'pg_' + (++PAGINATION_SEQ);
     var html = '<div class="pagination" id="' + pagerId + '" data-current="' + page + '" data-total="' + total + '" data-per-page="' + perPage + '"><span class="pagination-info">صفحة ' + page + ' من ' + pages + ' عدد العناصر: ' + total + '</span><div class="pagination-btns">';
-    if (pages > 1) html += '<button type="button" class="page-btn" data-page-nav="prev" onclick="return paginationGoto(this)">\u2039</button>';
-    for (var i = pages; i >= 1; i--) html += '<button type="button" class="page-btn' + (i === page ? ' active' : '') + '" data-page-number="' + i + '" onclick="return paginationGoto(this)">' + i + '</button>';
-    if (pages > 1) html += '<button type="button" class="page-btn" data-page-nav="next" onclick="return paginationGoto(this)">\u203A</button>';
+    if (pages > 1) html += '<button type="button" class="page-btn" data-page-nav="prev">\u2039</button>';
+    for (var i = pages; i >= 1; i--) html += '<button type="button" class="page-btn' + (i === page ? ' active' : '') + '" data-page-number="' + i + '">' + i + '</button>';
+    if (pages > 1) html += '<button type="button" class="page-btn" data-page-nav="next">\u203A</button>';
     return html + '</div></div>';
 }
 
@@ -320,9 +320,6 @@ function initPagePagination(scope) {
         }
 
         pager.__renderPage = renderPage;
-        pager.querySelectorAll('.page-btn').forEach(function (btn) {
-            btn.onclick = function () { return paginationGoto(btn); };
-        });
         renderPage(current);
     });
 }
@@ -4070,12 +4067,14 @@ document.addEventListener('DOMContentLoaded', function () {
         var pageBtn = e.target.closest('.page-btn');
         if (pageBtn) {
             var pager = pageBtn.closest('.pagination');
-            if (pager && typeof pager.__renderPage === 'function') {
+            if (pager && pager.__renderPage && typeof pager.__renderPage === 'function') {
                 var current = Number(pager.dataset.current || 1);
                 var target = current;
                 if (pageBtn.dataset.pageNumber) target = Number(pageBtn.dataset.pageNumber);
                 else if (pageBtn.dataset.pageNav === 'prev') target = current - 1;
                 else if (pageBtn.dataset.pageNav === 'next') target = current + 1;
+                e.preventDefault();
+                e.stopPropagation();
                 pager.__renderPage(target);
             }
             return;
