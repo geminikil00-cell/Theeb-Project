@@ -833,6 +833,47 @@ function addMonthsToDate(date, months) {
     return d;
 }
 
+function addDaysToDate(date, days) {
+    var d = new Date(date.getTime());
+    d.setDate(d.getDate() + Math.max(1, Number(days || 1)));
+    return d;
+}
+
+function addYearsToDate(date, years) {
+    var d = new Date(date.getTime());
+    d.setFullYear(d.getFullYear() + Math.max(1, Number(years || 1)));
+    return d;
+}
+
+function normalizeExpensePaymentStatus(value) {
+    var text = normalizeText(value || '');
+    if (!text) return 'غير مدفوع';
+    if (text === 'paid' || text === 'مدفوع' || text === 'مدفوعة' || text === 'تم الدفع' || text === 'مكتمل') return 'مدفوع';
+    return 'غير مدفوع';
+}
+
+function getExpenseCycleKind(expenseType) {
+    var text = normalizeText(expenseType || '');
+    if (!text) return '';
+    if (text.indexOf('يومي') !== -1 || text.indexOf('daily') !== -1) return 'day';
+    if (text.indexOf('أسبوع') !== -1 || text.indexOf('weekly') !== -1) return 'week';
+    if (text.indexOf('شهري') !== -1 || text.indexOf('monthly') !== -1) return 'month';
+    if (text.indexOf('سنوي') !== -1 || text.indexOf('yearly') !== -1 || text.indexOf('annual') !== -1) return 'year';
+    return '';
+}
+
+function getExpenseNextDueDate(expenseType, baseDate) {
+    var d = baseDate instanceof Date ? new Date(baseDate.getTime()) : parseDateOnly(baseDate);
+    if (!d) return '';
+    var kind = getExpenseCycleKind(expenseType);
+    if (!kind) return '';
+    if (kind === 'day') d = addDaysToDate(d, 1);
+    else if (kind === 'week') d = addDaysToDate(d, 7);
+    else if (kind === 'month') d = addMonthsToDate(d, 1);
+    else if (kind === 'year') d = addYearsToDate(d, 1);
+    return formatYmd(d);
+}
+
 function resolveSubscriptionDates(fromValue, toValue, membership) {
     var fromDate = parseDateOnly(fromValue) || todayDateOnly();
     var toDate = parseDateOnly(toValue);
@@ -1493,6 +1534,10 @@ var API = {
     addExpense: function (data) {
         var auditMeta = getRequiredAuditActorMeta();
         var auditLabel = auditMeta.label;
+        var paymentStatus = normalizeExpensePaymentStatus(data.payment_status || data.status || (data.paid ? 'مدفوع' : 'غير مدفوع'));
+        var paidAtValue = data.paid_at || data.paidAt || '';
+        if (paymentStatus === 'مدفوع' && !paidAtValue) paidAtValue = new Date().toISOString();
+        var baseDate = parseDateOnly(paidAtValue || data.date || new Date().toISOString().split('T')[0]) || todayDateOnly();
         var rec = {
             name: data.name,
             amount: parseFloat(data.amount || 0),
@@ -1500,6 +1545,9 @@ var API = {
             category: data.category || '',
             expense_type: data.expense_type || data.type || 'يومي',
             description: data.description || data.desc || '',
+            payment_status: paymentStatus,
+            paid_at: paymentStatus === 'مدفوع' ? paidAtValue : '',
+            next_due_date: getExpenseNextDueDate(data.expense_type || data.type || 'يومي', baseDate),
             by: auditLabel,
             added_by: auditLabel,
             created_by: auditLabel,
@@ -1513,7 +1561,7 @@ var API = {
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'created_at', 'expense_type', 'description'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'created_at', 'expense_type', 'description', 'payment_status', 'paid_at', 'next_due_date'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeAuditFields(Object.assign({}, rec, normalizeRows(rows)[0] || {}));
                 DATA.expenses.unshift(saved);
@@ -1550,6 +1598,20 @@ var API = {
             payload.type = payload.expense_type;
         }
 
+        var effectiveType = String(payload.expense_type || payload.type || current.expense_type || current.type || 'يومي');
+        var hasStatus = Object.prototype.hasOwnProperty.call(payload, 'payment_status') || Object.prototype.hasOwnProperty.call(payload, 'status') || Object.prototype.hasOwnProperty.call(payload, 'paid_at') || Object.prototype.hasOwnProperty.call(payload, 'paidAt');
+        var nextStatus = normalizeExpensePaymentStatus(payload.payment_status || payload.status || current.payment_status || current.status || (current.paid_at ? 'مدفوع' : 'غير مدفوع'));
+        if (hasStatus) {
+            payload.payment_status = nextStatus;
+            if (nextStatus === 'مدفوع') {
+                payload.paid_at = String(payload.paid_at || payload.paidAt || current.paid_at || new Date().toISOString());
+                payload.next_due_date = getExpenseNextDueDate(effectiveType, parseDateOnly(payload.paid_at) || todayDateOnly());
+            } else {
+                payload.paid_at = String(payload.paid_at || payload.paidAt || current.paid_at || '');
+                payload.next_due_date = String(payload.next_due_date || current.next_due_date || '');
+            }
+        }
+
         payload.by = String(payload.by || current.by || current.added_by || current.created_by || auditMeta.label);
         payload.added_by = String(payload.added_by || current.added_by || current.created_by || current.by || auditMeta.label);
         payload.created_by = String(payload.created_by || current.created_by || current.added_by || current.by || auditMeta.label);
@@ -1560,7 +1622,7 @@ var API = {
         payload.added_by_email = String(payload.added_by_email || current.added_by_email || current.created_by_email || current.by_email || auditMeta.email).toLowerCase();
         payload.created_by_email = String(payload.created_by_email || current.created_by_email || current.added_by_email || current.by_email || auditMeta.email).toLowerCase();
 
-        return patchWithColumnFallback(SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), payload, ['expense_type', 'description', 'desc', 'type', 'by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'], { returnRows: true })
+        return patchWithColumnFallback(SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), payload, ['expense_type', 'description', 'desc', 'type', 'payment_status', 'paid_at', 'next_due_date', 'by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeAuditFields(Object.assign({}, payload, normalizeRows(rows)[0] || {}));
                 var idx = DATA.expenses.findIndex(function (x) { return String(x.id) === String(id); });

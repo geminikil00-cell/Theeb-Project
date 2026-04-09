@@ -321,16 +321,41 @@ function renderMemberships() {
 }
 
 function renderExpenses() {
-    var html = '<h2 class="page-title">المصاريف</h2><div class="filter-container"><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    var paidRows = [];
+    var unpaidRows = [];
+    DATA.expenses.forEach(function (e) {
+        var state = getExpensePaymentState(e);
+        if (state.isPaid) paidRows.push(e);
+        else unpaidRows.push(e);
+    });
+    var totalAll = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+    var totalPaid = paidRows.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+    var totalUnpaid = unpaidRows.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+
+    var html = '<h2 class="page-title">المصاريف</h2><div class="summary-row"><span class="summary-green">المدفوعة : ' + totalPaid.toFixed(2) + '</span> | <span class="summary-red">غير المدفوعة : ' + totalUnpaid.toFixed(2) + '</span> | <span class="summary-blue">الإجمالي : ' + totalAll.toFixed(2) + '</span></div><div class="filter-container"><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddExpenseModal()">إضافة مصروف جديد</button></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th><th>الفئة</th><th>أضيف بواسطة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.expenses.forEach(function (r, i) {
+    html += '<div class="table-container"><div class="table-title">المصاريف غير المدفوعة</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>النوع</th><th>الحالة</th><th>التاريخ</th><th>الفئة</th><th>أضيف بواسطة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
+    unpaidRows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var eid = esc(r.id != null ? r.id : '');
         var createdBy = getRecordCreatorMeta(r).label;
-        html += '<tr' + cls + ' data-type="expense" data-id="' + eid + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(createdBy) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid + '"') + '</td></tr>';
+        var state = getExpensePaymentState(r);
+        html += '<tr' + cls + ' data-type="expense" data-id="' + eid + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.expense_type || r.type || 'يومي') + '</td><td>' + esc(state.label) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(createdBy) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['pay', 'delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid + '"') + '</td></tr>';
     });
-    html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, unpaidRows.length, 10) + '</div>';
+    html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">المصاريف المدفوعة</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>النوع</th><th>الحالة</th><th>التاريخ</th><th>الفئة</th><th>أضيف بواسطة</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
+    if (!paidRows.length) {
+        html += '<tr><td colspan="9" style="padding:1rem;text-align:center;color:#999">لا توجد مصاريف مدفوعة</td></tr>';
+    } else {
+        paidRows.forEach(function (r, i) {
+            var cls2 = i % 2 === 1 ? ' class="row-tinted"' : '';
+            var eid2 = esc(r.id != null ? r.id : '');
+            var createdBy2 = getRecordCreatorMeta(r).label;
+            var state2 = getExpensePaymentState(r);
+            html += '<tr' + cls2 + ' data-type="expense" data-id="' + eid2 + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.expense_type || r.type || 'يومي') + '</td><td>' + esc(state2.label) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(createdBy2) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid2 + '"') + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div>' + pagination(1, paidRows.length, 10) + '</div>';
     return html;
 }
 
@@ -428,7 +453,11 @@ function renderReportSales() {
         return true;
     });
 
+    var paidExpenses = rows.filter(function (e) { return getExpensePaymentState(e).isPaid; });
+    var unpaidExpenses = rows.filter(function (e) { return !getExpensePaymentState(e).isPaid; });
     var expensesTotal = rows.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+    var paidExpensesTotal = paidExpenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
+    var unpaidExpensesTotal = unpaidExpenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
     var salesTotal = DATA.payments.reduce(function (sum, p) {
         if (String(p.moveType || 'دائن') !== 'دائن') return sum;
         if (dateRange) {
@@ -459,18 +488,32 @@ function renderReportSales() {
     html += '</div>';
     html += '<div class="filter-actions" style="justify-content:flex-end;gap:.8rem;margin-top:.8rem"><button class="search-btn" onclick="handleFilter()">بحث</button><input type="text" class="filter-input" data-filter="search" style="max-width:280px" placeholder="إبحث عن ..." value="' + esc(pageFilters.search || '') + '" /></div>';
     html += '</div>';
-    html += '<div class="summary-row"><span style="color:#f59e0b;font-weight:700">المبيعات : ' + salesTotal.toFixed(2) + '</span> | <span style="font-weight:700">المصاريف : ' + expensesTotal.toFixed(2) + '</span> | <span style="color:#22c55e;font-weight:700">التحسينات : ' + improvementsTotal.toFixed(2) + '</span> | <span style="color:#ef4444;font-weight:700">صافي الربح : ' + netProfit.toFixed(2) + '</span></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>الفئة</th><th>النوع</th><th>مصروف / مبيع</th><th>أضيف عن طريق</th><th>أضيف بتاريخ</th></tr></thead><tbody>';
-    if (!rows.length) {
-        html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد بيانات مطابقة</td></tr>';
+    html += '<div class="summary-row"><span style="color:#22c55e;font-weight:700">المصاريف المدفوعة : ' + paidExpensesTotal.toFixed(2) + '</span> | <span style="color:#ef4444;font-weight:700">المصاريف غير المدفوعة : ' + unpaidExpensesTotal.toFixed(2) + '</span> | <span style="font-weight:700">الإجمالي : ' + expensesTotal.toFixed(2) + '</span> | <span style="color:#22c55e;font-weight:700">التحسينات : ' + improvementsTotal.toFixed(2) + '</span> | <span style="color:#ef4444;font-weight:700">صافي الربح : ' + netProfit.toFixed(2) + '</span></div>';
+    html += '<div class="table-container"><div class="table-title">المصاريف غير المدفوعة</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>الحالة</th><th>الفئة</th><th>النوع</th><th>أضيف عن طريق</th><th>أضيف بتاريخ</th></tr></thead><tbody>';
+    if (!unpaidExpenses.length) {
+        html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد مصاريف غير مدفوعة</td></tr>';
     } else {
-        rows.forEach(function (r, i) {
+        unpaidExpenses.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
             var createdBy = getRecordCreatorMeta(r).label;
-            html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.category || '') + '</td><td>' + esc(r.expense_type || r.type || 'يومي') + '</td><td>مصروف</td><td>' + esc(createdBy) + '</td><td>' + esc(r.date || '') + '</td></tr>';
+            var state = getExpensePaymentState(r);
+            html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(state.label) + '</td><td>' + esc(r.category || '') + '</td><td>' + esc(r.expense_type || r.type || 'يومي') + '</td><td>' + esc(createdBy) + '</td><td>' + esc(r.date || '') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, unpaidExpenses.length, 10) + '</div>';
+
+    html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">المصاريف المدفوعة</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>الحالة</th><th>الفئة</th><th>النوع</th><th>أضيف عن طريق</th><th>أضيف بتاريخ</th></tr></thead><tbody>';
+    if (!paidExpenses.length) {
+        html += '<tr><td colspan="7" style="padding:1rem;text-align:center;color:#999">لا توجد مصاريف مدفوعة</td></tr>';
+    } else {
+        paidExpenses.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            var createdBy = getRecordCreatorMeta(r).label;
+            var state = getExpensePaymentState(r);
+            html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(state.label) + '</td><td>' + esc(r.category || '') + '</td><td>' + esc(r.expense_type || r.type || 'يومي') + '</td><td>' + esc(createdBy) + '</td><td>' + esc(r.date || '') + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div>' + pagination(1, paidExpenses.length, 10) + '</div>';
     return html;
 }
 

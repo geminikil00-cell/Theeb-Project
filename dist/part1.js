@@ -715,6 +715,56 @@ function toYmd(d) {
     return d.getFullYear() + '-' + mm + '-' + dd;
 }
 
+function getExpenseCycleKind(expenseType) {
+    var text = normalizeText(expenseType || '');
+    if (!text) return '';
+    if (text.indexOf('يومي') !== -1 || text.indexOf('daily') !== -1) return 'day';
+    if (text.indexOf('أسبوع') !== -1 || text.indexOf('weekly') !== -1) return 'week';
+    if (text.indexOf('شهري') !== -1 || text.indexOf('monthly') !== -1) return 'month';
+    if (text.indexOf('سنوي') !== -1 || text.indexOf('yearly') !== -1 || text.indexOf('annual') !== -1) return 'year';
+    return '';
+}
+
+function addExpenseCycleToDate(date, expenseType) {
+    if (!date) return null;
+    var d = new Date(date.getTime());
+    var kind = getExpenseCycleKind(expenseType);
+    if (kind === 'day') d.setDate(d.getDate() + 1);
+    else if (kind === 'week') d.setDate(d.getDate() + 7);
+    else if (kind === 'month') d.setMonth(d.getMonth() + 1);
+    else if (kind === 'year') d.setFullYear(d.getFullYear() + 1);
+    else return null;
+    return d;
+}
+
+function getExpenseRenewalDate(expense, fallbackDate) {
+    var base = parseDateSafe((expense && (expense.paid_at || expense.next_due_date || expense.date || expense.addDate)) || fallbackDate || '');
+    if (!base) base = new Date();
+    var next = addExpenseCycleToDate(base, expense && (expense.expense_type || expense.type || ''));
+    return next ? toYmd(next) : '';
+}
+
+function getExpensePaymentState(expense) {
+    var raw = normalizeText(expense && (expense.payment_status || expense.status || ''));
+    var cycleKind = getExpenseCycleKind(expense && (expense.expense_type || expense.type || ''));
+    var paid = raw === 'مدفوع' || raw === 'مدفوعة' || raw === 'paid' || raw === 'تم الدفع';
+    var nextDue = parseDateSafe(expense && (expense.next_due_date || ''));
+    if (paid && cycleKind && nextDue) {
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+        nextDue.setHours(0, 0, 0, 0);
+        if (today.getTime() >= nextDue.getTime()) {
+            paid = false;
+        }
+    }
+    return {
+        isPaid: paid,
+        label: paid ? 'مدفوع' : 'غير مدفوع',
+        cycleKind: cycleKind,
+        nextDueDate: expense && expense.next_due_date ? String(expense.next_due_date).slice(0, 10) : ''
+    };
+}
+
 function isValidJordanPhone(phone) {
     return /^07\d{8}$/.test(String(phone || '').trim());
 }
@@ -1756,14 +1806,20 @@ function openAddExpenseModal() {
     var catOpts = ''; var cats = getFilterOptions('expenseCategory'); cats.forEach(function (c, i) { if (i > 0) catOpts += '<option>' + esc(c) + '</option>'; }); catOpts += '<option>أخرى</option>';
     var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="xf_name" /></div><div class="form-group"><label>المبلغ <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="xf_amount" min="0" step="0.01" value="0.00" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>النوع <span style="color:#ef4444">*</span></label><select class="form-control" id="xf_type"><option value="يومي">يومي</option><option value="شهري">شهري</option><option value="سنوي">سنوي</option><option value="طارئ">طارئ</option></select></div><div class="form-group"><label>الفئة</label><select class="form-control" id="xf_cat">' + catOpts + '</select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>حالة الدفع</label><select class="form-control" id="xf_payment_status"><option value="غير مدفوع">غير مدفوع</option><option value="مدفوع">مدفوع</option></select></div><div class="form-group"><label>تاريخ الاستحقاق</label><input type="date" class="form-control" id="xf_due_date" value="' + new Date().toISOString().split('T')[0] + '" /></div></div>';
     body += '<div class="form-group"><label>التاريخ <span style="color:#ef4444">*</span></label><input type="date" class="form-control" id="xf_date" value="' + new Date().toISOString().split('T')[0] + '" /></div>';
     body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="xf_desc" rows="3"></textarea></div>';
     var footer = '<button class="btn-save" id="xf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
     openModal('إضافة مصروف جديد', body, footer);
+    document.getElementById('xf_type').onchange = function () {
+        var dueInput = document.getElementById('xf_due_date');
+        if (dueInput && !dueInput.value) dueInput.value = new Date().toISOString().split('T')[0];
+    };
     document.getElementById('xf_save').onclick = function () {
         var n = document.getElementById('xf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
         var amount = Number(document.getElementById('xf_amount').value || 0);
         if (amount <= 0) { showToast('يرجى إدخال مبلغ صحيح', 'error'); return; }
+        var paymentStatus = document.getElementById('xf_payment_status').value;
         runApiAction(function () {
             return API.addExpense({
                 name: n,
@@ -1771,7 +1827,10 @@ function openAddExpenseModal() {
                 date: document.getElementById('xf_date').value,
                 category: document.getElementById('xf_cat').value,
                 expense_type: document.getElementById('xf_type').value,
-                description: document.getElementById('xf_desc').value
+                description: document.getElementById('xf_desc').value,
+                payment_status: paymentStatus,
+                paid_at: paymentStatus === 'مدفوع' ? document.getElementById('xf_date').value : '',
+                next_due_date: document.getElementById('xf_due_date').value
             });
         }, function () {
             showToast('تم إضافة المصروف', 'success');
@@ -1802,6 +1861,8 @@ function openEditExpenseModal(expenseId) {
     var typeValue = String(expense.expense_type || expense.type || 'يومي');
     var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="xef_name" value="' + esc(expense.name || '') + '" /></div><div class="form-group"><label>المبلغ <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="xef_amount" min="0" step="0.01" value="' + Number(expense.amount || 0).toFixed(2) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>النوع <span style="color:#ef4444">*</span></label><select class="form-control" id="xef_type"><option value="يومي"' + (normalizeText(typeValue) === normalizeText('يومي') ? ' selected' : '') + '>يومي</option><option value="شهري"' + (normalizeText(typeValue) === normalizeText('شهري') ? ' selected' : '') + '>شهري</option><option value="سنوي"' + (normalizeText(typeValue) === normalizeText('سنوي') ? ' selected' : '') + '>سنوي</option><option value="طارئ"' + (normalizeText(typeValue) === normalizeText('طارئ') ? ' selected' : '') + '>طارئ</option></select></div><div class="form-group"><label>الفئة</label><select class="form-control" id="xef_cat">' + catOpts + '</select></div></div>';
+    var expenseState = getExpensePaymentState(expense);
+    body += '<div class="form-row"><div class="form-group"><label>حالة الدفع</label><select class="form-control" id="xef_payment_status"><option value="غير مدفوع"' + (!expenseState.isPaid ? ' selected' : '') + '>غير مدفوع</option><option value="مدفوع"' + (expenseState.isPaid ? ' selected' : '') + '>مدفوع</option></select></div><div class="form-group"><label>تاريخ الاستحقاق</label><input type="date" class="form-control" id="xef_due_date" value="' + esc(String(expense.next_due_date || getExpenseRenewalDate(expense, expense.date || expense.addDate || new Date().toISOString().split('T')[0]))).slice(0, 10) + '" /></div></div>';
     body += '<div class="form-group"><label>التاريخ <span style="color:#ef4444">*</span></label><input type="date" class="form-control" id="xef_date" value="' + esc(String(expense.date || '').slice(0, 10) || new Date().toISOString().split('T')[0]) + '" /></div>';
     body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="xef_desc" rows="3">' + esc(expense.description || expense.desc || '') + '</textarea></div>';
     var footer = '<button class="btn-save" id="xef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
@@ -1814,13 +1875,17 @@ function openEditExpenseModal(expenseId) {
         if (amount <= 0) { showToast('يرجى إدخال مبلغ صحيح', 'error'); return; }
 
         runApiAction(function () {
+            var nextStatus = document.getElementById('xef_payment_status').value;
             return API.updateExpense(expenseId, {
                 name: n,
                 amount: amount,
                 date: document.getElementById('xef_date').value,
                 category: document.getElementById('xef_cat').value,
                 expense_type: document.getElementById('xef_type').value,
-                description: document.getElementById('xef_desc').value
+                description: document.getElementById('xef_desc').value,
+                payment_status: nextStatus,
+                paid_at: nextStatus === 'مدفوع' ? (expense.paid_at || document.getElementById('xef_date').value) : '',
+                next_due_date: document.getElementById('xef_due_date').value
             });
         }, function () {
             showToast('تم تعديل المصروف', 'success');

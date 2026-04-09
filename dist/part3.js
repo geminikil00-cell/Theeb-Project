@@ -4,10 +4,7 @@ function renderSettings() {
         nightMode: false,
         gymName: '',
         gymPhone: '',
-        gymAddress: '',
-        language: 'ar',
-        smsEnabled: true,
-        autoLogout: '30'
+    if (!canRunAction(action, type)) { showToast('ليس لديك صلاحية لهذا الإجراء', 'error'); return; }
     };
     var html = '<h2 class="page-title">الإعدادات</h2>';
 
@@ -551,6 +548,7 @@ function canRunAction(action, type) {
         'expense:delete': 'expenses.delete',
         'expense:edit': 'expenses.edit',
         'expense:info': 'expenses.view',
+        'expense:pay': 'expenses.edit',
         'employee:delete': 'employees.delete',
         'employee:edit': 'employees.edit',
         'employee:info': 'employees.view',
@@ -883,7 +881,7 @@ function handleActionClick(btn) {
                 });
             }
         }
-        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': getAddedByLabel(e) }); }
+        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) { var expState = getExpensePaymentState(e); openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الحالة': expState.label, 'تاريخ الاستحقاق': e.next_due_date || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': getAddedByLabel(e) }); } }
         else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—', 'أضيف بواسطة': emp.by || '—' }); }
         else if (type === 'membership') {
             var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); });
@@ -1012,6 +1010,25 @@ function handleActionClick(btn) {
             openPayDebtModal(id);
         } else if (type === 'employee') {
             openPayEmployeeSalaryModal(id);
+        } else if (type === 'expense') {
+            var expense = DATA.expenses.find(function (x) { return String(x.id) === String(id); });
+            if (!expense) { showToast('تعذر العثور على المصروف', 'error'); return; }
+            var expenseState = getExpensePaymentState(expense);
+            if (expenseState.isPaid) { showToast('المصروف مدفوع بالفعل', 'warning'); return; }
+            openModal('تأكيد الدفع', '<p style="font-size:0.95rem;text-align:center;padding:0.5rem 0">هل تريد تسجيل هذا المصروف كمدفوع؟</p>', '<button class="btn-save" id="expense_pay_yes">نعم، دفع</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+            document.getElementById('expense_pay_yes').onclick = function () {
+                closeModal();
+                runApiAction(function () {
+                    return API.updateExpense(id, {
+                        payment_status: 'مدفوع',
+                        paid_at: new Date().toISOString(),
+                        next_due_date: getExpenseRenewalDate(expense, expense.paid_at || expense.date || expense.addDate)
+                    });
+                }, function () {
+                    showToast('تم دفع المصروف', 'success');
+                    navigate(state.currentPage);
+                });
+            };
         } else {
             showToast('خيار الدفع غير متاح لهذا العنصر', 'warning');
         }
