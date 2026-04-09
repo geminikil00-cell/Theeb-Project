@@ -565,10 +565,18 @@ function settingsFromRows(rows) {
 
 function upsertSetting(key, value) {
     var rec = { key: key, value: String(value) };
-    return supabaseRequest('POST', SUPABASE.tables.settings, '&on_conflict=key', rec, {
-        returnRows: true,
-        prefer: 'resolution=merge-duplicates,return=representation'
-    });
+    return supabaseRequest('GET', SUPABASE.tables.settings, '&key=eq.' + encodeURIComponent(key), null, { returnRows: false })
+        .then(function (rows) {
+            var existing = normalizeRows(rows)[0] || null;
+            if (existing && existing.key != null) {
+                return supabaseRequest('PATCH', SUPABASE.tables.settings, '&key=eq.' + encodeURIComponent(key), rec, {
+                    returnRows: true
+                });
+            }
+            return supabaseRequest('POST', SUPABASE.tables.settings, '', rec, {
+                returnRows: true
+            });
+        });
 }
 
 function normalizeUserEmail(v) {
@@ -784,12 +792,20 @@ function upsertEmployeeSalarySnapshot(employeeId, salaryValue, note) {
         effective_from: formatYmd(todayDateOnly()),
         note: String(note || '')
     };
-    return supabaseRequest('POST', EMPLOYEE_SALARY_TABLE, '&on_conflict=employee_id', payload, {
-        returnRows: true,
-        prefer: 'resolution=merge-duplicates,return=representation'
-    }).catch(function () {
-        return null;
-    });
+    return supabaseRequest('GET', EMPLOYEE_SALARY_TABLE, '&employee_id=eq.' + encodeURIComponent(employeeIdNum), null, { returnRows: false })
+        .then(function (rows) {
+            var existing = normalizeRows(rows)[0] || null;
+            if (existing && existing.id != null) {
+                return supabaseRequest('PATCH', EMPLOYEE_SALARY_TABLE, '&id=eq.' + encodeURIComponent(existing.id), payload, {
+                    returnRows: true
+                });
+            }
+            return supabaseRequest('POST', EMPLOYEE_SALARY_TABLE, '', payload, {
+                returnRows: true
+            });
+        }).catch(function () {
+            return null;
+        });
 }
 
 function getEmployeeSalarySnapshotMap() {
@@ -1169,13 +1185,21 @@ var API = {
             config_type: 'roles_permissions',
             config_data: Array.isArray(roles) ? roles : []
         };
-        return supabaseRequest('POST', SUPABASE.tables.system_config, '&on_conflict=config_type', payload, {
-            returnRows: true,
-            prefer: 'resolution=merge-duplicates,return=representation'
-        }).then(function () {
-            DATA.roles = Array.isArray(roles) ? roles : [];
-            return DATA.roles;
-        });
+        return supabaseRequest('GET', SUPABASE.tables.system_config, '&config_type=eq.roles_permissions', null, { returnRows: false })
+            .then(function (rows) {
+                var existing = normalizeRows(rows)[0] || null;
+                if (existing && existing.id != null) {
+                    return supabaseRequest('PATCH', SUPABASE.tables.system_config, '&id=eq.' + encodeURIComponent(existing.id), payload, {
+                        returnRows: true
+                    });
+                }
+                return supabaseRequest('POST', SUPABASE.tables.system_config, '', payload, {
+                    returnRows: true
+                });
+            }).then(function () {
+                DATA.roles = Array.isArray(roles) ? roles : [];
+                return DATA.roles;
+            });
     },
 
     getSubscribers: function (filters) {
