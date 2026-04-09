@@ -1901,6 +1901,7 @@ function openAddEmployeeModal() {
     if (!requirePermission('employees.add', 'ليس لديك صلاحية إضافة موظف')) return;
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="empf_name" /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="empf_phone" /></div></div>';
     body += '<div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="empf_email" /></div>';
+    body += '<div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="empf_password" autocomplete="new-password" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>الدور</label><select class="form-control" id="empf_role">' + buildRoleOptionsHtml('موظف') + '</select></div><div class="form-group"><label>نوع الدوام</label><select class="form-control" id="empf_shift"><option>دوام كامل</option><option>دوام جزئي</option></select></div></div>';
     body += '<div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="empf_job"><option>مدرب</option><option>موظف استقبال</option><option>مدير</option><option>فني صيانة</option><option>تنظيف</option><option>مبيعات</option></select></div>';
     body += '<div class="form-group"><label>الراتب الشهري (اختياري)</label><input type="number" class="form-control" id="empf_salary" min="0" step="0.01" /></div>';
@@ -1908,8 +1909,12 @@ function openAddEmployeeModal() {
     openModal('إضافة موظف جديد', body, footer);
     document.getElementById('empf_save').onclick = function () {
         var n = document.getElementById('empf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        var email = String(document.getElementById('empf_email').value || '').trim().toLowerCase();
+        var password = String(document.getElementById('empf_password').value || '');
+        if (!email || email.indexOf('@') === -1) { showToast('يرجى إدخال بريد إلكتروني صالح', 'error'); return; }
+        if (password.length < 6) { showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error'); return; }
         runApiAction(function () {
-            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value, job_title: document.getElementById('empf_job').value, salary: document.getElementById('empf_salary').value });
+            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value, password: password, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value, job_title: document.getElementById('empf_job').value, salary: document.getElementById('empf_salary').value });
         }, function () {
             showToast('تم إضافة الموظف', 'success');
             closeModal();

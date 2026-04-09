@@ -1914,7 +1914,7 @@ function openAddEmployeeModal() {
         if (!email || email.indexOf('@') === -1) { showToast('يرجى إدخال بريد إلكتروني صالح', 'error'); return; }
         if (password.length < 6) { showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error'); return; }
         runApiAction(function () {
-            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: email, password: password, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value, job_title: document.getElementById('empf_job').value, salary: document.getElementById('empf_salary').value });
+            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value, password: password, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value, job_title: document.getElementById('empf_job').value, salary: document.getElementById('empf_salary').value });
         }, function () {
             showToast('تم إضافة الموظف', 'success');
             closeModal();
@@ -3123,18 +3123,11 @@ function renderReportBudget() {
         if (!isSalaryExpense) return sum;
         return sum + Number(e.amount || 0);
     }, 0);
-    var paidExpensesTotal = DATA.expenses.reduce(function (sum, e) {
+    var totalExpenses = DATA.expenses.reduce(function (sum, e) {
         if (!inDateRange(e.date || e.addDate)) return sum;
-        if (!getExpensePaymentState(e).isPaid) return sum;
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
-    var unpaidExpensesTotal = DATA.expenses.reduce(function (sum, e) {
-        if (!inDateRange(e.date || e.addDate)) return sum;
-        if (getExpensePaymentState(e).isPaid) return sum;
-        return sum + Math.max(0, Number(e.amount || 0));
-    }, 0);
-    var totalExpenses = paidExpensesTotal + unpaidExpensesTotal;
-    var totalOutOfPocket = totalOutgoingPayments + paidExpensesTotal;
+    var totalOutOfPocket = totalOutgoingPayments + totalExpenses;
     var netCash = totalIncomePayments - totalOutOfPocket;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
@@ -3143,9 +3136,7 @@ function renderReportBudget() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr class="budget-row-green"><td>الدخل النقدي (الدفعات الدائنة)</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-orange"><td>المدفوعات الخارجة (الدفعات المدينة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-red"><td>المصاريف المدفوعة الخارجة</td><td>' + paidExpensesTotal.toFixed(2) + '</td></tr>';
-    html += '<tr><td>المصاريف غير المدفوعة (معلقة)</td><td>' + unpaidExpensesTotal.toFixed(2) + '</td></tr>';
-    html += '<tr><td>إجمالي المصاريف (مدفوعة + معلقة)</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-red"><td>المصاريف الخارجة</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
@@ -3807,52 +3798,26 @@ function showLoginScreen() {
     root.style.display = 'block';
     layout.style.display = 'none';
 
-    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><div id="loginError" style="display:none;background:#fee;border:1px solid #faa;border-radius:4px;padding:10px;margin-bottom:15px;color:#d33;font-size:14px;text-align:right"></div><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit" id="loginSubmitBtn">دخول</button></form><div class="auth-hint">الحساب الافتراضي للمشرف العام:<br />superuser@stepfitness.com</div></div></div></div>';
+    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit" id="loginSubmitBtn">دخول</button></form><div class="auth-hint">الحساب الافتراضي للمشرف العام:<br />superuser@stepfitness.com</div></div></div></div>';
 
     var form = document.getElementById('loginForm');
-    var errorDiv = document.getElementById('loginError');
-    var emailInput = document.getElementById('loginEmail');
-    var passwordInput = document.getElementById('loginPassword');
-
-    // Clear error message when user types
-    if (emailInput) emailInput.addEventListener('input', function () {
-        if (errorDiv) {
-            errorDiv.style.display = 'none';
-            errorDiv.textContent = '';
-        }
-    });
-    if (passwordInput) passwordInput.addEventListener('input', function () {
-        if (errorDiv) {
-            errorDiv.style.display = 'none';
-            errorDiv.textContent = '';
-        }
-    });
-
     if (form) {
         form.addEventListener('submit', function (e) {
             e.preventDefault();
+            var emailInput = document.getElementById('loginEmail');
+            var passwordInput = document.getElementById('loginPassword');
             var submitBtn = document.getElementById('loginSubmitBtn');
 
             var email = emailInput ? String(emailInput.value || '').trim() : '';
             var password = passwordInput ? String(passwordInput.value || '') : '';
 
             if (!email || !password) {
-                var errMsg = 'يرجى إدخال البريد الإلكتروني وكلمة المرور';
-                if (errorDiv) {
-                    errorDiv.textContent = errMsg;
-                    errorDiv.style.display = 'block';
-                }
-                showToast(errMsg, 'error');
+                showToast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'error');
                 return;
             }
 
             if (!API || typeof API.login !== 'function') {
-                var errMsg = 'تعذر تهيئة تسجيل الدخول. أعد تحميل الصفحة.';
-                if (errorDiv) {
-                    errorDiv.textContent = errMsg;
-                    errorDiv.style.display = 'block';
-                }
-                showToast(errMsg, 'error');
+                showToast('تعذر تهيئة تسجيل الدخول. أعد تحميل الصفحة.', 'error');
                 return;
             }
 
@@ -3869,12 +3834,7 @@ function showLoginScreen() {
                     showToast('مرحباً بك', 'success');
                 })
                 .catch(function (err) {
-                    var errMsg = formatApiError(err);
-                    if (errorDiv) {
-                        errorDiv.textContent = errMsg;
-                        errorDiv.style.display = 'block';
-                    }
-                    showToast(errMsg, 'error');
+                    handleApiError(err);
                 })
                 .finally(function () {
                     if (submitBtn) {
@@ -4582,28 +4542,7 @@ function handleActionClick(btn) {
         else { showToast('فتح نموذج التعديل', 'success'); }
     }
     else if (action === 'password') {
-        if (type === 'employee') {
-            var empForPassword = DATA.employees.find(function (e) { return String(e.id) === String(id); });
-            if (!empForPassword) { showToast('تعذر العثور على الموظف', 'error'); return; }
-            var bodyPwd = '<div class="form-group"><label>الموظف</label><input class="form-control" value="' + esc(empForPassword.name || '') + '" disabled /></div>';
-            bodyPwd += '<div class="form-group"><label>كلمة المرور الجديدة</label><input type="password" class="form-control" id="emp_password_new" autocomplete="new-password" /></div>';
-            bodyPwd += '<div class="form-group"><label>تأكيد كلمة المرور</label><input type="password" class="form-control" id="emp_password_confirm" autocomplete="new-password" /></div>';
-            openModal('تعيين كلمة مرور الموظف', bodyPwd, '<button class="btn-save" id="emp_password_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
-            document.getElementById('emp_password_save').onclick = function () {
-                var nextPass = String(document.getElementById('emp_password_new').value || '');
-                var confirmPass = String(document.getElementById('emp_password_confirm').value || '');
-                if (nextPass.length < 6) { showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error'); return; }
-                if (nextPass !== confirmPass) { showToast('كلمتا المرور غير متطابقتين', 'error'); return; }
-                runApiAction(function () {
-                    return API.updateEmployeeLogin(id, nextPass);
-                }, function () {
-                    showToast('تم حفظ كلمة مرور الموظف', 'success');
-                    closeModal();
-                });
-            };
-        } else {
-            openChangePasswordModal();
-        }
+        openChangePasswordModal();
     }
     else if (action === 'freeze') {
         if (type === 'subscriber') {

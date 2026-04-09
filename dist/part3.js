@@ -971,13 +971,18 @@ function handleActionClick(btn) {
         else if (type === 'employee') {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;
             var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="eef_name" value="' + esc(emp.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="eef_phone" value="' + esc(emp.phone) + '" /></div></div>';
-            body += '<div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" /></div>';
+            body += '<div class="form-row"><div class="form-group"><label>البريد الإلكتروني</label><input class="form-control" id="eef_email" value="' + esc(emp.email) + '" readonly style="background:#eee" /></div><div class="form-group"><label>كلمة المرور (اتركها فارغة لعدم التغيير)</label><input type="password" class="form-control" id="eef_password" autocomplete="new-password" /></div></div>';
             body += '<div class="form-row"><div class="form-group"><label>الدور</label><select class="form-control" id="eef_role">' + buildRoleOptionsHtml(String(emp.role || 'موظف')) + '</select></div><div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="eef_job"><option' + (String(emp.job_title || '') === 'مدرب' ? ' selected' : '') + '>مدرب</option><option' + (String(emp.job_title || '') === 'موظف استقبال' ? ' selected' : '') + '>موظف استقبال</option><option' + (String(emp.job_title || '') === 'مدير' ? ' selected' : '') + '>مدير</option><option' + (String(emp.job_title || '') === 'فني صيانة' ? ' selected' : '') + '>فني صيانة</option><option' + (String(emp.job_title || '') === 'تنظيف' ? ' selected' : '') + '>تنظيف</option><option' + (String(emp.job_title || '') === 'مبيعات' ? ' selected' : '') + '>مبيعات</option></select></div></div>';
             body += '<div class="form-group"><label>الراتب الشهري</label><input type="number" class="form-control" id="eef_salary" min="0" step="0.01" value="' + Number(emp.salary || emp.monthly_salary || emp.salary_amount || 0) + '" /></div>';
             openModal('تعديل الموظف - ' + emp.name, body, '<button class="btn-save" id="eef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
             document.getElementById('eef_save').onclick = function () {
                 runApiAction(function () {
-                    return API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, email: document.getElementById('eef_email').value, role: document.getElementById('eef_role').value, job_title: document.getElementById('eef_job').value, salary: document.getElementById('eef_salary').value });
+                    var newPass = document.getElementById('eef_password').value.trim();
+                    var prm = API.updateEmployee(id, { name: document.getElementById('eef_name').value, phone: document.getElementById('eef_phone').value, role: document.getElementById('eef_role').value, job_title: document.getElementById('eef_job').value, salary: document.getElementById('eef_salary').value });
+                    if (newPass.length > 0) {
+                        prm = prm.then(function () { return API.updateEmployeeLogin(id, newPass); });
+                    }
+                    return prm;
                 }, function () {
                     showToast('تم التعديل', 'success');
                     closeModal();
