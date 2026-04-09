@@ -1170,6 +1170,10 @@ function openRenewModal(prefill) {
     body += '<div class="form-group"><label>نوع الدفع</label><select class="form-control" id="rf_payment_type"><option>تجديد</option><option>أول مرة</option><option>دين</option></select></div>';
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
+    var renewModalBox = document.querySelector('#modalContainer .modal-box');
+    if (renewModalBox) {
+        renewModalBox.classList.add('modal-wide', 'modal-tall', 'subscription-modal');
+    }
     var renewMembSelect = document.getElementById('rf_memb');
     var renewFeeInput = document.getElementById('rf_fee');
     var renewFromInput = document.getElementById('rf_from');
@@ -1341,6 +1345,10 @@ function openEditSubscriptionModal(subscriptionId) {
     body += '<div class="form-row"><div class="form-group"><label>إجمالي الزيارات</label><input type="number" class="form-control" id="es_total_visits" value="' + Number(sub.total_visits || 0) + '" min="0" /></div><div class="form-group"><label>الزيارات المتبقية</label><input type="number" class="form-control" id="es_remaining_visits" value="' + Number(sub.remaining_visits || 0) + '" min="0" /></div></div>';
     body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="es_status"><option' + (String(sub.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(sub.status || '') === 'منتهي' ? ' selected' : '') + '>منتهي</option><option' + (String(sub.status || '') === 'مجمد' ? ' selected' : '') + '>مجمد</option></select></div>';
     openModal('تعديل الاشتراك', body, '<button class="btn-save" id="es_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+    var editSubModalBox = document.querySelector('#modalContainer .modal-box');
+    if (editSubModalBox) {
+        editSubModalBox.classList.add('modal-wide', 'modal-tall', 'subscription-modal');
+    }
 
     var membSelect = document.getElementById('es_memb');
     var feeInput = document.getElementById('es_fee');
@@ -1755,6 +1763,7 @@ function openEditMembershipModal(m) {
     syncEditVisitsUi();
 
     document.getElementById('embf_save').onclick = function () {
+        var convertedEl = document.getElementById('embf_converted');
         var kind = kindEl.value;
         var preset = getMembershipPromoPresetById(presetEl.value);
         var discount = Number(discountEl.value || 0);
@@ -1774,7 +1783,7 @@ function openEditMembershipModal(m) {
                 membership_preset: preset ? preset.id : '',
                 allow_visits: allowVisits,
                 visits_count: allowVisits ? visitsCount : 0,
-                converted_price: Number(document.getElementById('embf_converted').value || 0),
+                converted_price: convertedEl ? Number(convertedEl.value || 0) : 0,
                 description: document.getElementById('embf_desc').value,
                 show_for_users: !!document.getElementById('embf_show_users').checked,
                 from: document.getElementById('embf_from').value,

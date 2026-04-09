@@ -1195,6 +1195,11 @@ a.subscriptions-link:hover {
   .charts-grid {
     grid-template-columns: 1fr;
   }
+
+  .subscription-modal .form-row,
+  .modal-box.modal-wide .form-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 768px) {
@@ -1398,8 +1403,8 @@ a.subscriptions-link:hover {
 }
 
 .modal-box.modal-wide {
-  width: 98vw;
-  max-width: 1250px;
+  width: min(98vw, 1120px);
+  max-width: 1120px;
 }
 
 .modal-box.modal-tall {
@@ -1492,6 +1497,11 @@ a.subscriptions-link:hover {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
+}
+
+.modal-box.modal-wide .form-row,
+.subscription-modal .form-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .modal-body .form-control[type="date"],
