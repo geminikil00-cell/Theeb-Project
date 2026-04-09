@@ -670,6 +670,12 @@ function todayDateOnly() {
     return d;
 }
 
+function toDateOnlyText(value) {
+    var parsed = parseDateOnly(value);
+    if (!parsed) return '';
+    return formatYmd(parsed);
+}
+
 function normalizeSubscriberRow(row) {
     var out = normalizeAuditFields(row);
     if (!out.birthDate && out.birth_date) out.birthDate = out.birth_date;
@@ -1501,7 +1507,13 @@ var API = {
                     var needsBy = !String(row.by || row.added_by || row.created_by || '').trim();
                     var needsName = !String(row.by_name || row.added_by_name || row.created_by_name || '').trim();
                     var needsEmail = !String(row.by_email || row.added_by_email || row.created_by_email || '').trim();
-                    if (!needsBy && !needsName && !needsEmail) return null;
+                    var typeText = String(row.expense_type || row.type || '').trim();
+                    var isRecurring = typeText === 'يومي' || typeText === 'شهري' || typeText === 'سنوي';
+                    var dueDate = parseDateOnly(row.next_due_date || '');
+                    var isPaid = normalizeExpensePaymentStatus(row.payment_status || row.status || (row.paid_at ? 'مدفوع' : 'غير مدفوع')) === 'مدفوع';
+                    var shouldResetRecurring = !!(isRecurring && isPaid && dueDate && dueDate.getTime() <= todayDateOnly().getTime());
+
+                    if (!needsBy && !needsName && !needsEmail && !shouldResetRecurring) return null;
                     if (row.id == null || row.id === '') return null;
 
                     var payload = {
@@ -1516,11 +1528,17 @@ var API = {
                         created_by_email: String(row.created_by_email || row.added_by_email || row.by_email || fallbackEmail).toLowerCase()
                     };
 
+                    if (shouldResetRecurring) {
+                        payload.payment_status = 'غير مدفوع';
+                        payload.status = 'غير مدفوع';
+                        payload.paid_at = null;
+                    }
+
                     return patchWithColumnFallback(
                         SUPABASE.tables.expenses,
                         '&id=eq.' + encodeURIComponent(row.id),
                         payload,
-                        ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'],
+                        ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'payment_status', 'status', 'paid_at'],
                         { returnRows: true }
                     ).then(function (updatedRows) {
                         return normalizeAuditFields(Object.assign({}, row, payload, normalizeRows(updatedRows)[0] || {}));
@@ -1554,17 +1572,20 @@ var API = {
         var paidAtValue = data.paid_at || data.paidAt || '';
         if (paymentStatus === 'مدفوع' && !paidAtValue) paidAtValue = new Date().toISOString();
         var baseDate = parseDateOnly(paidAtValue || data.date || new Date().toISOString().split('T')[0]) || todayDateOnly();
+        var safeDate = toDateOnlyText(data.date || new Date().toISOString().split('T')[0]) || formatYmd(todayDateOnly());
+        var safePaidAt = paymentStatus === 'مدفوع' ? (toDateOnlyText(paidAtValue || safeDate) || safeDate) : null;
+        var safeNextDue = toDateOnlyText(getExpenseNextDueDate(data.expense_type || data.type || 'يومي', baseDate));
         var rec = {
             name: data.name,
             amount: parseFloat(data.amount || 0),
-            date: data.date || new Date().toISOString().split('T')[0],
+            date: safeDate,
             category: data.category || '',
             expense_type: data.expense_type || data.type || 'يومي',
             description: data.description || data.desc || '',
             payment_status: paymentStatus,
             status: paymentStatus,
-            paid_at: paymentStatus === 'مدفوع' ? paidAtValue : '',
-            next_due_date: getExpenseNextDueDate(data.expense_type || data.type || 'يومي', baseDate),
+            paid_at: safePaidAt,
+            next_due_date: safeNextDue || null,
             by: auditLabel,
             added_by: auditLabel,
             created_by: auditLabel,
@@ -1608,6 +1629,11 @@ var API = {
         if (Object.prototype.hasOwnProperty.call(payload, 'amount')) {
             payload.amount = Number(payload.amount || 0);
         }
+        if (Object.prototype.hasOwnProperty.call(payload, 'date')) {
+            var safePayloadDate = toDateOnlyText(payload.date);
+            if (safePayloadDate) payload.date = safePayloadDate;
+            else delete payload.date;
+        }
         if (Object.prototype.hasOwnProperty.call(payload, 'description') && !Object.prototype.hasOwnProperty.call(payload, 'desc')) {
             payload.desc = payload.description;
         }
@@ -1622,11 +1648,13 @@ var API = {
             payload.payment_status = nextStatus;
             payload.status = nextStatus;
             if (nextStatus === 'مدفوع') {
-                payload.paid_at = String(payload.paid_at || payload.paidAt || current.paid_at || new Date().toISOString());
-                payload.next_due_date = getExpenseNextDueDate(effectiveType, parseDateOnly(payload.paid_at) || todayDateOnly());
+                var paidAtDate = toDateOnlyText(payload.paid_at || payload.paidAt || current.paid_at || new Date().toISOString()) || formatYmd(todayDateOnly());
+                payload.paid_at = paidAtDate;
+                payload.next_due_date = toDateOnlyText(getExpenseNextDueDate(effectiveType, parseDateOnly(paidAtDate) || todayDateOnly())) || null;
             } else {
-                payload.paid_at = String(payload.paid_at || payload.paidAt || current.paid_at || '');
-                payload.next_due_date = String(payload.next_due_date || current.next_due_date || '');
+                payload.paid_at = null;
+                var dueDate = toDateOnlyText(payload.next_due_date || current.next_due_date || '');
+                payload.next_due_date = dueDate || null;
             }
         }
 
@@ -1946,7 +1974,7 @@ var API = {
             });
 
             if (!found) {
-                return loginWithSupabaseAuth(normalizedEmail, pass);
+                throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
             }
             if (found.status === 'frozen') {
                 throw new Error('هذا الحساب مجمّد.');
@@ -1964,23 +1992,6 @@ var API = {
             }).then(function () {
                 found.lastLogin = loginTime;
                 return { success: true, user: toPublicUser(found) };
-            });
-        }).catch(function (err) {
-            if (isCredentialError(err)) {
-                return loginWithSupabaseAuth(normalizedEmail, pass).catch(function (authErr) {
-                    if (isCredentialError(authErr)) throw authErr;
-                    if (normalizedEmail === SUPERUSER_EMAIL && pass === SUPERUSER_PASSWORD) {
-                        return getBuiltInSuperuser();
-                    }
-                    throw authErr;
-                });
-            }
-            return loginWithSupabaseAuth(normalizedEmail, pass).catch(function (authErr) {
-                if (isCredentialError(authErr)) throw authErr;
-                if (normalizedEmail === SUPERUSER_EMAIL && pass === SUPERUSER_PASSWORD) {
-                    return getBuiltInSuperuser();
-                }
-                throw authErr;
             });
         });
     },
