@@ -533,7 +533,12 @@ function settingsFromRows(rows) {
         gymAddress: '',
         language: 'ar',
         smsEnabled: true,
-        autoLogout: '30'
+        autoLogout: '30',
+        profileFirstName: '',
+        profileLastName: '',
+        profilePhone: '',
+        profileNationalId: '',
+        profileAvatar: ''
     };
 
     normalizeRows(rows).forEach(function (row) {
@@ -548,6 +553,11 @@ function settingsFromRows(rows) {
         else if (key === 'gymName') settings.gymName = String(value || '');
         else if (key === 'gymPhone') settings.gymPhone = String(value || '');
         else if (key === 'gymAddress') settings.gymAddress = String(value || '');
+        else if (key === 'profileFirstName') settings.profileFirstName = String(value || '');
+        else if (key === 'profileLastName') settings.profileLastName = String(value || '');
+        else if (key === 'profilePhone') settings.profilePhone = String(value || '');
+        else if (key === 'profileNationalId') settings.profileNationalId = String(value || '');
+        else if (key === 'profileAvatar') settings.profileAvatar = String(value || '');
     });
 
     return settings;

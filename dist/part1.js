@@ -11,7 +11,12 @@ var state = {
         gymAddress: '',
         language: 'ar',
         smsEnabled: true,
-        autoLogout: '30'
+        autoLogout: '30',
+        profileFirstName: '',
+        profileLastName: '',
+        profilePhone: '',
+        profileNationalId: '',
+        profileAvatar: ''
     }
 };
 

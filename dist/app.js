@@ -11,7 +11,12 @@ var state = {
         gymAddress: '',
         language: 'ar',
         smsEnabled: true,
-        autoLogout: '30'
+        autoLogout: '30',
+        profileFirstName: '',
+        profileLastName: '',
+        profilePhone: '',
+        profileNationalId: '',
+        profileAvatar: ''
     }
 };
 
@@ -3461,6 +3466,125 @@ function renderSettings() {
     return html;
 }
 
+function getCurrentProfileEmployee() {
+    if (!state.currentUser) return null;
+    var currentEmail = normalizeText(state.currentUser.email || '');
+    if (!currentEmail) return null;
+    return (DATA.employees || []).find(function (e) {
+        return normalizeText(e.email || '') === currentEmail;
+    }) || null;
+}
+
+function renderProfile() {
+    var settings = state.settings || {};
+    var currentUser = state.currentUser || {};
+    var employee = getCurrentProfileEmployee();
+
+    var firstName = String(settings.profileFirstName || '').trim();
+    var lastName = String(settings.profileLastName || '').trim();
+    if (!firstName && currentUser.name) {
+        var parts = String(currentUser.name || '').trim().split(/\s+/);
+        firstName = parts[0] || '';
+        lastName = parts.slice(1).join(' ');
+    }
+
+    var phone = String(settings.profilePhone || employee && employee.phone || '').trim();
+    var nationalId = String(settings.profileNationalId || employee && employee.national_id || '').trim();
+    var avatar = String(settings.profileAvatar || '').trim();
+    var email = String(currentUser.email || '').trim();
+
+    var html = '<div class="profile-page">';
+    html += '<h2 class="page-title">الملف الشخصي</h2>';
+    html += '<div class="profile-card">';
+    html += '<div class="profile-row"><label class="profile-label">اسم المستخدم</label><input class="form-control" value="' + esc(email || '—') + '" disabled /></div>';
+    html += '<div class="profile-avatar-wrap">';
+    html += '<img id="profileAvatarPreview" class="profile-avatar" src="' + esc(avatar || '/profile.png') + '" onerror="this.src=\'/profile.png\'" alt="الصورة الشخصية" />';
+    html += '<label class="profile-label">الصورة الشخصية</label>';
+    html += '<input type="file" class="form-control" id="profileAvatarInput" accept="image/*" onchange="handleProfileAvatarChange(event)" />';
+    html += '</div>';
+    html += '<div class="profile-row"><label class="profile-label">الإسم الأول <span style="color:#ef4444">*</span></label><input class="form-control" id="profileFirstName" value="' + esc(firstName) + '" /></div>';
+    html += '<div class="profile-row"><label class="profile-label">إسم العائلة <span style="color:#ef4444">*</span></label><input class="form-control" id="profileLastName" value="' + esc(lastName) + '" /></div>';
+    html += '<div class="profile-row"><label class="profile-label">رقم الهاتف <span style="color:#ef4444">*</span></label><input class="form-control" id="profilePhone" value="' + esc(phone) + '" /></div>';
+    html += '<div class="profile-row"><label class="profile-label">رقم الهوية</label><input class="form-control" id="profileNationalId" value="' + esc(nationalId) + '" /></div>';
+    html += '<div class="profile-actions"><button class="btn-save" id="profileSaveBtn" onclick="saveProfilePage()">حفظ</button></div>';
+    html += '</div></div>';
+    return html;
+}
+
+function handleProfileAvatarChange(event) {
+    var input = event && event.target;
+    if (!input || !input.files || !input.files[0]) return;
+    var file = input.files[0];
+    if (!String(file.type || '').toLowerCase().startsWith('image/')) {
+        showToast('يرجى اختيار صورة فقط', 'error');
+        input.value = '';
+        return;
+    }
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+        var dataUrl = String(ev && ev.target && ev.target.result || '');
+        if (!dataUrl) return;
+        state.settings.profileAvatar = dataUrl;
+        var preview = document.getElementById('profileAvatarPreview');
+        if (preview) preview.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+}
+
+function saveProfilePage() {
+    var firstName = String(document.getElementById('profileFirstName') && document.getElementById('profileFirstName').value || '').trim();
+    var lastName = String(document.getElementById('profileLastName') && document.getElementById('profileLastName').value || '').trim();
+    var phone = String(document.getElementById('profilePhone') && document.getElementById('profilePhone').value || '').trim();
+    var nationalId = String(document.getElementById('profileNationalId') && document.getElementById('profileNationalId').value || '').trim();
+    var avatar = String(state.settings && state.settings.profileAvatar || '').trim();
+
+    if (!firstName) {
+        showToast('يرجى إدخال الإسم الأول', 'error');
+        return;
+    }
+    if (!lastName) {
+        showToast('يرجى إدخال إسم العائلة', 'error');
+        return;
+    }
+    if (!phone) {
+        showToast('يرجى إدخال رقم الهاتف', 'error');
+        return;
+    }
+
+    var fullName = (firstName + ' ' + lastName).trim();
+    if (state.currentUser) {
+        state.currentUser.name = fullName;
+        setStoredSessionUser(state.currentUser);
+        updateCurrentUserLabel();
+    }
+
+    state.settings.profileFirstName = firstName;
+    state.settings.profileLastName = lastName;
+    state.settings.profilePhone = phone;
+    state.settings.profileNationalId = nationalId;
+    state.settings.profileAvatar = avatar;
+
+    runApiAction(function () {
+        var tasks = [
+            API.updateSetting('profileFirstName', firstName),
+            API.updateSetting('profileLastName', lastName),
+            API.updateSetting('profilePhone', phone),
+            API.updateSetting('profileNationalId', nationalId),
+            API.updateSetting('profileAvatar', avatar)
+        ];
+
+        var employee = getCurrentProfileEmployee();
+        if (employee && employee.id != null) {
+            tasks.push(API.updateEmployee(employee.id, { name: fullName, phone: phone }));
+        }
+
+        return Promise.all(tasks);
+    }, function () {
+        showToast('تم حفظ الملف الشخصي', 'success');
+        navigate('profile');
+    });
+}
+
 function renderReportAccounting() {
     return '<h2 class="page-title">تقارير المحاسبة</h2><p style="color:#999;padding:2rem;text-align:center">إختر أحد التقارير من القائمة الجانبية</p>';
 }
@@ -3797,7 +3921,8 @@ var PAGE_MAP = {
     'roles': renderRoles,
     'user-management': renderUserManagement,
     'definitions': renderDefinitions,
-    'settings': renderSettings
+    'settings': renderSettings,
+    'profile': renderProfile
 };
 
 var PAGE_PERMISSION_MAP = {
@@ -3824,7 +3949,8 @@ var PAGE_PERMISSION_MAP = {
     'employees': 'employees.view',
     'roles': 'roles.view',
     'definitions': 'definitions.view',
-    'settings': 'settings.view'
+    'settings': 'settings.view',
+    'profile': 'settings.view'
 };
 
 function canAccessPage(page) {
@@ -4389,7 +4515,7 @@ document.addEventListener('DOMContentLoaded', function () {
     sidebarBtns.forEach(function (btn) {
         var quickAction = String(btn.dataset.quickAction || '').trim();
         if (quickAction === 'signout') btn.onclick = handleLogout;
-        if (quickAction === 'profile') btn.onclick = function () { navigate('settings'); };
+        if (quickAction === 'profile') btn.onclick = function () { navigate('profile'); };
         if (quickAction === 'change-password') btn.onclick = openChangePasswordModal;
     });
 
