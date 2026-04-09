@@ -591,7 +591,7 @@ function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValu
     var pVal = String(presetValue || 'custom');
     var html = '<div class="date-filter-wrap">';
     html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
-    html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>الكل</option>';
+    html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>التاريخ</option>';
     html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
     html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
     html += '<option value="month"' + (pVal === 'month' ? ' selected' : '') + '>هذا الشهر</option>';
@@ -1618,8 +1618,39 @@ function openInfoModal(title, data) {
 function openEditSubscriberModal(sub) {
     var membOpts = buildMembershipOptionsHtml();
     var today = new Date().toISOString().split('T')[0];
-    var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="ef_name" value="' + esc(sub.name) + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="ef_phone" value="' + esc(sub.phone) + '" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>العنوان</label><input class="form-control" id="ef_addr" value="' + esc(sub.addr) + '" /></div><div class="form-group"><label>الحالة</label><select class="form-control" id="ef_status"><option' + (sub.status === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (sub.status === 'غير فعال' ? ' selected' : '') + '>غير فعال</option><option' + (sub.status === 'مجمد' ? ' selected' : '') + '>مجمد</option></select></div></div>';
+    var howKnowOpts = getFilterOptions('howKnow').slice(1).map(function (item) { return '<option' + (normalizeText(item) === normalizeText(sub.how_known || sub.howKnow || '') ? ' selected' : '') + '>' + esc(item) + '</option>'; }).join('');
+    var employeeOpts = '<option value="">اختر الموظف</option>';
+    DATA.employees.forEach(function (emp) {
+        var selected = normalizeText(emp.name || '') === normalizeText(sub.responsible_employee || sub.employee_name || sub.employee || '') ? ' selected' : '';
+        employeeOpts += '<option' + selected + '>' + esc(emp.name || '') + '</option>';
+    });
+    var occupationOpts = ['مدرب', 'موظف استقبال', 'مدير', 'فني صيانة', 'تنظيف', 'مبيعات'];
+    var occupationHtml = '<option value="">اختر الوظيفة</option>';
+    occupationOpts.forEach(function (jobName) {
+        var selected = normalizeText(jobName) === normalizeText(sub.occupation || sub.job || sub.job_title || '') ? ' selected' : '';
+        occupationHtml += '<option' + selected + '>' + esc(jobName) + '</option>';
+    });
+    var cityOptions = ['عمّان', 'الزرقاء', 'إربد', 'العقبة', 'السلط', 'الكرك', 'المفرق', 'مادبا', 'جرش', 'عجلون', 'الطفيلة', 'معان'];
+    var cityValue = String(sub.city || '').trim();
+    var addrText = String(sub.addr || '').trim();
+    var addrDetailsValue = String(sub.address_details || '').trim();
+    if (!cityValue && addrText) {
+        var addrParts = addrText.split(' - ');
+        cityValue = String(addrParts.shift() || '').trim();
+        if (!addrDetailsValue) addrDetailsValue = String(addrParts.join(' - ') || '').trim();
+    }
+    if (!cityValue) cityValue = 'عمّان';
+    var cityHtml = '';
+    cityOptions.forEach(function (city) {
+        cityHtml += '<option value="' + esc(city) + '"' + (normalizeText(cityValue) === normalizeText(city) ? ' selected' : '') + '>' + esc(city) + '</option>';
+    });
+
+    var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="ef_name" value="' + esc(sub.name || '') + '" /></div><div class="form-group"><label>الهاتف</label><input class="form-control" id="ef_phone" value="' + esc(sub.phone || '') + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>العنوان</label><select class="form-control" id="ef_city">' + cityHtml + '</select></div><div class="form-group"><label>تاريخ الميلاد</label><input type="date" class="form-control" id="ef_birthDate" value="' + esc(String(sub.birthDate || sub.birthdate || sub.birth_date || sub.date_of_birth || '').slice(0, 10)) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>الجنس</label><select class="form-control" id="ef_gender"><option' + (normalizeText(sub.gender || '') === normalizeText('أنثى') ? ' selected' : '') + '>أنثى</option><option' + (normalizeText(sub.gender || '') === normalizeText('ذكر') ? ' selected' : '') + '>ذكر</option></select></div><div class="form-group"><label>كيف تعرفت علينا؟</label><select class="form-control" id="ef_how_known"><option value="">Select an Option</option>' + howKnowOpts + '</select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>رقم الهوية</label><input class="form-control" id="ef_national_id" value="' + esc(sub.national_id || '') + '" /></div><div class="form-group"><label>الموظف المسؤول</label><select class="form-control" id="ef_responsible_employee">' + employeeOpts + '</select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>الوظيفة</label><select class="form-control" id="ef_occupation">' + occupationHtml + '</select></div><div class="form-group"><label>العنوان التفصيلي (اختياري)</label><input class="form-control" id="ef_addr_details" value="' + esc(addrDetailsValue) + '" placeholder="الحي / الشارع / وصف إضافي" /></div></div>';
+    body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="ef_status"><option' + (sub.status === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (sub.status === 'غير فعال' ? ' selected' : '') + '>غير فعال</option><option' + (sub.status === 'مجمد' ? ' selected' : '') + '>مجمد</option></select></div>';
     body += '<div class="form-group" style="margin-top:.4rem"><label><input type="checkbox" id="ef_add_sub_toggle" /> إضافة اشتراك جديد لهذا المشترك</label></div>';
     body += '<div id="ef_sub_wrap" style="display:none;border-top:1px solid #e5e7eb;padding-top:.7rem">';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="ef_memb">' + membOpts + '</select></div>';
@@ -1664,6 +1695,8 @@ function openEditSubscriberModal(sub) {
     syncEditSubscriptionFromMembership(false);
 
     document.getElementById('ef_save').onclick = function () {
+        var phone = String(document.getElementById('ef_phone').value || '').trim();
+        if (!isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
         var fee = Number(document.getElementById('ef_fee').value || 0);
         var paid = Number(document.getElementById('ef_paid').value || 0);
         if (addSubToggle.checked) {
@@ -1673,10 +1706,21 @@ function openEditSubscriberModal(sub) {
         }
 
         runApiAction(function () {
+            var city = document.getElementById('ef_city').value;
+            var addrDetails = String(document.getElementById('ef_addr_details').value || '').trim();
+            var finalAddress = city + (addrDetails ? ' - ' + addrDetails : '');
             return API.updateSubscriber(sub.id, {
                 name: document.getElementById('ef_name').value,
-                phone: document.getElementById('ef_phone').value,
-                addr: document.getElementById('ef_addr').value,
+                phone: phone,
+                gender: document.getElementById('ef_gender').value,
+                city: city,
+                birthDate: document.getElementById('ef_birthDate').value,
+                how_known: document.getElementById('ef_how_known').value,
+                responsible_employee: document.getElementById('ef_responsible_employee').value,
+                occupation: document.getElementById('ef_occupation').value,
+                national_id: document.getElementById('ef_national_id').value,
+                address_details: addrDetails,
+                addr: finalAddress,
                 status: document.getElementById('ef_status').value
             }).then(function () {
                 if (!addSubToggle.checked) return { updatedOnly: true };

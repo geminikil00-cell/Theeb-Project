@@ -1183,7 +1183,7 @@ var API = {
             payload.birth_date = payload.birthDate;
             payload.date_of_birth = payload.birthDate;
         }
-        return patchWithColumnFallback(SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), payload, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'updated_at', 'updatedAt'], { returnRows: true })
+        return patchWithColumnFallback(SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), payload, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'updated_at', 'updatedAt', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeSubscriberRow(normalizeRows(rows)[0] || payload);
                 var idx = DATA.subscribers.findIndex(function (x) { return String(x.id) === String(id); });
