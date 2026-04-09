@@ -631,12 +631,19 @@ function upsertEmployeeUserAccount(profile, passwordOverride) {
             lastLogin: String((existing && existing.lastLogin) || '')
         };
 
-        return supabaseRequest('POST', SUPABASE.tables.users, '&on_conflict=email', rec, {
-            returnRows: true,
-            prefer: 'resolution=merge-duplicates,return=representation'
-        }).then(function () {
-            return rec;
-        });
+        if (existing && existing.id) {
+            return supabaseRequest('PATCH', SUPABASE.tables.users, '&id=eq.' + encodeURIComponent(existing.id), rec, {
+                returnRows: true
+            }).then(function () {
+                return rec;
+            });
+        } else {
+            return supabaseRequest('POST', SUPABASE.tables.users, '', rec, {
+                returnRows: true
+            }).then(function () {
+                return rec;
+            });
+        }
     });
 }
 
