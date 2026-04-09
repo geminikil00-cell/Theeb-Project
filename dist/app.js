@@ -3129,6 +3129,11 @@ function renderReportBudget() {
     }, 0);
     var totalOutOfPocket = totalOutgoingPayments + totalExpenses;
     var netCash = totalIncomePayments - totalOutOfPocket;
+    var expenseRows = DATA.expenses.filter(function (e) {
+        return inDateRange(e.date || e.addDate);
+    }).slice().sort(function (a, b) {
+        return String(b.date || b.addDate || '').localeCompare(String(a.date || a.addDate || ''));
+    });
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
@@ -3140,6 +3145,20 @@ function renderReportBudget() {
     html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
+    html += '<div class="table-container" style="margin-top:1rem"><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>اسم المصروف</th><th>التصنيف</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>';
+    if (!expenseRows.length) {
+        html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد مصاريف ضمن الفترة المحددة</td></tr>';
+    } else {
+        expenseRows.forEach(function (e) {
+            var expDate = String(e.date || e.addDate || '').slice(0, 19);
+            var expName = esc(e.name || '');
+            var expCategory = esc(e.category || e.expense_type || e.type || '—');
+            var expStatus = esc(e.payment_status || e.status || (e.paid_at ? 'مدفوع' : 'غير مدفوع'));
+            var expAmount = Number(e.amount || 0).toFixed(2);
+            html += '<tr><td>' + esc(expDate) + '</td><td>' + expName + '</td><td>' + expCategory + '</td><td>' + expStatus + '</td><td>' + expAmount + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div></div>';
     return html;
 }
 
