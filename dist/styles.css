@@ -164,6 +164,7 @@ textarea {
   z-index: 100;
   transition: transform 0.3s ease;
 }
+
 .topbar-tools-toggle {
   border: 1px solid var(--border-color);
   background: #fff;
@@ -1398,7 +1399,9 @@ a.subscriptions-link:hover {
   width: 95%;
   max-width: 550px;
   max-height: 85vh;
-  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   animation: slideUp 0.25s ease;
 }
 
@@ -1442,7 +1445,8 @@ a.subscriptions-link:hover {
 .modal-body {
   padding: 1.2rem;
   overflow-y: auto;
-  overflow-x: visible;
+  overflow-x: hidden;
+  flex: 1;
 }
 
 .modal-box.modal-tall .modal-body {
@@ -1518,7 +1522,7 @@ a.subscriptions-link:hover {
   padding: 0.6rem;
 }
 
-.role-permissions-group + .role-permissions-group {
+.role-permissions-group+.role-permissions-group {
   margin-top: 0.75rem;
 }
 
@@ -1931,7 +1935,7 @@ a.subscriptions-link:hover {
   min-width: 200px;
   background: #1F2937;
   border-radius: 8px;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
   z-index: 200;
   overflow: hidden;
   display: none;
@@ -1943,8 +1947,15 @@ a.subscriptions-link:hover {
 }
 
 @keyframes drSlideIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .date-range-dropdown .dr-option {
@@ -2048,7 +2059,7 @@ a.subscriptions-link:hover {
   content: '';
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255,255,255,0.3);
+  border: 2px solid rgba(255, 255, 255, 0.3);
   border-top-color: #fff;
   border-radius: 50%;
   animation: btnSpin 0.6s linear infinite;
@@ -2058,7 +2069,9 @@ a.subscriptions-link:hover {
 }
 
 @keyframes btnSpin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ============= DARK MODE ADDITIONS ============= */

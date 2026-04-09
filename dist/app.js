@@ -275,9 +275,9 @@ function paginationGoto(btn) {
 function initPagePagination(scope) {
     var root = scope || document;
     root.querySelectorAll('.pagination').forEach(function (pager) {
-        var perPage = Number(pager.dataset.perPage || 10);
-        if (!isFinite(perPage) || perPage < 1) perPage = 10;
-        var tableWrap = pager.previousElementSibling;
+        var perPage = Number(pager.getAttribute('data-per-page')) || 15;
+        if (!isFinite(perPage) || perPage < 1) perPage = 15;
+        var tableWrap = pager.previousElementSibling || pager.parentElement.querySelector('.table-wrap');
         if (!tableWrap) return;
         var tbody = tableWrap.querySelector('tbody');
         if (!tbody) return;
@@ -4066,18 +4066,19 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('pageContent').addEventListener('click', function (e) {
         var pageBtn = e.target.closest('.page-btn');
         if (pageBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (pageBtn.disabled) return false;
             var pager = pageBtn.closest('.pagination');
             if (pager && pager.__renderPage && typeof pager.__renderPage === 'function') {
-                var current = Number(pager.dataset.current || 1);
+                var current = Number(pager.getAttribute('data-current')) || 1;
                 var target = current;
-                if (pageBtn.dataset.pageNumber) target = Number(pageBtn.dataset.pageNumber);
-                else if (pageBtn.dataset.pageNav === 'prev') target = current - 1;
-                else if (pageBtn.dataset.pageNav === 'next') target = current + 1;
-                e.preventDefault();
-                e.stopPropagation();
+                if (pageBtn.getAttribute('data-page-number')) target = Number(pageBtn.getAttribute('data-page-number'));
+                else if (pageBtn.getAttribute('data-page-nav') === 'prev') target = current - 1;
+                else if (pageBtn.getAttribute('data-page-nav') === 'next') target = current + 1;
                 pager.__renderPage(target);
             }
-            return;
+            return false;
         }
         var btn = e.target.closest('.action-btn-sm');
         if (btn && btn.dataset.action) { handleActionClick(btn); }
