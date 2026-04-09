@@ -494,6 +494,7 @@ function navigate(page) {
         state.currentPage = page;
         var fn = PAGE_MAP[page] || renderHome;
         pageContent.innerHTML = fn();
+        initializeTablePagination();
         refreshSidebarByPermissions();
         document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
         document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) {
@@ -949,7 +950,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // Action button delegation (delete, edit, info, etc.)
     document.getElementById('pageContent').addEventListener('click', function (e) {
         var btn = e.target.closest('.action-btn-sm');
-        if (btn && btn.dataset.action) { handleActionClick(btn); }
+        if (btn && btn.dataset.action) { handleActionClick(btn); return; }
+        var pageBtn = e.target.closest('.page-btn');
+        if (pageBtn) { handlePaginationClick(pageBtn); }
     });
 
     initAuthFlow();

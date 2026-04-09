@@ -248,12 +248,86 @@ function actionBtns(types, dataAttrs) {
 }
 
 function pagination(page, total, perPage) {
-    var pages = Math.ceil(total / perPage) || 1;
-    var html = '<div class="pagination"><span class="pagination-info">صفحة ' + page + ' من ' + pages + ' عدد العناصر: ' + total + '</span><div class="pagination-btns">';
-    if (pages > 1) html += '<button class="page-btn">\u2039</button>';
-    for (var i = pages; i >= 1; i--) html += '<button class="page-btn' + (i === page ? ' active' : '') + '">' + i + '</button>';
-    if (pages > 1) html += '<button class="page-btn">\u203A</button>';
+    var safeTotal = Math.max(0, Number(total || 0));
+    var safePage = Math.max(1, Number(page || 1));
+    var fixedPerPage = 15;
+    var pages = Math.max(1, Math.ceil(safeTotal / fixedPerPage));
+    if (safePage > pages) safePage = pages;
+    var html = '<div class="pagination" data-current-page="' + safePage + '" data-per-page="' + fixedPerPage + '"><span class="pagination-info">صفحة ' + safePage + ' من ' + pages + ' عدد العناصر: ' + safeTotal + '</span><div class="pagination-btns">';
+    if (pages > 1) html += '<button class="page-btn" data-role="prev">\u2039</button>';
+    for (var i = pages; i >= 1; i--) html += '<button class="page-btn' + (i === safePage ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    if (pages > 1) html += '<button class="page-btn" data-role="next">\u203A</button>';
     return html + '</div></div>';
+}
+
+function renderPaginationForContainer(container) {
+    if (!container) return;
+    var table = container.querySelector('table');
+    var paginationEl = container.querySelector('.pagination');
+    if (!table || !paginationEl) return;
+
+    var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr'));
+    var perPage = parseInt(paginationEl.dataset.perPage || '15', 10);
+    if (!perPage || perPage < 1) perPage = 15;
+
+    var pages = Math.max(1, Math.ceil(rows.length / perPage));
+    var currentPage = parseInt(paginationEl.dataset.currentPage || '1', 10);
+    if (!currentPage || currentPage < 1) currentPage = 1;
+    if (currentPage > pages) currentPage = pages;
+    paginationEl.dataset.currentPage = String(currentPage);
+
+    rows.forEach(function (row) { row.style.display = 'none'; });
+    var from = (currentPage - 1) * perPage;
+    var to = from + perPage;
+    rows.slice(from, to).forEach(function (row) { row.style.display = ''; });
+
+    var info = paginationEl.querySelector('.pagination-info');
+    if (info) info.textContent = 'صفحة ' + currentPage + ' من ' + pages + ' عدد العناصر: ' + rows.length;
+
+    var btns = paginationEl.querySelector('.pagination-btns');
+    if (!btns) return;
+    var controls = '';
+    if (pages > 1) controls += '<button class="page-btn" data-role="prev">\u2039</button>';
+    for (var i = pages; i >= 1; i--) {
+        controls += '<button class="page-btn' + (i === currentPage ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
+    }
+    if (pages > 1) controls += '<button class="page-btn" data-role="next">\u203A</button>';
+    btns.innerHTML = controls;
+}
+
+function renderPaginationState() {
+    document.querySelectorAll('#pageContent .table-container').forEach(function (container) {
+        renderPaginationForContainer(container);
+    });
+}
+
+function initializeTablePagination() {
+    renderPaginationState();
+}
+
+function handlePaginationClick(btn) {
+    var paginationEl = btn.closest('.pagination');
+    if (!paginationEl) return;
+
+    var container = paginationEl.closest('.table-container');
+    var currentPage = parseInt(paginationEl.dataset.currentPage || '1', 10);
+    if (!currentPage || currentPage < 1) currentPage = 1;
+
+    var maxPage = 1;
+    var table = container ? container.querySelector('table') : null;
+    var perPage = parseInt(paginationEl.dataset.perPage || '15', 10);
+    if (!perPage || perPage < 1) perPage = 15;
+    if (table) {
+        var rowsCount = table.querySelectorAll('tbody tr').length;
+        maxPage = Math.max(1, Math.ceil(rowsCount / perPage));
+    }
+
+    if (btn.dataset.role === 'prev') currentPage = Math.max(1, currentPage - 1);
+    else if (btn.dataset.role === 'next') currentPage = Math.min(maxPage, currentPage + 1);
+    else if (btn.dataset.page) currentPage = parseInt(btn.dataset.page, 10) || 1;
+
+    paginationEl.dataset.currentPage = String(currentPage);
+    renderPaginationForContainer(container);
 }
 
 // Filter options from live data
