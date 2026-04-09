@@ -1629,7 +1629,7 @@ function openAddMembershipModal() {
                 membership_preset: preset ? preset.id : '',
                 allow_visits: allowVisits,
                 visits_count: allowVisits ? visitsCount : 0,
-                converted_price: document.getElementById('mbf_converted').value,
+                converted_price: (document.getElementById('mbf_converted') ? document.getElementById('mbf_converted').value : 0),
                 description: document.getElementById('mbf_desc').value,
                 show_for_users: !!document.getElementById('mbf_show_users').checked,
                 from: document.getElementById('mbf_from').value,
