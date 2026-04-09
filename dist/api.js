@@ -784,6 +784,20 @@ function getAuditActorMeta() {
     };
 }
 
+function getRequiredAuditActorMeta() {
+    var auditMeta = getAuditActorMeta();
+    var username = String(auditMeta.username || '').trim();
+    var email = String(auditMeta.email || '').trim().toLowerCase();
+    if (!username || !email || email === 'system') {
+        throw new Error('يجب تسجيل الدخول بمستخدم يحتوي اسم وبريد إلكتروني قبل تنفيذ هذه العملية.');
+    }
+    return {
+        label: String(auditMeta.label || '').trim() || (username + ' (' + email + ')'),
+        username: username,
+        email: email
+    };
+}
+
 function patchWithColumnFallback(table, query, record, fallbackColumns, options) {
     var payload = Object.assign({}, record || {});
     var allowed = Array.isArray(fallbackColumns) ? fallbackColumns.slice() : [];
@@ -1161,12 +1175,15 @@ var API = {
     },
     updateSubscriber: function (id, data) {
         var payload = Object.assign({}, data || {});
+        var nowIso = new Date().toISOString();
+        payload.updated_at = nowIso;
+        payload.updatedAt = nowIso;
         if (Object.prototype.hasOwnProperty.call(payload, 'birthDate')) {
             payload.birthdate = payload.birthDate;
             payload.birth_date = payload.birthDate;
             payload.date_of_birth = payload.birthDate;
         }
-        return patchWithColumnFallback(SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), payload, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth'], { returnRows: true })
+        return patchWithColumnFallback(SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), payload, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'updated_at', 'updatedAt'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeSubscriberRow(normalizeRows(rows)[0] || payload);
                 var idx = DATA.subscribers.findIndex(function (x) { return String(x.id) === String(id); });
@@ -1367,7 +1384,7 @@ var API = {
 
         return insertWithColumnFallback(SUPABASE.tables.memberships, rec, ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'created_at', 'allow_visits', 'visits_count', 'converted_price', 'description', 'show_for_users'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeAuditFields(normalizeRows(rows)[0] || rec);
+                var saved = normalizeAuditFields(Object.assign({}, rec, normalizeRows(rows)[0] || {}));
                 DATA.membershipTypes.unshift(saved);
                 return saved;
             });
@@ -1396,7 +1413,7 @@ var API = {
         });
         return patchWithColumnFallback(SUPABASE.tables.memberships, '&id=eq.' + encodeURIComponent(id), payload, ['allow_visits', 'visits_count', 'converted_price', 'description', 'show_for_users', 'by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeAuditFields(normalizeRows(rows)[0] || payload);
+                var saved = normalizeAuditFields(Object.assign({}, payload, normalizeRows(rows)[0] || {}));
                 var idx = DATA.membershipTypes.findIndex(function (m) { return String(m.id) === String(id); });
                 if (idx !== -1) DATA.membershipTypes[idx] = Object.assign({}, DATA.membershipTypes[idx], saved);
                 return saved;
@@ -1406,12 +1423,65 @@ var API = {
     getExpenses: function () {
         return supabaseRequest('GET', SUPABASE.tables.expenses, '', null, { returnRows: false })
             .then(function (rows) {
-                DATA.expenses = normalizeRows(rows).map(normalizeAuditFields);
-                return DATA.expenses;
+                var normalized = normalizeRows(rows).map(normalizeAuditFields);
+                var auditMeta = getAuditActorMeta();
+                var fallbackLabel = String(auditMeta.label || '').trim() || (String(auditMeta.username || '').trim() + ' (' + String(auditMeta.email || '').trim().toLowerCase() + ')');
+                var fallbackName = String(auditMeta.username || '').trim() || 'System';
+                var fallbackEmail = String(auditMeta.email || '').trim().toLowerCase() || 'system';
+
+                var repairPromises = normalized.map(function (row) {
+                    var needsBy = !String(row.by || row.added_by || row.created_by || '').trim();
+                    var needsName = !String(row.by_name || row.added_by_name || row.created_by_name || '').trim();
+                    var needsEmail = !String(row.by_email || row.added_by_email || row.created_by_email || '').trim();
+                    if (!needsBy && !needsName && !needsEmail) return null;
+                    if (row.id == null || row.id === '') return null;
+
+                    var payload = {
+                        by: String(row.by || row.added_by || row.created_by || fallbackLabel),
+                        added_by: String(row.added_by || row.created_by || row.by || fallbackLabel),
+                        created_by: String(row.created_by || row.added_by || row.by || fallbackLabel),
+                        by_name: String(row.by_name || row.added_by_name || row.created_by_name || fallbackName),
+                        added_by_name: String(row.added_by_name || row.created_by_name || row.by_name || fallbackName),
+                        created_by_name: String(row.created_by_name || row.added_by_name || row.by_name || fallbackName),
+                        by_email: String(row.by_email || row.added_by_email || row.created_by_email || fallbackEmail).toLowerCase(),
+                        added_by_email: String(row.added_by_email || row.created_by_email || row.by_email || fallbackEmail).toLowerCase(),
+                        created_by_email: String(row.created_by_email || row.added_by_email || row.by_email || fallbackEmail).toLowerCase()
+                    };
+
+                    return patchWithColumnFallback(
+                        SUPABASE.tables.expenses,
+                        '&id=eq.' + encodeURIComponent(row.id),
+                        payload,
+                        ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'],
+                        { returnRows: true }
+                    ).then(function (updatedRows) {
+                        return normalizeAuditFields(Object.assign({}, row, payload, normalizeRows(updatedRows)[0] || {}));
+                    }).catch(function () {
+                        return normalizeAuditFields(Object.assign({}, row, payload));
+                    });
+                }).filter(function (x) { return !!x; });
+
+                if (!repairPromises.length) {
+                    DATA.expenses = normalized;
+                    return DATA.expenses;
+                }
+
+                return Promise.all(repairPromises).then(function (repairedRows) {
+                    var repairedMap = {};
+                    repairedRows.forEach(function (r) {
+                        repairedMap[String(r.id)] = r;
+                    });
+                    DATA.expenses = normalized.map(function (row) {
+                        var key = String(row.id);
+                        return repairedMap[key] ? Object.assign({}, row, repairedMap[key]) : row;
+                    });
+                    return DATA.expenses;
+                });
             });
     },
     addExpense: function (data) {
-        var auditLabel = getAuditActorLabel();
+        var auditMeta = getRequiredAuditActorMeta();
+        var auditLabel = auditMeta.label;
         var rec = {
             name: data.name,
             amount: parseFloat(data.amount || 0),
@@ -1422,13 +1492,19 @@ var API = {
             by: auditLabel,
             added_by: auditLabel,
             created_by: auditLabel,
+            by_name: auditMeta.username,
+            added_by_name: auditMeta.username,
+            created_by_name: auditMeta.username,
+            by_email: auditMeta.email,
+            added_by_email: auditMeta.email,
+            created_by_email: auditMeta.email,
             created_at: new Date().toISOString(),
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'added_by', 'created_by', 'created_at', 'expense_type', 'description'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'created_at', 'expense_type', 'description'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeAuditFields(normalizeRows(rows)[0] || rec);
+                var saved = normalizeAuditFields(Object.assign({}, rec, normalizeRows(rows)[0] || {}));
                 DATA.expenses.unshift(saved);
                 return saved;
             });
@@ -1450,6 +1526,8 @@ var API = {
             return Promise.reject(new Error('معرّف المصروف غير صالح.'));
         }
 
+        var current = normalizeRows(DATA.expenses).find(function (x) { return String(x.id) === String(id); }) || {};
+        var auditMeta = getRequiredAuditActorMeta();
         var payload = Object.assign({}, data || {});
         if (Object.prototype.hasOwnProperty.call(payload, 'amount')) {
             payload.amount = Number(payload.amount || 0);
@@ -1461,9 +1539,19 @@ var API = {
             payload.type = payload.expense_type;
         }
 
-        return patchWithColumnFallback(SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), payload, ['expense_type', 'description', 'desc', 'type'], { returnRows: true })
+        payload.by = String(payload.by || current.by || current.added_by || current.created_by || auditMeta.label);
+        payload.added_by = String(payload.added_by || current.added_by || current.created_by || current.by || auditMeta.label);
+        payload.created_by = String(payload.created_by || current.created_by || current.added_by || current.by || auditMeta.label);
+        payload.by_name = String(payload.by_name || current.by_name || current.added_by_name || current.created_by_name || auditMeta.username);
+        payload.added_by_name = String(payload.added_by_name || current.added_by_name || current.created_by_name || current.by_name || auditMeta.username);
+        payload.created_by_name = String(payload.created_by_name || current.created_by_name || current.added_by_name || current.by_name || auditMeta.username);
+        payload.by_email = String(payload.by_email || current.by_email || current.added_by_email || current.created_by_email || auditMeta.email).toLowerCase();
+        payload.added_by_email = String(payload.added_by_email || current.added_by_email || current.created_by_email || current.by_email || auditMeta.email).toLowerCase();
+        payload.created_by_email = String(payload.created_by_email || current.created_by_email || current.added_by_email || current.by_email || auditMeta.email).toLowerCase();
+
+        return patchWithColumnFallback(SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), payload, ['expense_type', 'description', 'desc', 'type', 'by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'], { returnRows: true })
             .then(function (rows) {
-                var saved = normalizeAuditFields(normalizeRows(rows)[0] || payload);
+                var saved = normalizeAuditFields(Object.assign({}, payload, normalizeRows(rows)[0] || {}));
                 var idx = DATA.expenses.findIndex(function (x) { return String(x.id) === String(id); });
                 if (idx !== -1) DATA.expenses[idx] = Object.assign({}, DATA.expenses[idx], saved);
                 return saved;

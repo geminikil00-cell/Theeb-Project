@@ -263,6 +263,16 @@ function getRecordCreatorMeta(record) {
         label = username && email ? (username + ' (' + email + ')') : (username || email);
     }
 
+    if (!username && state && state.currentUser) {
+        username = String(state.currentUser.name || '').trim();
+    }
+    if (!email && state && state.currentUser) {
+        email = String(state.currentUser.email || '').trim().toLowerCase();
+    }
+    if (!label && (username || email)) {
+        label = username && email ? (username + ' (' + email + ')') : (username || email);
+    }
+
     out.label = label || '—';
     out.username = username || '—';
     out.email = email || '—';
