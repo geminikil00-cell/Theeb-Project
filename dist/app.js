@@ -1901,6 +1901,7 @@ function openAddEmployeeModal() {
     if (!requirePermission('employees.add', 'ليس لديك صلاحية إضافة موظف')) return;
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="empf_name" /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="empf_phone" /></div></div>';
     body += '<div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="empf_email" /></div>';
+    body += '<div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="empf_password" autocomplete="new-password" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>الدور</label><select class="form-control" id="empf_role">' + buildRoleOptionsHtml('موظف') + '</select></div><div class="form-group"><label>نوع الدوام</label><select class="form-control" id="empf_shift"><option>دوام كامل</option><option>دوام جزئي</option></select></div></div>';
     body += '<div class="form-group"><label>نوع الوظيفة</label><select class="form-control" id="empf_job"><option>مدرب</option><option>موظف استقبال</option><option>مدير</option><option>فني صيانة</option><option>تنظيف</option><option>مبيعات</option></select></div>';
     body += '<div class="form-group"><label>الراتب الشهري (اختياري)</label><input type="number" class="form-control" id="empf_salary" min="0" step="0.01" /></div>';
@@ -1908,8 +1909,12 @@ function openAddEmployeeModal() {
     openModal('إضافة موظف جديد', body, footer);
     document.getElementById('empf_save').onclick = function () {
         var n = document.getElementById('empf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        var email = String(document.getElementById('empf_email').value || '').trim().toLowerCase();
+        var password = String(document.getElementById('empf_password').value || '');
+        if (!email || email.indexOf('@') === -1) { showToast('يرجى إدخال بريد إلكتروني صالح', 'error'); return; }
+        if (password.length < 6) { showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error'); return; }
         runApiAction(function () {
-            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: document.getElementById('empf_email').value, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value, job_title: document.getElementById('empf_job').value, salary: document.getElementById('empf_salary').value });
+            return API.addEmployee({ name: n, phone: document.getElementById('empf_phone').value, email: email, password: password, role: document.getElementById('empf_role').value, shiftType: document.getElementById('empf_shift').value, job_title: document.getElementById('empf_job').value, salary: document.getElementById('empf_salary').value });
         }, function () {
             showToast('تم إضافة الموظف', 'success');
             closeModal();
@@ -3118,11 +3123,18 @@ function renderReportBudget() {
         if (!isSalaryExpense) return sum;
         return sum + Number(e.amount || 0);
     }, 0);
-    var totalExpenses = DATA.expenses.reduce(function (sum, e) {
+    var paidExpensesTotal = DATA.expenses.reduce(function (sum, e) {
         if (!inDateRange(e.date || e.addDate)) return sum;
+        if (!getExpensePaymentState(e).isPaid) return sum;
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
-    var totalOutOfPocket = totalOutgoingPayments + totalExpenses;
+    var unpaidExpensesTotal = DATA.expenses.reduce(function (sum, e) {
+        if (!inDateRange(e.date || e.addDate)) return sum;
+        if (getExpensePaymentState(e).isPaid) return sum;
+        return sum + Math.max(0, Number(e.amount || 0));
+    }, 0);
+    var totalExpenses = paidExpensesTotal + unpaidExpensesTotal;
+    var totalOutOfPocket = totalOutgoingPayments + paidExpensesTotal;
     var netCash = totalIncomePayments - totalOutOfPocket;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
@@ -3131,7 +3143,9 @@ function renderReportBudget() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr class="budget-row-green"><td>الدخل النقدي (الدفعات الدائنة)</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-orange"><td>المدفوعات الخارجة (الدفعات المدينة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-red"><td>المصاريف الخارجة</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-red"><td>المصاريف المدفوعة الخارجة</td><td>' + paidExpensesTotal.toFixed(2) + '</td></tr>';
+    html += '<tr><td>المصاريف غير المدفوعة (معلقة)</td><td>' + unpaidExpensesTotal.toFixed(2) + '</td></tr>';
+    html += '<tr><td>إجمالي المصاريف (مدفوعة + معلقة)</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
@@ -4532,7 +4546,28 @@ function handleActionClick(btn) {
         else { showToast('فتح نموذج التعديل', 'success'); }
     }
     else if (action === 'password') {
-        openChangePasswordModal();
+        if (type === 'employee') {
+            var empForPassword = DATA.employees.find(function (e) { return String(e.id) === String(id); });
+            if (!empForPassword) { showToast('تعذر العثور على الموظف', 'error'); return; }
+            var bodyPwd = '<div class="form-group"><label>الموظف</label><input class="form-control" value="' + esc(empForPassword.name || '') + '" disabled /></div>';
+            bodyPwd += '<div class="form-group"><label>كلمة المرور الجديدة</label><input type="password" class="form-control" id="emp_password_new" autocomplete="new-password" /></div>';
+            bodyPwd += '<div class="form-group"><label>تأكيد كلمة المرور</label><input type="password" class="form-control" id="emp_password_confirm" autocomplete="new-password" /></div>';
+            openModal('تعيين كلمة مرور الموظف', bodyPwd, '<button class="btn-save" id="emp_password_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
+            document.getElementById('emp_password_save').onclick = function () {
+                var nextPass = String(document.getElementById('emp_password_new').value || '');
+                var confirmPass = String(document.getElementById('emp_password_confirm').value || '');
+                if (nextPass.length < 6) { showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error'); return; }
+                if (nextPass !== confirmPass) { showToast('كلمتا المرور غير متطابقتين', 'error'); return; }
+                runApiAction(function () {
+                    return API.updateEmployeeLogin(id, nextPass);
+                }, function () {
+                    showToast('تم حفظ كلمة مرور الموظف', 'success');
+                    closeModal();
+                });
+            };
+        } else {
+            openChangePasswordModal();
+        }
     }
     else if (action === 'freeze') {
         if (type === 'subscriber') {

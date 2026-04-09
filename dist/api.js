@@ -602,6 +602,44 @@ function usersFromRows(rows) {
     });
 }
 
+function upsertEmployeeUserAccount(profile, passwordOverride) {
+    var email = normalizeUserEmail(profile && profile.email);
+    if (!email || email.indexOf('@') === -1) return Promise.resolve(null);
+
+    return API.getUsers().catch(function () {
+        return [];
+    }).then(function (users) {
+        var existing = normalizeRows(users).find(function (u) {
+            return normalizeUserEmail(u.email) === email;
+        }) || null;
+
+        var password = String(
+            passwordOverride != null && String(passwordOverride).trim() !== ''
+                ? passwordOverride
+                : (existing && existing.password) || ''
+        ).trim();
+
+        if (!password) return null;
+
+        var rec = {
+            name: String((profile && profile.name) || (existing && existing.name) || email),
+            email: email,
+            password: password,
+            role: String((profile && profile.role) || (existing && existing.role) || 'staff').toLowerCase(),
+            status: String((existing && existing.status) || 'active').toLowerCase(),
+            createdAt: String((existing && existing.createdAt) || new Date().toISOString()),
+            lastLogin: String((existing && existing.lastLogin) || '')
+        };
+
+        return supabaseRequest('POST', SUPABASE.tables.users, '&on_conflict=email', rec, {
+            returnRows: true,
+            prefer: 'resolution=merge-duplicates,return=representation'
+        }).then(function () {
+            return rec;
+        });
+    });
+}
+
 function normalizePaymentRow(row) {
     var out = normalizeAuditFields(row || {});
     if (out.subId == null && out.subid != null) out.subId = out.subid;
@@ -1699,11 +1737,25 @@ var API = {
     },
     addEmployee: function (data) {
         var auditLabel = getAuditActorLabel();
+        var email = normalizeUserEmail(data.email || '');
+        var password = String(data.password || '').trim();
+        if (!email || email.indexOf('@') === -1) {
+            return Promise.reject(new Error('يرجى إدخال بريد إلكتروني صالح للموظف.'));
+        }
+        if (password.length < 6) {
+            return Promise.reject(new Error('كلمة مرور الموظف يجب أن تكون 6 أحرف على الأقل.'));
+        }
+        var duplicateEmployeeEmail = normalizeRows(DATA.employees).some(function (emp) {
+            return normalizeUserEmail(emp.email) === email;
+        });
+        if (duplicateEmployeeEmail) {
+            return Promise.reject(new Error('البريد الإلكتروني مستخدم لموظف آخر.'));
+        }
         var salaryValue = toNumberLoose(data.salary);
         var rec = {
             name: data.name,
             phone: data.phone || '',
-            email: data.email || '',
+            email: email,
             role: data.role || '',
             shiftType: data.shiftType || '',
             job_title: data.job_title || '',
@@ -1723,7 +1775,13 @@ var API = {
                 var saved = normalizeEmployeeRow(normalizeRows(rows)[0] || rec);
                 DATA.employees.unshift(saved);
                 return upsertEmployeeSalarySnapshot(saved.id, salaryValue, 'initial salary').then(function () {
-                    return saved;
+                    return upsertEmployeeUserAccount({
+                        name: saved.name || rec.name,
+                        email: saved.email || rec.email,
+                        role: saved.role || rec.role || 'staff'
+                    }, password).then(function () {
+                        return saved;
+                    });
                 });
             });
     },
@@ -1737,6 +1795,19 @@ var API = {
     },
     updateEmployee: function (id, data) {
         var payload = Object.assign({}, data || {});
+        if (Object.prototype.hasOwnProperty.call(payload, 'email')) {
+            var normalizedEmail = normalizeUserEmail(payload.email || '');
+            if (!normalizedEmail || normalizedEmail.indexOf('@') === -1) {
+                return Promise.reject(new Error('يرجى إدخال بريد إلكتروني صالح للموظف.'));
+            }
+            var duplicateEmployeeEmail = normalizeRows(DATA.employees).some(function (emp) {
+                return String(emp.id) !== String(id) && normalizeUserEmail(emp.email) === normalizedEmail;
+            });
+            if (duplicateEmployeeEmail) {
+                return Promise.reject(new Error('البريد الإلكتروني مستخدم لموظف آخر.'));
+            }
+            payload.email = normalizedEmail;
+        }
         if (Object.prototype.hasOwnProperty.call(payload, 'salary')) {
             var salaryValue = toNumberLoose(payload.salary);
             payload.salary = salaryValue;
@@ -1750,9 +1821,46 @@ var API = {
                 if (idx !== -1) DATA.employees[idx] = Object.assign({}, DATA.employees[idx], saved);
                 var salaryToStore = Object.prototype.hasOwnProperty.call(payload, 'salary') ? payload.salary : saved.salary;
                 return upsertEmployeeSalarySnapshot(id, salaryToStore, 'salary update').then(function () {
-                    return saved;
+                    return upsertEmployeeUserAccount({
+                        name: saved.name || payload.name,
+                        email: saved.email || payload.email,
+                        role: saved.role || payload.role || 'staff'
+                    }, null).then(function () {
+                        return saved;
+                    });
                 });
             });
+    },
+
+    updateEmployeeLogin: function (employeeId, password) {
+        var pass = String(password || '').trim();
+        if (pass.length < 6) {
+            return Promise.reject(new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.'));
+        }
+
+        var employee = normalizeRows(DATA.employees).find(function (e) {
+            return String(e.id) === String(employeeId);
+        }) || null;
+
+        if (!employee) {
+            return Promise.reject(new Error('تعذر العثور على الموظف.'));
+        }
+
+        var email = normalizeUserEmail(employee.email || '');
+        if (!email || email.indexOf('@') === -1) {
+            return Promise.reject(new Error('يرجى إدخال بريد إلكتروني صالح للموظف قبل تعيين كلمة المرور.'));
+        }
+
+        return upsertEmployeeUserAccount({
+            name: employee.name || email,
+            email: email,
+            role: employee.role || 'staff'
+        }, pass).then(function (userRec) {
+            if (!userRec) {
+                throw new Error('تعذر حفظ بيانات دخول الموظف.');
+            }
+            return { success: true };
+        });
     },
 
     getPayments: function (filters) {
