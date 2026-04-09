@@ -93,9 +93,7 @@ function updateCurrentUserLabel() {
 }
 
 function getAddedByLabel(record) {
-    if (!record || typeof record !== 'object') return '—';
-    var label = String(record.by || record.created_by || record.createdBy || '').trim();
-    return label || '—';
+    return getRecordCreatorMeta(record).label;
 }
 
 function updateSuperuserTabVisibility() {
@@ -642,7 +640,7 @@ function renderCharts(page) {
         if (pe) {
             state.charts.push(new Chart(pe, {
                 type: 'pie',
-                data: { labels: ['إناث', 'ذكور'], datasets: [{ data: genderCounts, backgroundColor: ['#FDA4AF', '#93C5FD'] }] },
+                data: { labels: ['إناث', 'ذكور'], datasets: [{ data: genderCounts, backgroundColor: ['#EC4899', '#2563EB'], borderColor: ['#BE185D', '#1D4ED8'], borderWidth: 1 }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } }
             }));
         }
@@ -651,7 +649,7 @@ function renderCharts(page) {
         if (ae) {
             state.charts.push(new Chart(ae, {
                 type: 'bar',
-                data: { labels: ageBuckets.labels, datasets: [{ label: 'إناث', data: ageBuckets.female, backgroundColor: 'rgba(251,191,191,0.5)' }, { label: 'ذكور', data: ageBuckets.male, backgroundColor: 'rgba(147,197,253,0.5)' }] },
+                data: { labels: ageBuckets.labels, datasets: [{ label: 'إناث', data: ageBuckets.female, backgroundColor: 'rgba(236,72,153,0.9)', borderColor: 'rgba(190,24,93,1)', borderWidth: 1 }, { label: 'ذكور', data: ageBuckets.male, backgroundColor: 'rgba(37,99,235,0.9)', borderColor: 'rgba(29,78,216,1)', borderWidth: 1 }] },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             }));
         }
@@ -755,7 +753,8 @@ function handleActionClick(btn) {
                 openInfoModal('تفاصيل الدخول', {
                     'الرقم': c.id,
                     'المشترك': c.name,
-                    'التاريخ': c.date,
+                    'تاريخ الدخول': c.date,
+                    'تاريخ الخروج': c.exit_date || c.exitDate || '—',
                     'الاشتراك': subDateText || '—',
                     'العضوية': c.membership,
                     'الحالة': c.status,
@@ -763,9 +762,28 @@ function handleActionClick(btn) {
                 });
             }
         }
-        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': e.by || '—' }); }
+        else if (type === 'expense') { var e = DATA.expenses.find(function (x) { return String(x.id) === String(id); }); if (e) openInfoModal('تفاصيل المصروف', { 'الاسم': e.name, 'المبلغ': Number(e.amount || 0).toFixed(2), 'النوع': e.expense_type || e.type || '—', 'الفئة': e.category, 'التاريخ': e.date, 'الوصف': e.description || e.desc || '—', 'أضيف بتاريخ': e.addDate, 'أضيف بواسطة': getAddedByLabel(e) }); }
         else if (type === 'employee') { var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (emp) openInfoModal('تفاصيل الموظف', { 'رقم الموظف': emp.id, 'الاسم': emp.name, 'الهاتف': emp.phone, 'البريد': emp.email, 'أضيف بتاريخ': emp.addDate, 'آخر دخول': emp.lastLogin || '—', 'أضيف بواسطة': emp.by || '—' }); }
-        else if (type === 'membership') { var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); }); if (m) openInfoModal('تفاصيل العضوية', { 'الرقم': m.id, 'الاسم': m.name, 'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية', 'الشعار': m.badge_icon || '—', 'السعر': Number(m.price || 0).toFixed(2), 'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%', 'الأشهر': m.months, 'أضيف بواسطة': m.by || '—' }); }
+        else if (type === 'membership') {
+            var m = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); });
+            if (m) {
+                var creatorMeta = getRecordCreatorMeta(m);
+                openInfoModal('تفاصيل العضوية', {
+                    'الرقم': m.id,
+                    'الاسم': m.name,
+                    'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية',
+                    'الشعار': m.badge_icon || '—',
+                    'السعر': Number(m.price || 0).toFixed(2),
+                    'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%',
+                    'الأشهر': m.months,
+                    'من تاريخ': String(m.from || m.from_date || '').slice(0, 10) || '—',
+                    'إلى تاريخ': String(m.to || m.to_date || '').slice(0, 10) || '—',
+                    'أضيف بواسطة (الاسم)': creatorMeta.username,
+                    'أضيف بواسطة (البريد)': creatorMeta.email,
+                    'أضيف بواسطة': creatorMeta.label
+                });
+            }
+        }
         else if (type === 'subscription') {
             var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(id); });
             if (sub) {
@@ -819,6 +837,9 @@ function handleActionClick(btn) {
         else if (type === 'membership') {
             var membership = DATA.membershipTypes.find(function (m) { return String(m.id) === String(id); });
             if (membership) openEditMembershipModal(membership);
+        }
+        else if (type === 'expense') {
+            openEditExpenseModal(id);
         }
         else if (type === 'employee') {
             var emp = DATA.employees.find(function (e) { return String(e.id) === String(id); }); if (!emp) return;

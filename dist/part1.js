@@ -233,6 +233,42 @@ function normalizeRoleEntry(entry) {
 // ============= HELPERS =============
 function esc(v) { var s = String(v == null ? '' : v); return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
+function getRecordCreatorMeta(record) {
+    var out = { label: '—', username: '—', email: '—' };
+    if (!record || typeof record !== 'object') return out;
+
+    var rawLabel = String(record.by || record.added_by || record.created_by || record.createdBy || '').trim();
+    var rawEmail = String(record.by_email || record.added_by_email || record.created_by_email || record.createdByEmail || '').trim().toLowerCase();
+    var rawName = String(record.by_name || record.added_by_name || record.created_by_name || record.createdByName || '').trim();
+
+    var label = rawLabel || '';
+    var email = rawEmail || '';
+    var username = rawName || '';
+
+    if (!email && label) {
+        var emailMatch = label.match(/\(([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\)/);
+        if (!emailMatch) emailMatch = label.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
+        if (emailMatch && emailMatch[1]) email = String(emailMatch[1]).trim().toLowerCase();
+    }
+
+    if (!username && label) {
+        var nameMatch = label.match(/^\s*([^(@]+?)\s*(?:\(|@|$)/);
+        if (nameMatch && nameMatch[1]) {
+            username = String(nameMatch[1]).trim();
+            if (username.toLowerCase() === 'system') username = '';
+        }
+    }
+
+    if (!label && (username || email)) {
+        label = username && email ? (username + ' (' + email + ')') : (username || email);
+    }
+
+    out.label = label || '—';
+    out.username = username || '—';
+    out.email = email || '—';
+    return out;
+}
+
 function isCurrentUserSuperuser() {
     if (!state.currentUser) return false;
     var email = String(state.currentUser.email || '').trim().toLowerCase();
@@ -322,7 +358,10 @@ function handlePaginationClick(btn) {
         maxPage = Math.max(1, Math.ceil(rowsCount / perPage));
     }
 
-    if (btn.dataset.role === 'prev') currentPage = Math.max(1, currentPage - 1);
+    var arrow = String(btn.textContent || '').trim();
+    if (arrow === '\u2039') currentPage = Math.max(1, currentPage - 1);
+    else if (arrow === '\u203A') currentPage = Math.min(maxPage, currentPage + 1);
+    else if (btn.dataset.role === 'prev') currentPage = Math.max(1, currentPage - 1);
     else if (btn.dataset.role === 'next') currentPage = Math.min(maxPage, currentPage + 1);
     else if (btn.dataset.page) currentPage = parseInt(btn.dataset.page, 10) || 1;
 
@@ -332,7 +371,7 @@ function handlePaginationClick(btn) {
 
 // Filter options from live data
 function getFilterOptions(key) {
-    var opts = { 'gender': ['الكل', 'ذكر', 'أنثى'], 'status': ['الكل', 'فعال', 'غير فعال', 'مجمد'], 'hasDebt': ['الكل', 'نعم', 'لا'], 'todayAttend': ['الكل', 'نعم', 'لا'], 'priceSame': ['الكل', 'نعم', 'لا'], 'duplication': ['الكل', 'بدون تكرار', 'مكرر'], 'hasPhone': ['الكل', 'نعم', 'لا'], 'howKnow': ['الكل', 'إنستغرام', 'صديق', 'إعلان', 'فيسبوك', 'أخرى'], 'payType': ['الكل', 'نقدي', 'فيزا', 'شيك', 'كليك', 'المحفظة'], 'paymentType': ['الكل', 'أول مرة', 'تجديد', 'دين'], 'moveType': ['الكل', 'دائن', 'مدين'], 'bank': ['الكل', 'بدون بنك', 'بنك القاهرة عمان', 'البنك العربي', 'بنك الإسكان'], 'source': ['الكل', 'إشتراك', 'دين', 'إشتراك حرية', 'محفظة', 'مبيعات'], 'shiftType': ['الكل', 'دوام كامل', 'دوام جزئي'], 'subStatus': ['الكل', 'فعال', 'منتهي', 'مجمد'] };
+    var opts = { 'gender': ['الكل', 'ذكر', 'أنثى'], 'status': ['الكل', 'فعال', 'غير فعال', 'مجمد'], 'hasDebt': ['الكل', 'نعم', 'لا'], 'todayAttend': ['الكل', 'نعم', 'لا'], 'priceSame': ['الكل', 'نعم', 'لا'], 'duplication': ['الكل', 'فحص شامل', 'فحص عن طريق الإسم', 'فحص عن طريق رقم الهاتف', 'فحص عن طريق رقم الهوية', 'فحص عن طريق رقم المشترك', 'فحص عن طريق رقم الإشتراك', 'بدون تكرار', 'مكرر'], 'hasPhone': ['الكل', 'نعم', 'لا'], 'howKnow': ['الكل', 'إنستغرام', 'صديق', 'إعلان', 'فيسبوك', 'أخرى'], 'payType': ['الكل', 'نقدي', 'فيزا', 'شيك', 'كليك', 'المحفظة'], 'paymentType': ['الكل', 'أول مرة', 'تجديد', 'دين'], 'moveType': ['الكل', 'دائن', 'مدين'], 'bank': ['الكل', 'بدون بنك', 'بنك القاهرة عمان', 'البنك العربي', 'بنك الإسكان'], 'source': ['الكل', 'إشتراك', 'دين', 'إشتراك حرية', 'محفظة', 'مبيعات'], 'shiftType': ['الكل', 'دوام كامل', 'دوام جزئي'], 'subStatus': ['الكل', 'فعال', 'منتهي', 'مجمد'] };
     if (key === 'subscriber') { var names = ['الكل']; DATA.subscribers.forEach(function (s) { names.push(s.name) }); return names; }
     if (key === 'employee') {
         var names = ['الكل'];
@@ -716,10 +755,68 @@ function openSubscriberSubscriptionsPage(subscriberId) {
     navigate('subscriber-subscriptions');
 }
 
+function normalizeDigits(v) {
+    return String(v == null ? '' : v).replace(/\D/g, '');
+}
+
+function getDuplicateKeysForSubscriber(row, duplicationMode) {
+    var mode = normalizeText(duplicationMode || '');
+    var allMode = mode === normalizeText('فحص شامل') || mode === normalizeText('مكرر') || mode === normalizeText('بدون تكرار');
+    var keys = [];
+
+    function pushKey(prefix, value) {
+        var val = String(value == null ? '' : value).trim();
+        if (!val) return;
+        keys.push(prefix + normalizeText(val));
+    }
+
+    if (allMode || mode === normalizeText('فحص عن طريق الإسم')) {
+        pushKey('name:', row.name || '');
+    }
+
+    if (allMode || mode === normalizeText('فحص عن طريق رقم الهاتف')) {
+        var phone = normalizeDigits(row.phone || '');
+        if (phone) keys.push('phone:' + phone);
+    }
+
+    if (allMode || mode === normalizeText('فحص عن طريق رقم الهوية')) {
+        var nationalId = row.national_id || row.nationalId || row.identity_no || row.identity_number || '';
+        var nationalDigits = normalizeDigits(nationalId);
+        if (nationalDigits) keys.push('nid:' + nationalDigits);
+    }
+
+    if (allMode || mode === normalizeText('فحص عن طريق رقم المشترك')) {
+        pushKey('sid:', row.id || '');
+    }
+
+    if (allMode || mode === normalizeText('فحص عن طريق رقم الإشتراك')) {
+        var subscriberId = String(row.id || '').trim();
+        DATA.subscriptions.forEach(function (sub) {
+            if (String(sub.subscriber_id || sub.subId || '').trim() !== subscriberId) return;
+            var subNo = String(sub.id || '').trim();
+            if (subNo) keys.push('subno:' + subNo);
+        });
+    }
+
+    return keys;
+}
+
 function applySubscribersFilters(rows, filters) {
     var f = filters || {};
     var search = normalizeText(f.search || '');
     var dateRange = getDateRangeBounds(f, ['dateRange', 'date']);
+    var duplicationModeRaw = String(f.duplication || '').trim();
+    var duplicationModeNorm = normalizeText(duplicationModeRaw);
+    var useDuplicationFilter = !!duplicationModeNorm && duplicationModeNorm !== normalizeText('الكل');
+    var duplicateCounts = {};
+
+    if (useDuplicationFilter) {
+        rows.forEach(function (row) {
+            getDuplicateKeysForSubscriber(row, duplicationModeRaw).forEach(function (k) {
+                duplicateCounts[k] = (duplicateCounts[k] || 0) + 1;
+            });
+        });
+    }
 
     return rows.filter(function (r) {
         if (f.gender && f.gender !== 'الكل' && normalizeText(r.gender) !== normalizeText(f.gender)) return false;
@@ -758,6 +855,15 @@ function applySubscribersFilters(rows, filters) {
             var same = Math.abs(membershipPrice - subscriptionPrice) < 0.0001;
             if ((f.priceSame === 'نعم' && !same) || (f.priceSame === 'لا' && same)) return false;
         }
+        if (useDuplicationFilter) {
+            var rowDupKeys = getDuplicateKeysForSubscriber(r, duplicationModeRaw);
+            var isDuplicate = rowDupKeys.some(function (k) { return (duplicateCounts[k] || 0) > 1; });
+            if (duplicationModeNorm === normalizeText('بدون تكرار')) {
+                if (isDuplicate) return false;
+            } else if (!isDuplicate) {
+                return false;
+            }
+        }
         if (dateRange) {
             var rowDate = parseDateSafe(r.birthDate || r.birthdate || r.date || r.subscription_to || r.subscription_from);
             if (!rowDate) return false;
@@ -765,7 +871,7 @@ function applySubscribersFilters(rows, filters) {
             if (rowTime < dateRange.from.getTime() || rowTime > dateRange.to.getTime()) return false;
         }
         if (search) {
-            var hay = [r.name, r.phone, r.addr, r.city, r.address_details, r.membership, r.how_known, r.responsible_employee, r.occupation].map(normalizeText).join(' ');
+            var hay = [r.id, r.name, r.phone, r.national_id, r.nationalId, r.addr, r.city, r.address_details, r.membership, r.how_known, r.responsible_employee, r.occupation].map(normalizeText).join(' ');
             if (hay.indexOf(search) === -1) return false;
         }
         return true;
@@ -1616,6 +1722,55 @@ function openAddExpenseModal() {
     };
 }
 
+function openEditExpenseModal(expenseId) {
+    if (!requirePermission('expenses.edit', 'ليس لديك صلاحية تعديل المصروفات')) return;
+    var expense = DATA.expenses.find(function (x) { return String(x.id) === String(expenseId); });
+    if (!expense) {
+        showToast('تعذر العثور على المصروف', 'error');
+        return;
+    }
+
+    var catOpts = '';
+    var cats = getFilterOptions('expenseCategory');
+    cats.forEach(function (c, i) {
+        if (i > 0) {
+            var selected = normalizeText(c) === normalizeText(expense.category || '') ? ' selected' : '';
+            catOpts += '<option' + selected + '>' + esc(c) + '</option>';
+        }
+    });
+    if (!catOpts) catOpts = '<option>أخرى</option>';
+
+    var typeValue = String(expense.expense_type || expense.type || 'يومي');
+    var body = '<div class="form-row"><div class="form-group"><label>الاسم <span style="color:#ef4444">*</span></label><input class="form-control" id="xef_name" value="' + esc(expense.name || '') + '" /></div><div class="form-group"><label>المبلغ <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="xef_amount" min="0" step="0.01" value="' + Number(expense.amount || 0).toFixed(2) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>النوع <span style="color:#ef4444">*</span></label><select class="form-control" id="xef_type"><option value="يومي"' + (normalizeText(typeValue) === normalizeText('يومي') ? ' selected' : '') + '>يومي</option><option value="شهري"' + (normalizeText(typeValue) === normalizeText('شهري') ? ' selected' : '') + '>شهري</option><option value="سنوي"' + (normalizeText(typeValue) === normalizeText('سنوي') ? ' selected' : '') + '>سنوي</option><option value="طارئ"' + (normalizeText(typeValue) === normalizeText('طارئ') ? ' selected' : '') + '>طارئ</option></select></div><div class="form-group"><label>الفئة</label><select class="form-control" id="xef_cat">' + catOpts + '</select></div></div>';
+    body += '<div class="form-group"><label>التاريخ <span style="color:#ef4444">*</span></label><input type="date" class="form-control" id="xef_date" value="' + esc(String(expense.date || '').slice(0, 10) || new Date().toISOString().split('T')[0]) + '" /></div>';
+    body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="xef_desc" rows="3">' + esc(expense.description || expense.desc || '') + '</textarea></div>';
+    var footer = '<button class="btn-save" id="xef_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
+    openModal('تعديل المصروف', body, footer);
+
+    document.getElementById('xef_save').onclick = function () {
+        var n = document.getElementById('xef_name').value.trim();
+        if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
+        var amount = Number(document.getElementById('xef_amount').value || 0);
+        if (amount <= 0) { showToast('يرجى إدخال مبلغ صحيح', 'error'); return; }
+
+        runApiAction(function () {
+            return API.updateExpense(expenseId, {
+                name: n,
+                amount: amount,
+                date: document.getElementById('xef_date').value,
+                category: document.getElementById('xef_cat').value,
+                expense_type: document.getElementById('xef_type').value,
+                description: document.getElementById('xef_desc').value
+            });
+        }, function () {
+            showToast('تم تعديل المصروف', 'success');
+            closeModal();
+            navigate(state.currentPage);
+        });
+    };
+}
+
 function openAddEmployeeModal() {
     if (!requirePermission('employees.add', 'ليس لديك صلاحية إضافة موظف')) return;
     var body = '<div class="form-row"><div class="form-group"><label>الاسم الكامل</label><input class="form-control" id="empf_name" /></div><div class="form-group"><label>رقم الهاتف</label><input class="form-control" id="empf_phone" /></div></div>';
@@ -1718,6 +1873,7 @@ function openAddMembershipModal() {
 }
 
 function openEditMembershipModal(m) {
+    var creatorMeta = getRecordCreatorMeta(m);
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="embf_name" value="' + esc(m.name || '') + '" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="embf_price" value="' + Number(m.price || 0) + '" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="embf_months" value="' + Number(m.months || 1) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر المحول ($)</label><input type="number" class="form-control" id="embf_converted" value="' + Number(m.converted_price || 0) + '" step="0.01" /></div><div class="form-group"><label>الأيام الإضافية</label><input type="number" class="form-control" id="embf_extra" value="' + Number(m.extra || 0) + '" /></div></div>';
@@ -1725,6 +1881,7 @@ function openEditMembershipModal(m) {
     body += '<div class="form-row"><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="embf_discount" value="' + Number(m.discount_percent || 0) + '" min="0" max="100" /></div><div class="form-group"><label>أيقونة العرض</label><input class="form-control" id="embf_badge" value="' + esc(m.badge_icon || '🏷') + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label><input type="checkbox" id="embf_allow_visits"' + ((m.allow_visits === true || m.allow_visits === 'true' || Number(m.allow_visits || 0) === 1) ? ' checked' : '') + ' /> السماح بعدد الزيارات</label></div><div class="form-group" id="embf_visits_wrap" style="display:none"><label>عدد الزيارات *</label><input type="number" class="form-control" id="embf_visits_count" min="1" value="' + Number(m.visits_count || 0) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="embf_from" value="' + esc(m.from || '') + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="embf_to" value="' + esc(m.to || '') + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>أضيف بواسطة (الاسم)</label><input class="form-control" value="' + esc(creatorMeta.username) + '" disabled /></div><div class="form-group"><label>أضيف بواسطة (البريد)</label><input class="form-control" value="' + esc(creatorMeta.email) + '" disabled /></div></div>';
     body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="embf_desc" rows="2">' + esc(m.description || '') + '</textarea></div>';
     body += '<div class="form-group"><label><input type="checkbox" id="embf_show_users"' + ((m.show_for_users === true || m.show_for_users === 'true' || Number(m.show_for_users || 0) === 1) ? ' checked' : '') + ' /> إظهار للمشتركين</label></div>';
     openModal('تعديل نوع العضوية', body, '<button class="btn-save" id="embf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
@@ -1878,6 +2035,11 @@ function openAddCheckinModal() {
             showToast('لا يوجد اشتراك فعال لهذا المشترك', 'warning');
             return;
         }
+        var checkinDateRaw = String(document.getElementById('cf_date').value || '').trim();
+        if (!checkinDateRaw) {
+            showToast('يرجى إدخال تاريخ ووقت الدخول', 'error');
+            return;
+        }
         runApiAction(function () {
             var selectedSub = subEl.options[subEl.selectedIndex];
             var selectedMemb = membEl.options[membEl.selectedIndex];
@@ -1886,7 +2048,7 @@ function openAddCheckinModal() {
                 membId: selectedMemb ? selectedMemb.value : '',
                 name: selectedSub ? selectedSub.text : '',
                 membership: selectedMemb ? (selectedMemb.dataset.name || selectedMemb.text) : '',
-                date: toSqlDateTime(document.getElementById('cf_date').value),
+                date: toSqlDateTime(checkinDateRaw),
                 exit_date: toSqlDateTime(document.getElementById('cf_exit_date').value)
             });
         }, function () {
