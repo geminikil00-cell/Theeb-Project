@@ -2929,15 +2929,45 @@ function renderReportBudget() {
     return html;
 }
 
+function getSubscriberLatestPeriodText(subscriberRow) {
+    var subscriberId = String(subscriberRow && (subscriberRow.id || subscriberRow.subId || '') || '').trim();
+    var subscriberName = normalizeText(subscriberRow && subscriberRow.name || '');
+
+    var latest = normalizeRows(DATA.subscriptions).filter(function (sub) {
+        var subId = String(sub.subscriber_id || sub.subId || '').trim();
+        var subName = normalizeText(sub.subscriber_name || sub.name || '');
+        if (subscriberId && subId && subscriberId === subId) return true;
+        if (!subscriberId && subscriberName && subName && subscriberName === subName) return true;
+        return false;
+    }).sort(function (a, b) {
+        var aTo = String(a.to_date || a.to || a.subscription_to || '').slice(0, 10);
+        var bTo = String(b.to_date || b.to || b.subscription_to || '').slice(0, 10);
+        return bTo.localeCompare(aTo);
+    })[0] || null;
+
+    if (latest) {
+        var fromDate = String(latest.from_date || latest.from || latest.subscription_from || '').slice(0, 10);
+        var toDate = String(latest.to_date || latest.to || latest.subscription_to || '').slice(0, 10);
+        if (fromDate || toDate) return (fromDate || '—') + ' - ' + (toDate || '—');
+    }
+
+    var fallbackFrom = String(subscriberRow && (subscriberRow.subscription_from || subscriberRow.from || '') || '').slice(0, 10);
+    var fallbackTo = String(subscriberRow && (subscriberRow.subscription_to || subscriberRow.to || '') || '').slice(0, 10);
+    if (fallbackFrom || fallbackTo) return (fallbackFrom || '—') + ' - ' + (fallbackTo || '—');
+
+    return String(subscriberRow && (subscriberRow.subscription_to || subscriberRow.date || '—') || '—');
+}
+
 function renderReportSubscribers() {
     var pageFilters = getPageFilters();
     var html = '<h2 class="page-title">الفعالين</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'text', placeholder: 'إبحث عن ...' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }]);
     html += filterBar([{ type: 'date', placeholder: 'تاريخ الميلاد' }, { type: 'select', placeholder: 'هل حضر اليوم؟', optKey: 'todayAttend' }, { type: 'select', placeholder: 'العضوية', optKey: 'membership' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">⬇ تنزيل Excel (كل المشتركين)</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }), pageFilters);
-    rows.slice(0, 50).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>' });
+    rows.slice(0, 50).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; var latestPeriod = getSubscriberLatestPeriodText(r); html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(latestPeriod) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -2948,11 +2978,13 @@ function renderReportInactiveSubscribers() {
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'text', placeholder: 'إبحث عن ...' }, { type: 'select', placeholder: 'هل عليه دين؟', optKey: 'hasDebt' }]);
     html += filterBar([{ type: 'date', placeholder: 'تاريخ الميلاد' }, { type: 'select', placeholder: 'العضوية', optKey: 'membership' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">⬇ تنزيل Excel (كل المشتركين)</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status !== 'فعال'; }), pageFilters);
     rows.slice(0, 10).forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || 'مز') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>';
+        var latestPeriod = getSubscriberLatestPeriodText(r);
+        html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || 'مز') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(latestPeriod) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length || 1, 10) + '</div>';
     return html;
