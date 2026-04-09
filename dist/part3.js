@@ -870,14 +870,18 @@ function handleActionClick(btn) {
     }
     else if (action === 'freeze') {
         if (type === 'subscriber') {
-            openDeleteConfirm('هل تريد تجميد هذا الاشتراك؟', function () {
+            var freezeBody = '<p style="font-size:0.9rem;text-align:center;padding:0.5rem 0">هل تريد تجميد هذا الاشتراك؟</p>';
+            var freezeFooter = '<button class="btn-danger" id="freeze_yes">نعم، تجميد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+            openModal('تأكيد التجميد', freezeBody, freezeFooter);
+            document.getElementById('freeze_yes').onclick = function () {
+                closeModal();
                 runApiAction(function () {
                     return API.freezeSubscription(id, true);
                 }, function () {
                     showToast('تم تجميد الاشتراك', 'success');
                     navigate(state.currentPage);
                 });
-            });
+            };
         } else if (type === 'employee') {
             openDeleteConfirm('هل تريد تجميد هذا الموظف؟', function () {
                 showToast('تجميد الموظف غير مفعل حالياً', 'info');
@@ -963,9 +967,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Sidebar quick action buttons
     var sidebarBtns = document.querySelectorAll('.sidebar-action-btn');
     sidebarBtns.forEach(function (btn) {
-        if (btn.title === 'تسجيل خروج') btn.onclick = handleLogout;
-        if (btn.title === 'بحث') btn.onclick = function () { var inp = document.querySelector('.topbar-search-input'); if (inp) inp.focus(); };
-        if (btn.title === 'مستخدم') btn.onclick = function () { navigate('settings'); };
+        var quickAction = String(btn.dataset.quickAction || '').trim();
+        if (quickAction === 'signout') btn.onclick = handleLogout;
+        if (quickAction === 'profile') btn.onclick = function () { navigate('settings'); };
+        if (quickAction === 'change-password') btn.onclick = openChangePasswordModal;
     });
 
     // Action button delegation (delete, edit, info, etc.)

@@ -2988,11 +2988,17 @@ function renderReportBudget() {
         return sum + Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0);
     }, 0);
     totalDebts += totalSubscriptionDebts;
-    var totalSalaries = DATA.payments.reduce(function (sum, p) {
-        var isSalary = normalizeText(p.payment_type || '') === normalizeText('راتب') || normalizeText(p.source || '') === normalizeText('راتب موظف');
-        if (!isSalary) return sum;
-        if (!inDateRange(p.date)) return sum;
-        return sum + Number(p.amount || 0);
+    var totalSalaries = DATA.expenses.reduce(function (sum, e) {
+        if (!inDateRange(e.date || e.addDate)) return sum;
+        var categoryText = normalizeText(e.category || '');
+        var typeText = normalizeText(e.expense_type || e.type || '');
+        var nameText = normalizeText(e.name || '');
+        var isSalaryExpense = categoryText.indexOf(normalizeText('راتب')) !== -1
+            || categoryText.indexOf(normalizeText('رواتب')) !== -1
+            || typeText.indexOf(normalizeText('راتب')) !== -1
+            || nameText.indexOf(normalizeText('راتب -')) === 0;
+        if (!isSalaryExpense) return sum;
+        return sum + Number(e.amount || 0);
     }, 0);
     var totalExpenses = DATA.expenses.reduce(function (sum, e) {
         if (!inDateRange(e.date || e.addDate)) return sum;
@@ -3097,16 +3103,24 @@ function renderReportSubscriptions() {
         var person = subscriberMap[sid] || {};
         var fee = Number(sub.fee || 0);
         var paid = Number(sub.paid || 0);
+        var totalVisits = Number(sub.total_visits != null ? sub.total_visits : 0);
+        if (isNaN(totalVisits) || totalVisits < 0) totalVisits = 0;
+        var remainingVisits = Number(sub.remaining_visits != null ? sub.remaining_visits : totalVisits);
+        if (isNaN(remainingVisits) || remainingVisits < 0) remainingVisits = 0;
+        if (remainingVisits > totalVisits && totalVisits > 0) remainingVisits = totalVisits;
+        var usedVisits = Number(sub.used_visits != null ? sub.used_visits : Math.max(totalVisits - remainingVisits, 0));
+        if (isNaN(usedVisits) || usedVisits < 0) usedVisits = 0;
         return {
             id: sid || sub.id,
             name: sub.subscriber_name || person.name || '',
             phone: person.phone || '',
             addr: person.addr || '',
-            birthDate: person.birthDate || '',
             subs: getSubscriberSubscriptionCount(sid || person.id),
             debt: Math.max(fee - paid, 0),
             fee: fee,
             paid: paid,
+            used_visits: usedVisits,
+            remaining_visits: remainingVisits,
             subscription_from: String(sub.from_date || sub.from || '').slice(0, 10),
             subscription_to: String(sub.to_date || sub.to || '').slice(0, 10),
             membership: sub.membership_name || '',
@@ -3149,23 +3163,98 @@ function renderReportSubscriptions() {
         totalRemaining += remaining;
     });
     html += '<div class="summary-row"><span class="summary-blue">سعر الإشتراكات : ' + totalFee.toFixed(2) + '</span> | <span class="summary-green">المبلغ المدفوع : ' + totalPaid.toFixed(2) + '</span> | <span class="summary-red">المبلغ المتبقي : ' + totalRemaining.toFixed(2) + '</span></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>عدد الزيارات</th><th>الزيارات المتبقية</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     rows.slice(0, 100).forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + Number(r.used_visits || 0) + '</td><td>' + Number(r.remaining_visits || 0) + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
 
 function renderReportFrozenSubscriptions() {
+    var pageFilters = getPageFilters();
+    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    var subscriberMap = {};
+    normalizeRows(DATA.subscribers).forEach(function (s) {
+        subscriberMap[String(s.id)] = s;
+    });
+
     var html = '<h2 class="page-title">تقرير الإشتراكات المجمدة</h2><div class="filter-container">';
     html += filterBar([{ type: 'select', placeholder: 'إختر الجنس', optKey: 'gender' }, { type: 'select', placeholder: 'إختر المشترك', optKey: 'subscriber' }, { type: 'select', placeholder: 'حالة التجميد', optKey: 'subStatus' }, { type: 'date', placeholder: 'التاريخ' }]);
     html += filterBar([{ type: 'text', placeholder: 'إبحث عن ...' }]);
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th><th>تاريخ الإشتراك</th><th>التاريخ</th><th>الأيام المتبقية</th><th>الأيام المجمدة</th><th>سبب التجميد</th><th>العمليات</th></tr></thead><tbody>';
-    html += '<tr><td colspan="9" style="padding:2rem;color:#999;text-align:center">لا توجد بيانات</td></tr>';
-    html += '</tbody></table></div>' + pagination(1, 0, 10) + '</div>';
+
+    var rows = normalizeRows(DATA.subscriptions).map(function (sub) {
+        var sid = String(sub.subscriber_id || sub.subId || '');
+        var person = subscriberMap[sid] || {};
+        var fromDateTxt = String(sub.from_date || sub.from || '').slice(0, 10);
+        var toDateTxt = String(sub.to_date || sub.to || '').slice(0, 10);
+        var frozenDateTxt = String(sub.frozen_at || sub.updated_at || sub.created_at || '').slice(0, 10);
+        var frozenDate = parseDateSafe(sub.frozen_at || sub.updated_at || sub.created_at || '');
+        var toDate = parseDateSafe(toDateTxt);
+        var isFrozenManual = sub.is_frozen_manual === true || sub.is_frozen_manual === 'true' || Number(sub.is_frozen_manual || 0) === 1;
+        var isFrozenByStatus = normalizeText(sub.status || '') === normalizeText('مجمد') || normalizeText(person.status || '') === normalizeText('مجمد');
+        var remainingDays = 0;
+        if (toDate) {
+            toDate.setHours(0, 0, 0, 0);
+            remainingDays = Math.max(0, Math.ceil((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)));
+        }
+        var frozenDays = 0;
+        if (frozenDate) {
+            frozenDate.setHours(0, 0, 0, 0);
+            frozenDays = Math.max(0, Math.ceil((today.getTime() - frozenDate.getTime()) / (24 * 60 * 60 * 1000)));
+        }
+        return {
+            id: sub.id,
+            subscriberId: sid,
+            name: sub.subscriber_name || person.name || '',
+            gender: person.gender || '',
+            fee: Number(sub.fee || 0),
+            paid: Number(sub.paid || 0),
+            from: fromDateTxt,
+            to: toDateTxt,
+            freezeDate: frozenDateTxt || '—',
+            remainingDays: remainingDays,
+            frozenDays: frozenDays,
+            reason: String(sub.freeze_reason || (isFrozenManual ? 'تجميد يدوي' : (isFrozenByStatus ? 'حالة مجمد' : '—'))),
+            isFrozen: isFrozenManual || isFrozenByStatus
+        };
+    }).filter(function (r) {
+        if (!r.isFrozen) return false;
+        if (pageFilters.gender && pageFilters.gender !== 'الكل' && normalizeText(r.gender || '') !== normalizeText(pageFilters.gender)) return false;
+        if (pageFilters.subscriber && pageFilters.subscriber !== 'الكل' && normalizeText(r.name || '') !== normalizeText(pageFilters.subscriber)) return false;
+        if (pageFilters.subStatus && pageFilters.subStatus !== 'الكل' && normalizeText(pageFilters.subStatus) !== normalizeText('مجمد')) return false;
+        if (pageFilters.search) {
+            var hay = normalizeText((r.name || '') + ' ' + (r.reason || '') + ' ' + (r.from || '') + ' ' + (r.to || ''));
+            if (hay.indexOf(normalizeText(pageFilters.search)) === -1) return false;
+        }
+        if (dateRange) {
+            var dateObj = parseDateSafe(r.freezeDate);
+            if (!dateObj) return false;
+            var t = dateObj.getTime();
+            if (t < dateRange.from.getTime() || t > dateRange.to.getTime()) return false;
+        }
+        return true;
+    });
+
+    rows.sort(function (a, b) {
+        return String(b.freezeDate || '').localeCompare(String(a.freezeDate || ''));
+    });
+
+    if (!rows.length) {
+        html += '<tr><td colspan="9" style="padding:2rem;color:#999;text-align:center">لا توجد بيانات</td></tr>';
+    } else {
+        rows.forEach(function (r, i) {
+            var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
+            html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + Number(r.fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + esc((r.from || '') + ' - ' + (r.to || '')) + '</td><td>' + esc(r.freezeDate || '—') + '</td><td>' + Number(r.remainingDays || 0) + '</td><td>' + Number(r.frozenDays || 0) + '</td><td>' + esc(r.reason || '—') + '</td><td>' + actionBtns(['info'], 'data-type="subscription" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
 
@@ -4201,14 +4290,18 @@ function handleActionClick(btn) {
     }
     else if (action === 'freeze') {
         if (type === 'subscriber') {
-            openDeleteConfirm('هل تريد تجميد هذا الاشتراك؟', function () {
+            var freezeBody = '<p style="font-size:0.9rem;text-align:center;padding:0.5rem 0">هل تريد تجميد هذا الاشتراك؟</p>';
+            var freezeFooter = '<button class="btn-danger" id="freeze_yes">نعم، تجميد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+            openModal('تأكيد التجميد', freezeBody, freezeFooter);
+            document.getElementById('freeze_yes').onclick = function () {
+                closeModal();
                 runApiAction(function () {
                     return API.freezeSubscription(id, true);
                 }, function () {
                     showToast('تم تجميد الاشتراك', 'success');
                     navigate(state.currentPage);
                 });
-            });
+            };
         } else if (type === 'employee') {
             openDeleteConfirm('هل تريد تجميد هذا الموظف؟', function () {
                 showToast('تجميد الموظف غير مفعل حالياً', 'info');
@@ -4294,9 +4387,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Sidebar quick action buttons
     var sidebarBtns = document.querySelectorAll('.sidebar-action-btn');
     sidebarBtns.forEach(function (btn) {
-        if (btn.title === 'تسجيل خروج') btn.onclick = handleLogout;
-        if (btn.title === 'بحث') btn.onclick = function () { var inp = document.querySelector('.topbar-search-input'); if (inp) inp.focus(); };
-        if (btn.title === 'مستخدم') btn.onclick = function () { navigate('settings'); };
+        var quickAction = String(btn.dataset.quickAction || '').trim();
+        if (quickAction === 'signout') btn.onclick = handleLogout;
+        if (quickAction === 'profile') btn.onclick = function () { navigate('settings'); };
+        if (quickAction === 'change-password') btn.onclick = openChangePasswordModal;
     });
 
     // Action button delegation (delete, edit, info, etc.)

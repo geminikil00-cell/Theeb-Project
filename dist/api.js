@@ -876,6 +876,7 @@ function applySubscriberStateFromSubscriptions() {
             var toDate = parseDateOnly(latest.to_date || latest.to || latest.subscription_to);
             var fromDate = parseDateOnly(latest.from_date || latest.from || latest.subscription_from);
             var isFrozenManual = latest.is_frozen_manual === true || latest.is_frozen_manual === 'true';
+            var isFrozenByStatus = normalizeText(latest.status || '') === normalizeText('مجمد');
             var fee = toMoney(latest.fee);
             var paid = toMoney(latest.paid);
             var remaining = Math.max(fee - paid, 0);
@@ -888,7 +889,7 @@ function applySubscriberStateFromSubscriptions() {
                 totalDebt += Math.max(toMoney(row.fee) - toMoney(row.paid), 0);
             });
 
-            if (isFrozenManual) {
+            if (isFrozenManual || isFrozenByStatus) {
                 sub.status = 'مجمد';
                 sub.subs = 0;
             } else if (toDate && fromDate && fromDate.getTime() <= today.getTime()) {
@@ -2055,8 +2056,20 @@ var API = {
         if (!latest || !latest.id) {
             return Promise.reject(new Error('No active subscription found'));
         }
-        var updateData = { is_frozen_manual: isFrozen === true };
-        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + Number(latest.id), updateData, { returnRows: true })
+        var nowIso = new Date().toISOString();
+        var updateData = {
+            is_frozen_manual: isFrozen === true,
+            status: isFrozen ? 'مجمد' : 'فعال',
+            frozen_at: isFrozen ? nowIso : null,
+            freeze_reason: isFrozen ? 'تجميد يدوي' : null
+        };
+        return patchWithColumnFallback(
+            SUPABASE.tables.subscriptions,
+            '&id=eq.' + Number(latest.id),
+            updateData,
+            ['is_frozen_manual', 'status', 'frozen_at', 'freeze_reason'],
+            { returnRows: true }
+        )
             .then(function () {
                 return API.getSubscriptions().then(function () {
                     return API.getSubscribers().then(function () {
