@@ -3807,26 +3807,52 @@ function showLoginScreen() {
     root.style.display = 'block';
     layout.style.display = 'none';
 
-    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit" id="loginSubmitBtn">دخول</button></form><div class="auth-hint">الحساب الافتراضي للمشرف العام:<br />superuser@stepfitness.com</div></div></div></div>';
+    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><div id="loginError" style="display:none;background:#fee;border:1px solid #faa;border-radius:4px;padding:10px;margin-bottom:15px;color:#d33;font-size:14px;text-align:right"></div><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit" id="loginSubmitBtn">دخول</button></form><div class="auth-hint">الحساب الافتراضي للمشرف العام:<br />superuser@stepfitness.com</div></div></div></div>';
 
     var form = document.getElementById('loginForm');
+    var errorDiv = document.getElementById('loginError');
+    var emailInput = document.getElementById('loginEmail');
+    var passwordInput = document.getElementById('loginPassword');
+    
+    // Clear error message when user types
+    if (emailInput) emailInput.addEventListener('input', function() {
+        if (errorDiv) {
+            errorDiv.style.display = 'none';
+            errorDiv.textContent = '';
+        }
+    });
+    if (passwordInput) passwordInput.addEventListener('input', function() {
+        if (errorDiv) {
+            errorDiv.style.display = 'none';
+            errorDiv.textContent = '';
+        }
+    });
+
     if (form) {
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            var emailInput = document.getElementById('loginEmail');
-            var passwordInput = document.getElementById('loginPassword');
             var submitBtn = document.getElementById('loginSubmitBtn');
 
             var email = emailInput ? String(emailInput.value || '').trim() : '';
             var password = passwordInput ? String(passwordInput.value || '') : '';
 
             if (!email || !password) {
-                showToast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'error');
+                var errMsg = 'يرجى إدخال البريد الإلكتروني وكلمة المرور';
+                if (errorDiv) {
+                    errorDiv.textContent = errMsg;
+                    errorDiv.style.display = 'block';
+                }
+                showToast(errMsg, 'error');
                 return;
             }
 
             if (!API || typeof API.login !== 'function') {
-                showToast('تعذر تهيئة تسجيل الدخول. أعد تحميل الصفحة.', 'error');
+                var errMsg = 'تعذر تهيئة تسجيل الدخول. أعد تحميل الصفحة.';
+                if (errorDiv) {
+                    errorDiv.textContent = errMsg;
+                    errorDiv.style.display = 'block';
+                }
+                showToast(errMsg, 'error');
                 return;
             }
 
@@ -3843,7 +3869,12 @@ function showLoginScreen() {
                     showToast('مرحباً بك', 'success');
                 })
                 .catch(function (err) {
-                    handleApiError(err);
+                    var errMsg = formatApiError(err);
+                    if (errorDiv) {
+                        errorDiv.textContent = errMsg;
+                        errorDiv.style.display = 'block';
+                    }
+                    showToast(errMsg, 'error');
                 })
                 .finally(function () {
                     if (submitBtn) {
