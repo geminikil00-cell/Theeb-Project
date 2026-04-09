@@ -4,7 +4,15 @@ function renderSettings() {
         nightMode: false,
         gymName: '',
         gymPhone: '',
-    if (!canRunAction(action, type)) { showToast('ليس لديك صلاحية لهذا الإجراء', 'error'); return; }
+        gymAddress: '',
+        language: 'ar',
+        smsEnabled: true,
+        autoLogout: '30',
+        profileFirstName: '',
+        profileLastName: '',
+        profilePhone: '',
+        profileNationalId: '',
+        profileAvatar: ''
     };
     var html = '<h2 class="page-title">الإعدادات</h2>';
 
