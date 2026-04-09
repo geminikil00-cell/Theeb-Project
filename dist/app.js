@@ -2363,7 +2363,7 @@ function renderSubscribersList() {
             html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td><a class="subscriptions-link" href="#" onclick="event.preventDefault();openSubscriberSubscriptionsPage(\'' + sid + '\')">' + subsCount + '</a></td><td>' + actionBtns(actions, 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -2411,7 +2411,7 @@ function renderSubscriberSubscriptionsPage() {
             html += '<tr' + cls + ' data-type="subscription" data-id="' + subId + '"><td>' + subId + '</td><td>' + esc(sub.membership_name || '') + '</td><td>' + Number(sub.fee || 0).toFixed(2) + '</td><td>' + Number(sub.paid || 0).toFixed(2) + '</td><td>' + esc(String(sub.from_date || '').slice(0, 10)) + '</td><td>' + esc(String(sub.to_date || '').slice(0, 10)) + '</td><td>' + esc(visitsDisplay) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="subscription" data-id="' + subId + '"') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -2446,7 +2446,7 @@ function renderCheckins() {
             html += '<tr' + cls + ' data-type="checkin" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + r.date + '</td><td>' + r.subDate + '</td><td>' + esc(r.membership) + '</td><td>' + esc(r.status) + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="checkin" data-id="' + r.id + '"') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -2482,7 +2482,7 @@ function renderMemberships() {
             html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + esc(badge) + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, DATA.membershipTypes.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, DATA.membershipTypes.length, 15) + '</div>';
     return html;
 }
 
@@ -2499,7 +2499,7 @@ function renderExpenses() {
             html += '<tr' + cls + ' data-type="expense" data-id="' + eid + '"><td>' + esc(r.name) + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="expense" data-id="' + eid + '"') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, DATA.expenses.length, 15) + '</div>';
     return html;
 }
 
@@ -2642,7 +2642,7 @@ function renderReportSales() {
             html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.category || '') + '</td><td>' + esc(r.expense_type || r.type || 'يومي') + '</td><td>مصروف</td><td>' + esc(r.by || '') + '</td><td>' + esc(r.date || '') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -2745,7 +2745,7 @@ function renderReportPayments() {
     html += '<div class="summary-row"><span>دائن : ' + credit.toFixed(2) + '</span> | <span>مدين : ' + debit.toFixed(2) + '</span> | <span class="summary-blue">المجموع : ' + total.toFixed(2) + '</span></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم الدفعة</th><th>إسم المشترك</th><th>معرف المصدر</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الدفع</th><th>تاريخ الدفعة</th><th>أضيف عن طريق</th></tr></thead><tbody>';
     rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.subId || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.payment_type || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.by || '') + '</td></tr>' });
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -2812,7 +2812,7 @@ function renderReportSubscribers() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }), pageFilters);
     rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>' });
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -2828,7 +2828,7 @@ function renderReportInactiveSubscribers() {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || 'مز') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(r.subscription_to || r.date || '') + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>';
     });
-    html += '</tbody></table></div>' + pagination(1, rows.length || 1, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length || 1, 15) + '</div>';
     return html;
 }
 
@@ -2916,7 +2916,7 @@ function renderReportSubscriptions() {
             html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
         });
     }
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -2927,7 +2927,7 @@ function renderReportFrozenSubscriptions() {
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>سعر الإشتراك</th><th>المبلغ المدفوع</th><th>تاريخ الإشتراك</th><th>التاريخ</th><th>الأيام المتبقية</th><th>الأيام المجمدة</th><th>سبب التجميد</th><th>العمليات</th></tr></thead><tbody>';
     html += renderEmptyTableRow(9, 'لا توجد بيانات لعرضها');
-    html += '</tbody></table></div>' + pagination(1, 0, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, 0, 15) + '</div>';
     return html;
 }
 
@@ -2987,7 +2987,7 @@ function renderReportMemberships() {
         var membershipPrice = Number(r.membership_price || r.subscription_fee || 0);
         html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.membership || '') + '</td><td>' + membershipPrice.toFixed(2) + '</td><td>' + Number(r.subscription_fee || 0).toFixed(2) + '</td><td>' + Number(r.paid || 0).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td></tr>';
     });
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     return html;
 }
 
@@ -3030,7 +3030,7 @@ function renderEmployees() {
     } else {
         rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['pay', 'password', 'delete', 'info', 'edit', 'freeze'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
     }
-    html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, rows.length, 15) + '</div>';
     var salaryPaymentRows = DATA.payments.filter(function (p) {
         return normalizeText(p.source || '') === normalizeText('راتب موظف') || normalizeText(p.payment_type || '') === normalizeText('راتب');
     }).sort(function (a, b) {
@@ -3094,7 +3094,7 @@ function renderDefinitions() {
     } else {
         DATA.definitions.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="definition"><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['info'], 'data-type="definition"') + '</td></tr>' });
     }
-    html += '</tbody></table></div>' + pagination(1, DATA.definitions.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, DATA.definitions.length, 15) + '</div>';
     return html;
 }
 
