@@ -1003,10 +1003,6 @@ function handleActionClick(btn) {
                     navigate(state.currentPage);
                 });
             };
-        } else if (type === 'employee') {
-            openDeleteConfirm('هل تريد تجميد هذا الموظف؟', function () {
-                showToast('تجميد الموظف غير مفعل حالياً', 'info');
-            });
         } else {
             showToast('تجميد غير متاح', 'warning');
         }

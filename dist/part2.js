@@ -579,8 +579,16 @@ function renderReportPayments() {
 
 function renderReportBudget() {
     var pageFilters = getPageFilters();
+    var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase() || 'month';
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
-    var dateRange = getDateRangeBounds(pageFilters, ['dateRange', 'date']);
+    if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
+        dateRangeFilter = buildDateRangeFromPreset(selectedPreset);
+    }
+    var effectiveFilters = Object.assign({}, pageFilters, {
+        dateRange: dateRangeFilter,
+        dateRangePreset: selectedPreset
+    });
+    var dateRange = getDateRangeBounds(effectiveFilters, ['dateRange', 'date']);
     var inDateRange = function (value) {
         if (!dateRange) return true;
         var dt = parseDateSafe(value);
@@ -589,23 +597,18 @@ function renderReportBudget() {
         return t >= dateRange.from.getTime() && t <= dateRange.to.getTime();
     };
 
-    var totalPayments = DATA.payments.reduce(function (sum, p) {
+    var totalIncomePayments = DATA.payments.reduce(function (sum, p) {
         if (!inDateRange(p.date)) return sum;
-        return sum + Number(p.amount || 0);
+        var moveType = normalizeText(p.moveType || '');
+        if (moveType && moveType !== normalizeText('دائن')) return sum;
+        return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
-    var totalSubscriptionValue = DATA.subscriptions.reduce(function (sum, s) {
-        if (!inDateRange(s.from_date || s.from || s.to_date || s.to)) return sum;
-        return sum + Number(s.fee || 0);
+    var totalOutgoingPayments = DATA.payments.reduce(function (sum, p) {
+        if (!inDateRange(p.date)) return sum;
+        var moveType = normalizeText(p.moveType || '');
+        if (moveType === normalizeText('دائن')) return sum;
+        return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
-    var totalDebts = DATA.debts.reduce(function (sum, d) {
-        if (!inDateRange(d.date)) return sum;
-        return sum + Number(d.amount || 0);
-    }, 0);
-    var totalSubscriptionDebts = DATA.subscriptions.reduce(function (sum, s) {
-        if (!inDateRange(s.from_date || s.from || s.to_date || s.to)) return sum;
-        return sum + Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0);
-    }, 0);
-    totalDebts += totalSubscriptionDebts;
     var totalSalaries = DATA.expenses.reduce(function (sum, e) {
         if (!inDateRange(e.date || e.addDate)) return sum;
         var categoryText = normalizeText(e.category || '');
@@ -620,19 +623,20 @@ function renderReportBudget() {
     }, 0);
     var totalExpenses = DATA.expenses.reduce(function (sum, e) {
         if (!inDateRange(e.date || e.addDate)) return sum;
-        return sum + Number(e.amount || 0);
+        return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
-    var budget = totalPayments - totalExpenses;
-    var netCash = budget - totalDebts;
+    var totalOutOfPocket = totalOutgoingPayments + totalExpenses;
+    var netCash = totalIncomePayments - totalOutOfPocket;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
-    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter || '04/30/2026 - 04/01/2026', pageFilters.dateRangePreset || 'custom') + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter, selectedPreset) + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
-    html += '<tr><td>مجموع المدفوعات</td><td>' + totalPayments.toFixed(2) + '</td></tr><tr><td>مجموع قيمة الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-green"><td>الإشتراكات</td><td>' + totalSubscriptionValue.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>ديون الإشتراكات</td><td>' + totalDebts.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-red"><td>المصاريف</td><td>' + totalExpenses.toFixed(2) + '</td></tr><tr class="budget-row-orange"><td>رواتب الموظفين</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-magenta"><td>مجموع المصاريف</td><td>' + totalExpenses.toFixed(2) + '</td></tr><tr class="budget-row-purple"><td>الميزانية</td><td>' + budget.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-green"><td>الدخل النقدي (الدفعات الدائنة)</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-orange"><td>المدفوعات الخارجة (الدفعات المدينة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-red"><td>المصاريف الخارجة</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
     return html;
 }
@@ -970,7 +974,7 @@ function renderEmployees() {
         if (pageFilters.search && normalizeText((r.name || '') + ' ' + (r.email || '') + ' ' + (r.phone || '')).indexOf(normalizeText(pageFilters.search)) === -1) return false;
         return true;
     });
-    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['pay', 'password', 'delete', 'info', 'edit', 'freeze'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
+    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['pay', 'password', 'delete', 'info', 'edit'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     var salaryPaymentRows = DATA.payments.filter(function (p) {
         return normalizeText(p.source || '') === normalizeText('راتب موظف') || normalizeText(p.payment_type || '') === normalizeText('راتب');

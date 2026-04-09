@@ -322,7 +322,8 @@ textarea {
 .profile-avatar-wrap {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  text-align: center;
   gap: 0.5rem;
   margin-bottom: 0.9rem;
 }
