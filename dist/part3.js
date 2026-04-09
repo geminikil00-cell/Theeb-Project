@@ -1029,6 +1029,7 @@ function handleActionClick(btn) {
                 runApiAction(function () {
                     return API.updateExpense(id, {
                         payment_status: 'مدفوع',
+                        status: 'مدفوع',
                         paid_at: new Date().toISOString(),
                         next_due_date: getExpenseRenewalDate(expense, expense.paid_at || expense.date || expense.addDate)
                     });

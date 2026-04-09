@@ -1829,6 +1829,7 @@ function openAddExpenseModal() {
                 expense_type: document.getElementById('xf_type').value,
                 description: document.getElementById('xf_desc').value,
                 payment_status: paymentStatus,
+                status: paymentStatus,
                 paid_at: paymentStatus === 'مدفوع' ? document.getElementById('xf_date').value : '',
                 next_due_date: document.getElementById('xf_due_date').value
             });
@@ -1884,6 +1885,7 @@ function openEditExpenseModal(expenseId) {
                 expense_type: document.getElementById('xef_type').value,
                 description: document.getElementById('xef_desc').value,
                 payment_status: nextStatus,
+                status: nextStatus,
                 paid_at: nextStatus === 'مدفوع' ? (expense.paid_at || document.getElementById('xef_date').value) : '',
                 next_due_date: document.getElementById('xef_due_date').value
             });
@@ -4566,6 +4568,7 @@ function handleActionClick(btn) {
                 runApiAction(function () {
                     return API.updateExpense(id, {
                         payment_status: 'مدفوع',
+                        status: 'مدفوع',
                         paid_at: new Date().toISOString(),
                         next_due_date: getExpenseRenewalDate(expense, expense.paid_at || expense.date || expense.addDate)
                     });

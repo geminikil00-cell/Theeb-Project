@@ -852,6 +852,10 @@ function normalizeExpensePaymentStatus(value) {
     return 'غير مدفوع';
 }
 
+function getExpenseStoredPaymentStatus(row) {
+    return normalizeExpensePaymentStatus(row && (row.payment_status || row.status || row.paid_status || row.is_paid || ''));
+}
+
 function getExpenseCycleKind(expenseType) {
     var text = normalizeText(expenseType || '');
     if (!text) return '';
@@ -1047,7 +1051,8 @@ function loginWithSupabaseAuth(email, password) {
                     role: isSuper ? 'superuser' : 'staff',
                     status: 'active',
                     createdAt: String(authUser.created_at || ''),
-                    lastLogin: ''
+                    lastLogin: '',
+                    source: 'supabase-auth'
                 }
             };
         });
@@ -1546,6 +1551,7 @@ var API = {
             expense_type: data.expense_type || data.type || 'يومي',
             description: data.description || data.desc || '',
             payment_status: paymentStatus,
+            status: paymentStatus,
             paid_at: paymentStatus === 'مدفوع' ? paidAtValue : '',
             next_due_date: getExpenseNextDueDate(data.expense_type || data.type || 'يومي', baseDate),
             by: auditLabel,
@@ -1561,7 +1567,7 @@ var API = {
             addDate: new Date().toLocaleTimeString('en-GB') + ' ' + new Date().toISOString().split('T')[0]
         };
 
-        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'created_at', 'expense_type', 'description', 'payment_status', 'paid_at', 'next_due_date'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.expenses, rec, ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'created_at', 'expense_type', 'description', 'payment_status', 'status', 'paid_at', 'next_due_date'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeAuditFields(Object.assign({}, rec, normalizeRows(rows)[0] || {}));
                 DATA.expenses.unshift(saved);
@@ -1603,6 +1609,7 @@ var API = {
         var nextStatus = normalizeExpensePaymentStatus(payload.payment_status || payload.status || current.payment_status || current.status || (current.paid_at ? 'مدفوع' : 'غير مدفوع'));
         if (hasStatus) {
             payload.payment_status = nextStatus;
+            payload.status = nextStatus;
             if (nextStatus === 'مدفوع') {
                 payload.paid_at = String(payload.paid_at || payload.paidAt || current.paid_at || new Date().toISOString());
                 payload.next_due_date = getExpenseNextDueDate(effectiveType, parseDateOnly(payload.paid_at) || todayDateOnly());
@@ -1622,7 +1629,7 @@ var API = {
         payload.added_by_email = String(payload.added_by_email || current.added_by_email || current.created_by_email || current.by_email || auditMeta.email).toLowerCase();
         payload.created_by_email = String(payload.created_by_email || current.created_by_email || current.added_by_email || current.by_email || auditMeta.email).toLowerCase();
 
-        return patchWithColumnFallback(SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), payload, ['expense_type', 'description', 'desc', 'type', 'payment_status', 'paid_at', 'next_due_date', 'by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'], { returnRows: true })
+        return patchWithColumnFallback(SUPABASE.tables.expenses, '&id=eq.' + encodeURIComponent(id), payload, ['expense_type', 'description', 'desc', 'type', 'payment_status', 'status', 'paid_at', 'next_due_date', 'by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizeAuditFields(Object.assign({}, payload, normalizeRows(rows)[0] || {}));
                 var idx = DATA.expenses.findIndex(function (x) { return String(x.id) === String(id); });
@@ -1880,6 +1887,19 @@ var API = {
     validateSessionUser: function (sessionUser) {
         if (!sessionUser || !sessionUser.email) return Promise.resolve(null);
 
+        if (String(sessionUser.source || '').toLowerCase() === 'supabase-auth') {
+            return Promise.resolve({
+                id: sessionUser.id,
+                name: String(sessionUser.name || sessionUser.email || ''),
+                email: normalizeUserEmail(sessionUser.email),
+                role: String(sessionUser.role || 'staff').toLowerCase(),
+                status: String(sessionUser.status || 'active').toLowerCase(),
+                createdAt: String(sessionUser.createdAt || ''),
+                lastLogin: String(sessionUser.lastLogin || ''),
+                source: 'supabase-auth'
+            });
+        }
+
         return API.getUsers().then(function (users) {
             var email = normalizeUserEmail(sessionUser.email);
             var found = users.find(function (u) { return normalizeUserEmail(u.email) === email; });
@@ -1907,7 +1927,7 @@ var API = {
             });
 
             if (!found) {
-                throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+                return loginWithSupabaseAuth(normalizedEmail, pass);
             }
             if (found.status === 'frozen') {
                 throw new Error('هذا الحساب مجمّد.');
@@ -1927,7 +1947,15 @@ var API = {
                 return { success: true, user: toPublicUser(found) };
             });
         }).catch(function (err) {
-            if (isCredentialError(err)) throw err;
+            if (isCredentialError(err)) {
+                return loginWithSupabaseAuth(normalizedEmail, pass).catch(function (authErr) {
+                    if (isCredentialError(authErr)) throw authErr;
+                    if (normalizedEmail === SUPERUSER_EMAIL && pass === SUPERUSER_PASSWORD) {
+                        return getBuiltInSuperuser();
+                    }
+                    throw authErr;
+                });
+            }
             return loginWithSupabaseAuth(normalizedEmail, pass).catch(function (authErr) {
                 if (isCredentialError(authErr)) throw authErr;
                 if (normalizedEmail === SUPERUSER_EMAIL && pass === SUPERUSER_PASSWORD) {
