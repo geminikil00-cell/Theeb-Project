@@ -2526,7 +2526,9 @@ function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
         };
     });
 
-    (outgoingPaymentRows || []).forEach(function (p) {
+    (outgoingPaymentRows || []).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+    }).forEach(function (p) {
         if (!isSalaryPaymentRecord(p)) {
             standaloneRows.push(p);
             return;
@@ -2536,11 +2538,16 @@ function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
         var month = toBudgetMonthKey(p && p.date);
         var amount = Math.max(0, Number(p && p.amount || 0));
 
+        if (!person || !month || amount <= 0) {
+            standaloneRows.push(p);
+            return;
+        }
+
         var match = salaryExpensePool.find(function (item) {
             if (item.used || !item.isSalary) return false;
             if (Math.abs(item.amount - amount) > 0.009) return false;
-            if (person && item.person && person !== item.person) return false;
-            if (month && item.month && month !== item.month) return false;
+            if (!item.person || item.person !== person) return false;
+            if (!item.month || item.month !== month) return false;
             return true;
         });
 
