@@ -441,6 +441,10 @@ function handleFilter() {
         }
     });
 
+    if (state.currentPage === 'report-budget' && Object.prototype.hasOwnProperty.call(filters, 'dateRangePreset')) {
+        filters._budgetFilterTouched = '1';
+    }
+
     state.currentFilters[state.currentPage] = filters;
     navigate(state.currentPage);
     showToast('تم تطبيق الفلتر', 'success');

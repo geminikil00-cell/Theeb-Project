@@ -601,7 +601,7 @@ function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValu
     var pVal = String(presetValue || 'custom');
     var html = '<div class="date-filter-wrap">';
     html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
-    html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>التاريخ</option>';
+    html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>كل الفترات</option>';
     html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
     html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
     html += '<option value="month"' + (pVal === 'month' ? ' selected' : '') + '>هذا الشهر</option>';

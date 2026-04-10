@@ -886,9 +886,13 @@ function renderReportPayments() {
 function renderReportBudget() {
     var pageFilters = getPageFilters();
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
+    var budgetFilterTouched = String(pageFilters._budgetFilterTouched || '') === '1';
     var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase();
     if (!selectedPreset) {
-        selectedPreset = dateRangeFilter ? 'custom' : 'lastmonth';
+        selectedPreset = dateRangeFilter ? 'custom' : 'all';
+    }
+    if (!budgetFilterTouched && !dateRangeFilter && (selectedPreset === 'all' || selectedPreset === 'custom')) {
+        selectedPreset = 'lastmonth';
     }
     if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
         dateRangeFilter = buildDateRangeFromPreset(selectedPreset);

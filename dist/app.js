@@ -601,7 +601,7 @@ function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValu
     var pVal = String(presetValue || 'custom');
     var html = '<div class="date-filter-wrap">';
     html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
-    html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>التاريخ</option>';
+    html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>كل الفترات</option>';
     html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
     html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
     html += '<option value="month"' + (pVal === 'month' ? ' selected' : '') + '>هذا الشهر</option>';
@@ -3351,9 +3351,13 @@ function renderReportPayments() {
 function renderReportBudget() {
     var pageFilters = getPageFilters();
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
+    var budgetFilterTouched = String(pageFilters._budgetFilterTouched || '') === '1';
     var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase();
     if (!selectedPreset) {
-        selectedPreset = dateRangeFilter ? 'custom' : 'lastmonth';
+        selectedPreset = dateRangeFilter ? 'custom' : 'all';
+    }
+    if (!budgetFilterTouched && !dateRangeFilter && (selectedPreset === 'all' || selectedPreset === 'custom')) {
+        selectedPreset = 'lastmonth';
     }
     if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
         dateRangeFilter = buildDateRangeFromPreset(selectedPreset);
@@ -4308,6 +4312,10 @@ function handleFilter() {
             if (autoRange) filters[rangeKey] = autoRange;
         }
     });
+
+    if (state.currentPage === 'report-budget' && Object.prototype.hasOwnProperty.call(filters, 'dateRangePreset')) {
+        filters._budgetFilterTouched = '1';
+    }
 
     state.currentFilters[state.currentPage] = filters;
     navigate(state.currentPage);
