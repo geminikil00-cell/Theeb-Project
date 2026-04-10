@@ -167,10 +167,9 @@ function computeBudgetMetrics(dateRange) {
         return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     });
 
-    var coverageSplit = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows);
-    var outgoingCoveredRows = coverageSplit.coveredRows;
-    var outgoingStandaloneRows = coverageSplit.standaloneRows;
-    var outgoingPartialRows = coverageSplit.partialRows;
+    var outgoingCoveredRows = [];
+    var outgoingStandaloneRows = outgoingPaymentRows.slice();
+    var outgoingPartialRows = [];
 
     var totalIncomePayments = incomePaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
@@ -178,8 +177,8 @@ function computeBudgetMetrics(dateRange) {
     var totalOutgoingPayments = outgoingPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
-    var totalOutgoingCovered = Math.max(0, Number(coverageSplit.coveredAmount || 0));
-    var totalOutgoingStandalone = Math.max(0, Number(coverageSplit.standaloneAmount || 0));
+    var totalOutgoingCovered = 0;
+    var totalOutgoingStandalone = totalOutgoingPayments;
     var totalUncategorizedPayments = uncategorizedPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
@@ -191,7 +190,7 @@ function computeBudgetMetrics(dateRange) {
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
 
-    var totalOutOfPocket = totalExpenses + totalOutgoingStandalone;
+    var totalOutOfPocket = totalExpenses + totalOutgoingPayments;
     var netCash = totalIncomePayments - totalOutOfPocket;
 
     return {
@@ -919,11 +918,11 @@ function renderReportBudget() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr class="budget-row-green"><td>الدخل (Income) = الدفعات الدائنة [داخل المعادلة]</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-red"><td>المصاريف الخارجة [داخل المعادلة]</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
-    html += '<tr><td>المدفوعات المدينة غير المغطاة بمصروف [داخل المعادلة]</td><td>' + totalOutgoingStandalone.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-magenta"><td>الخارج (Outcome) = المصاريف + المدينة غير المغطاة</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
+    html += '<tr><td>المدفوعات المدينة [داخل المعادلة]</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-magenta"><td>الخارج (Outcome) = المصاريف + المدفوعات المدينة</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-magenta"><td>المعادلة: صافي النقد = Income - Outcome</td><td>' + totalIncomePayments.toFixed(2) + ' - ' + totalOutOfPocket.toFixed(2) + ' = ' + netCash.toFixed(2) + '</td></tr>';
     html += '<tr><td>إجمالي المدفوعات المدينة (للعرض)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
-    html += '<tr><td>المدفوعات المدينة المغطاة داخل المصاريف (غير مضافة مرة ثانية)</td><td>' + totalOutgoingCovered.toFixed(2) + '</td></tr>';
+    html += '<tr><td>المدفوعات المدينة المغطاة داخل المصاريف (غير مستخدمة الآن)</td><td>' + totalOutgoingCovered.toFixed(2) + '</td></tr>';
     html += '<tr><td>رواتب الموظفين (ضمن المصاريف للتوضيح)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr><td>دفعات غير مصنفة (معلومة فقط - غير محسوبة)</td><td>' + totalUncategorizedPayments.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد النهائي</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
@@ -943,9 +942,7 @@ function renderReportBudget() {
         html += '<tr><td colspan="6" style="text-align:center;padding:1rem">لا توجد دفعات مدينة ضمن الفترة المحددة</td></tr>';
     } else {
         outgoingPaymentRows.forEach(function (p) {
-            var covered = outgoingCoveredRows.indexOf(p) !== -1;
-            var partial = outgoingPartialRows.indexOf(p) !== -1;
-            var statusLabel = covered ? 'مغطاة داخل المصاريف (غير مضافة مرة ثانية)' : (partial ? 'مغطاة جزئياً (المتبقي فقط داخل Outcome)' : 'غير مغطاة (مضافة إلى Outcome)');
+            var statusLabel = 'مضافة بالكامل إلى Outcome';
             html += '<tr><td>' + esc(getBudgetPaymentDate(p)) + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(statusLabel) + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
         });
     }
