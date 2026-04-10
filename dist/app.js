@@ -600,7 +600,7 @@ function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValu
     var pKey = String(presetKey || (rangeKey + 'Preset'));
     var pVal = String(presetValue || 'custom');
     var html = '<div class="date-filter-wrap">';
-    html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
+    html += '<select class="filter-select" data-filter="' + esc(pKey) + '" onchange="handleFilter()">';
     html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>كل الفترات</option>';
     html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
     html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
@@ -2705,8 +2705,8 @@ function renderHome() {
     var totalEmployees = DATA.employees.length;
     var allTimeBudgetMetrics = computeBudgetMetrics(null);
     var expensesTotal = allTimeBudgetMetrics.totalExpenses;
-    var lastMonthRange = parseDateRangeFilter(buildDateRangeFromPreset('lastmonth'));
-    var budgetMetrics = computeBudgetMetrics(lastMonthRange);
+    var currentMonthRange = parseDateRangeFilter(buildDateRangeFromPreset('month'));
+    var budgetMetrics = computeBudgetMetrics(currentMonthRange);
     var budget = budgetMetrics.netCash;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
@@ -3356,7 +3356,7 @@ function renderReportBudget() {
     if (!selectedPreset) {
         selectedPreset = dateRangeFilter ? 'custom' : 'month';
     }
-    if (!budgetFilterTouched && !dateRangeFilter && (selectedPreset === 'all' || selectedPreset === 'custom')) {
+    if (!budgetFilterTouched) {
         selectedPreset = 'month';
     }
     if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
