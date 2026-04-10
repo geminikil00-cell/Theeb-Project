@@ -2481,7 +2481,10 @@ function renderHome() {
     var paymentsTotal = DATA.payments.reduce(function (sum, p) {
         return String(p.moveType || 'دائن') === 'دائن' ? sum + Number(p.amount || 0) : sum;
     }, 0);
-    var budget = paymentsTotal - expensesTotal;
+    var outcomeTotal = DATA.payments.reduce(function (sum, p) {
+        return String(p.moveType || '') === 'مدين' ? sum + Number(p.amount || 0) : sum;
+    }, 0);
+    var budget = paymentsTotal - outcomeTotal;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
     var debtsTotal = DATA.subscriptions.reduce(function (sum, sub) {
@@ -2636,6 +2639,27 @@ function getSubscriberActivitySortTime(subscriber) {
     return 0;
 }
 
+function getRowSortTime(record, dateFields, idField) {
+    if (!record || typeof record !== 'object') return 0;
+    var fields = Array.isArray(dateFields) && dateFields.length ? dateFields : ['date', 'addDate', 'created_at', 'updated_at'];
+    for (var i = 0; i < fields.length; i++) {
+        var key = fields[i];
+        if (!key) continue;
+        var dt = parseDateSafe(record[key]);
+        if (dt && !isNaN(dt.getTime())) return dt.getTime();
+    }
+    var numericId = Number(record[idField || 'id'] || 0);
+    if (!isNaN(numericId) && numericId > 0) return numericId;
+    return 0;
+}
+
+function newestFirstComparator(a, b, dateFields, idField) {
+    var bTime = getRowSortTime(b, dateFields, idField);
+    var aTime = getRowSortTime(a, dateFields, idField);
+    if (bTime !== aTime) return bTime - aTime;
+    return String(b && b[idField || 'id'] || '').localeCompare(String(a && a[idField || 'id'] || ''));
+}
+
 function renderSubscribersList() {
     var pageFilters = getPageFilters();
     var html = '<h2 class="page-title">المشتركين</h2><div class="filter-container">';
@@ -2735,6 +2759,8 @@ function renderCheckins() {
         if (pageFilters.membership && pageFilters.membership !== 'الكل' && normalizeText(r.membership) !== normalizeText(pageFilters.membership)) return false;
         if (pageFilters.search && normalizeText(r.name + ' ' + r.membership).indexOf(normalizeText(pageFilters.search)) === -1) return false;
         return true;
+    }).sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
     });
     rows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
@@ -2759,7 +2785,10 @@ function renderMemberships() {
     var html = '<h2 class="page-title">العضويات</h2><div class="filter-container"><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddMembershipModal()">إضافة عضوية جديدة</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>النوع</th><th>الأيام الإضافية</th><th>السعر الأساسي</th><th>الخصم</th><th>السعر بعد الخصم</th><th>عدد الأشهر</th><th>نظام الزيارات</th><th>إظهار للمشتركين</th><th>من تاريخ</th><th>إلى تاريخ</th><th>أضيف بواسطة (الاسم)</th><th>أضيف بواسطة (البريد)</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.membershipTypes.forEach(function (r, i) {
+    var membershipRows = DATA.membershipTypes.slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['addDate', 'created_at', 'updated_at', 'from', 'from_date']);
+    });
+    membershipRows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var kind = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? 'عرض' : 'عادية';
         var discount = Number(r.discount_percent || 0);
@@ -2775,7 +2804,7 @@ function renderMemberships() {
         var creatorMeta = getRecordCreatorMeta(r);
         html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + extraDays + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(fromDate) + '</td><td>' + esc(toDate) + '</td><td>' + esc(creatorMeta.username) + '</td><td>' + esc(creatorMeta.email) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
     });
-    html += '</tbody></table></div>' + pagination(1, DATA.membershipTypes.length, 10) + '</div>';
+    html += '</tbody></table></div>' + pagination(1, membershipRows.length, 10) + '</div>';
     return html;
 }
 
@@ -2786,6 +2815,12 @@ function renderExpenses() {
         var state = getExpensePaymentState(e);
         if (state.isPaid) paidRows.push(e);
         else unpaidRows.push(e);
+    });
+    paidRows.sort(function (a, b) {
+        return newestFirstComparator(a, b, ['paid_at', 'date', 'addDate', 'updated_at', 'created_at']);
+    });
+    unpaidRows.sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'next_due_date', 'addDate', 'updated_at', 'created_at']);
     });
     var totalAll = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
     var totalPaid = paidRows.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
@@ -2857,6 +2892,9 @@ function renderReportDebts() {
     });
 
     rows = applySubscribersFilters(rows, pageFilters);
+    rows.sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'subscription_to', 'subscription_from']);
+    });
 
     var totalsBySubscriber = {};
     rows.forEach(function (r) {
@@ -2912,8 +2950,12 @@ function renderReportSales() {
         return true;
     });
 
-    var paidExpenses = rows.filter(function (e) { return getExpensePaymentState(e).isPaid; });
-    var unpaidExpenses = rows.filter(function (e) { return !getExpensePaymentState(e).isPaid; });
+    var paidExpenses = rows.filter(function (e) { return getExpensePaymentState(e).isPaid; }).sort(function (a, b) {
+        return newestFirstComparator(a, b, ['paid_at', 'date', 'addDate', 'updated_at', 'created_at']);
+    });
+    var unpaidExpenses = rows.filter(function (e) { return !getExpensePaymentState(e).isPaid; }).sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'next_due_date', 'addDate', 'updated_at', 'created_at']);
+    });
     var expensesTotal = rows.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
     var paidExpensesTotal = paidExpenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
     var unpaidExpensesTotal = unpaidExpenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
@@ -2992,6 +3034,8 @@ function renderReportSalaries() {
         if (pageFilters.jobType && pageFilters.jobType !== 'الكل' && normalizeText(e.job_title || '') !== normalizeText(pageFilters.jobType)) return false;
         if (dateRange && !isDateInRange(e.addDate || e.created_at, dateRange)) return false;
         return true;
+    }).sort(function (a, b) {
+        return newestFirstComparator(a, b, ['addDate', 'created_at', 'updated_at', 'lastLogin']);
     });
     if (rows.length === 0) {
         html += '<tr><td colspan="8" style="padding:2rem;color:#999">لا توجد بيانات</td></tr>';
@@ -3028,6 +3072,8 @@ function renderReportPayments() {
             if (t < dateRange.from.getTime() || t > dateRange.to.getTime()) return false;
         }
         return true;
+    }).sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
     });
     rows.forEach(function (p) {
         var amount = Number(p.amount || 0);
@@ -3127,13 +3173,7 @@ function renderReportBudget() {
         if (!inDateRange(e.date || e.addDate)) return sum;
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
-    var totalOutOfPocket = totalOutgoingPayments + totalExpenses;
-    var netCash = totalIncomePayments - totalOutOfPocket;
-    var expenseRows = DATA.expenses.filter(function (e) {
-        return inDateRange(e.date || e.addDate);
-    }).slice().sort(function (a, b) {
-        return String(b.date || b.addDate || '').localeCompare(String(a.date || a.addDate || ''));
-    });
+    var netCash = totalIncomePayments - totalOutgoingPayments;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
@@ -3143,22 +3183,7 @@ function renderReportBudget() {
     html += '<tr class="budget-row-orange"><td>المدفوعات الخارجة (الدفعات المدينة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-red"><td>المصاريف الخارجة</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
-    html += '<div class="table-container" style="margin-top:1rem"><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>اسم المصروف</th><th>التصنيف</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>';
-    if (!expenseRows.length) {
-        html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد مصاريف ضمن الفترة المحددة</td></tr>';
-    } else {
-        expenseRows.forEach(function (e) {
-            var expDate = String(e.date || e.addDate || '').slice(0, 19);
-            var expName = esc(e.name || '');
-            var expCategory = esc(e.category || e.expense_type || e.type || '—');
-            var expStatus = esc(e.payment_status || e.status || (e.paid_at ? 'مدفوع' : 'غير مدفوع'));
-            var expAmount = Number(e.amount || 0).toFixed(2);
-            html += '<tr><td>' + esc(expDate) + '</td><td>' + expName + '</td><td>' + expCategory + '</td><td>' + expStatus + '</td><td>' + expAmount + '</td></tr>';
-        });
-    }
-    html += '</tbody></table></div></div>';
     return html;
 }
 
@@ -3199,7 +3224,12 @@ function renderReportSubscribers() {
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">⬇ تنزيل Excel (كل المشتركين)</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
-    var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }), pageFilters);
+    var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }), pageFilters).slice().sort(function (a, b) {
+        var bTime = getSubscriberActivitySortTime(b);
+        var aTime = getSubscriberActivitySortTime(a);
+        if (bTime !== aTime) return bTime - aTime;
+        return String(b.id || '').localeCompare(String(a.id || ''));
+    });
     rows.slice(0, 50).forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; var latestPeriod = getSubscriberLatestPeriodText(r); html += '<tr' + cls + '><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.birthDate || '—') + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc(latestPeriod) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>—</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
@@ -3213,7 +3243,12 @@ function renderReportInactiveSubscribers() {
     html += '<div class="filter-actions"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="export-btn" onclick="exportTableCSV()">⬇ تنزيل Excel (كل المشتركين)</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>تاريخ الميلاد</th><th>عدد الاشتراكات</th><th>الدين</th><th>تاريخ اخر إشترك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
-    var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status !== 'فعال'; }), pageFilters);
+    var rows = applySubscribersFilters(DATA.subscribers.filter(function (s) { return s.status !== 'فعال'; }), pageFilters).slice().sort(function (a, b) {
+        var bTime = getSubscriberActivitySortTime(b);
+        var aTime = getSubscriberActivitySortTime(a);
+        if (bTime !== aTime) return bTime - aTime;
+        return String(b.id || '').localeCompare(String(a.id || ''));
+    });
     rows.slice(0, 10).forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var latestPeriod = getSubscriberLatestPeriodText(r);
@@ -3292,6 +3327,8 @@ function renderReportSubscriptions() {
             if (toTime < dateRange.from.getTime() || fromTime > dateRange.to.getTime()) return false;
         }
         return true;
+    }).sort(function (a, b) {
+        return newestFirstComparator(a, b, ['subscription_to', 'subscription_from']);
     });
 
     var totalFee = 0;
@@ -3440,6 +3477,9 @@ function renderReportMemberships() {
     });
 
     rows = applySubscribersFilters(rows, pageFilters);
+    rows.sort(function (a, b) {
+        return newestFirstComparator(a, b, ['subscription_to', 'subscription_from']);
+    });
 
     var membershipTotal = 0;
     var paidTotal = 0;
@@ -3494,6 +3534,8 @@ function renderEmployees() {
         if (pageFilters.employee && pageFilters.employee !== 'الكل' && normalizeText(r.name) !== normalizeText(pageFilters.employee)) return false;
         if (pageFilters.search && normalizeText((r.name || '') + ' ' + (r.email || '') + ' ' + (r.phone || '')).indexOf(normalizeText(pageFilters.search)) === -1) return false;
         return true;
+    }).sort(function (a, b) {
+        return newestFirstComparator(a, b, ['addDate', 'lastLogin', 'created_at', 'updated_at']);
     });
     rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="employee" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.email) + '</td><td>' + r.addDate + '</td><td>' + esc(r.lastLogin) + '</td><td>' + actionBtns(['pay', 'password', 'delete', 'info', 'edit'], 'data-type="employee" data-id="' + r.id + '"') + '</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
@@ -3510,7 +3552,9 @@ function renderRoles() {
     var html = '<h2 class="page-title">الأدوار</h2><div class="simple-search"><input type="text" placeholder="بحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div>';
     html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddRoleModal()">إضافة دور جديد</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الإسم</th><th>الوصف</th><th>العمليات</th></tr></thead><tbody>';
-    var roles = getRoleEntries();
+    var roles = getRoleEntries().slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['addDate', 'created_at', 'updated_at']);
+    });
     if (!roles.length) {
         html += '<tr><td colspan="3" style="padding:1.5rem;color:#999">لا توجد بيانات أدوار مخزنة</td></tr>';
     } else {
@@ -3538,7 +3582,11 @@ function renderUserManagement() {
         html += '<tr><td colspan="7" style="padding:1.5rem;color:#999">لا توجد حسابات مستخدمين بعد</td></tr>';
     }
 
-    DATA.users.forEach(function (u, i) {
+    var usersRows = DATA.users.slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['createdAt', 'lastLogin', 'updated_at']);
+    });
+
+    usersRows.forEach(function (u, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var uid = esc(u.id);
         var statusLabel = String(u.status || 'active') === 'frozen' ? 'مجمد' : 'فعال';
@@ -3555,8 +3603,11 @@ function renderUserManagement() {
 function renderDefinitions() {
     var html = '<h2 class="page-title">التعريفات</h2><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>الكود</th><th>الاسم</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
-    DATA.definitions.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="definition"><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['info'], 'data-type="definition"') + '</td></tr>' });
-    html += '</tbody></table></div>' + pagination(1, DATA.definitions.length, 10) + '</div>';
+    var definitionRows = DATA.definitions.slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['addDate', 'created_at', 'updated_at']);
+    });
+    definitionRows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; html += '<tr' + cls + ' data-type="definition"><td>' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + r.addDate + '</td><td>' + actionBtns(['info'], 'data-type="definition"') + '</td></tr>' });
+    html += '</tbody></table></div>' + pagination(1, definitionRows.length, 10) + '</div>';
     return html;
 }
 
