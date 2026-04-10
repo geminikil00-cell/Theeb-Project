@@ -3168,7 +3168,7 @@ function renderReportPayments() {
 
 function renderReportBudget() {
     var pageFilters = getPageFilters();
-    var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase() || 'month';
+    var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase() || 'all';
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
     if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
         dateRangeFilter = buildDateRangeFromPreset(selectedPreset);
