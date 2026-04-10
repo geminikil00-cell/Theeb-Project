@@ -54,55 +54,69 @@ function extractSalaryPersonFromPayment(payment) {
 function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
     var coveredRows = [];
     var standaloneRows = [];
+    var partialRows = [];
 
-    var salaryExpensePool = (expenseRows || []).map(function (e, idx) {
-        return {
-            idx: idx,
-            expense: e,
-            isSalary: isSalaryExpenseRecord(e),
-            person: extractSalaryPersonFromExpense(e),
-            month: toBudgetMonthKey(e && (e.date || e.addDate)),
-            amount: Math.max(0, Number(e && e.amount || 0)),
-            used: false
-        };
+    var expensePoolByGroup = {};
+    (expenseRows || []).forEach(function (e) {
+        if (!isSalaryExpenseRecord(e)) return;
+        var person = extractSalaryPersonFromExpense(e);
+        var month = toBudgetMonthKey(e && (e.date || e.addDate));
+        var amount = Math.max(0, Number(e && e.amount || 0));
+        if (!person || !month || amount <= 0) return;
+        var key = person + '|' + month;
+        expensePoolByGroup[key] = Number(expensePoolByGroup[key] || 0) + amount;
     });
+
+    var coveredAmount = 0;
+    var standaloneAmount = 0;
 
     (outgoingPaymentRows || []).slice().sort(function (a, b) {
         return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
     }).forEach(function (p) {
+        var amount = Math.max(0, Number(p && p.amount || 0));
+        if (amount <= 0) return;
+
         if (!isSalaryPaymentRecord(p)) {
             standaloneRows.push(p);
+            standaloneAmount += amount;
             return;
         }
 
         var person = extractSalaryPersonFromPayment(p);
         var month = toBudgetMonthKey(p && p.date);
-        var amount = Math.max(0, Number(p && p.amount || 0));
-
-        if (!person || !month || amount <= 0) {
+        if (!person || !month) {
             standaloneRows.push(p);
+            standaloneAmount += amount;
             return;
         }
 
-        var match = salaryExpensePool.find(function (item) {
-            if (item.used || !item.isSalary) return false;
-            if (Math.abs(item.amount - amount) > 0.009) return false;
-            if (!item.person || item.person !== person) return false;
-            if (!item.month || item.month !== month) return false;
-            return true;
-        });
+        var key = person + '|' + month;
+        var pool = Number(expensePoolByGroup[key] || 0);
+        if (pool <= 0) {
+            standaloneRows.push(p);
+            standaloneAmount += amount;
+            return;
+        }
 
-        if (match) {
-            match.used = true;
+        var coveredPart = Math.min(pool, amount);
+        expensePoolByGroup[key] = pool - coveredPart;
+        coveredAmount += coveredPart;
+
+        if (coveredPart >= amount - 0.009) {
             coveredRows.push(p);
         } else {
+            partialRows.push(p);
             standaloneRows.push(p);
+            standaloneAmount += (amount - coveredPart);
         }
     });
 
     return {
         coveredRows: coveredRows,
-        standaloneRows: standaloneRows
+        standaloneRows: standaloneRows,
+        partialRows: partialRows,
+        coveredAmount: coveredAmount,
+        standaloneAmount: standaloneAmount
     };
 }
 
@@ -146,6 +160,7 @@ function computeBudgetMetrics(dateRange) {
     var coverageSplit = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows);
     var outgoingCoveredRows = coverageSplit.coveredRows;
     var outgoingStandaloneRows = coverageSplit.standaloneRows;
+    var outgoingPartialRows = coverageSplit.partialRows;
 
     var totalIncomePayments = incomePaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
@@ -153,12 +168,8 @@ function computeBudgetMetrics(dateRange) {
     var totalOutgoingPayments = outgoingPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
-    var totalOutgoingCovered = outgoingCoveredRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
-    var totalOutgoingStandalone = outgoingStandaloneRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
+    var totalOutgoingCovered = Math.max(0, Number(coverageSplit.coveredAmount || 0));
+    var totalOutgoingStandalone = Math.max(0, Number(coverageSplit.standaloneAmount || 0));
     var totalUncategorizedPayments = uncategorizedPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
@@ -180,6 +191,7 @@ function computeBudgetMetrics(dateRange) {
         expenseRows: expenseRows,
         outgoingCoveredRows: outgoingCoveredRows,
         outgoingStandaloneRows: outgoingStandaloneRows,
+        outgoingPartialRows: outgoingPartialRows,
         totalIncomePayments: totalIncomePayments,
         totalOutgoingPayments: totalOutgoingPayments,
         totalOutgoingCovered: totalOutgoingCovered,
@@ -889,6 +901,7 @@ function renderReportBudget() {
     var totalSalaries = budgetMetrics.totalSalaries;
     var totalOutOfPocket = budgetMetrics.totalOutOfPocket;
     var netCash = budgetMetrics.netCash;
+    var outgoingPartialRows = budgetMetrics.outgoingPartialRows;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
@@ -921,7 +934,8 @@ function renderReportBudget() {
     } else {
         outgoingPaymentRows.forEach(function (p) {
             var covered = outgoingCoveredRows.indexOf(p) !== -1;
-            var statusLabel = covered ? 'مغطاة داخل المصاريف (غير مضافة مرة ثانية)' : 'غير مغطاة (مضافة إلى Outcome)';
+            var partial = outgoingPartialRows.indexOf(p) !== -1;
+            var statusLabel = covered ? 'مغطاة داخل المصاريف (غير مضافة مرة ثانية)' : (partial ? 'مغطاة جزئياً (المتبقي فقط داخل Outcome)' : 'غير مغطاة (مضافة إلى Outcome)');
             html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(statusLabel) + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
         });
     }
