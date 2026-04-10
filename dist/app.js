@@ -4273,14 +4273,18 @@ function openChangePasswordModal() {
 
 // ============= LOGOUT =============
 function handleLogout() {
-    openDeleteConfirm('هل أنت متأكد من تسجيل الخروج؟', function () {
+    var body = '<p style="font-size:0.9rem;text-align:center;padding:0.5rem 0">هل أنت متأكد من تسجيل الخروج؟</p>';
+    var footer = '<button class="btn-danger" id="logout_yes">نعم، تسجيل الخروج</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('تأكيد تسجيل الخروج', body, footer);
+    document.getElementById('logout_yes').onclick = function () {
         API.logout().then(function () {
             setCurrentUser(null);
             DATA.users = [];
             showToast('تم تسجيل الخروج', 'success');
             showLoginScreen();
         }).catch(handleApiError);
-    });
+        closeModal();
+    };
 }
 
 // ============= FILTER HANDLER =============
