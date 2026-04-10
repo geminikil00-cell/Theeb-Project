@@ -889,10 +889,10 @@ function renderReportBudget() {
     var budgetFilterTouched = String(pageFilters._budgetFilterTouched || '') === '1';
     var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase();
     if (!selectedPreset) {
-        selectedPreset = dateRangeFilter ? 'custom' : 'all';
+        selectedPreset = dateRangeFilter ? 'custom' : 'month';
     }
     if (!budgetFilterTouched && !dateRangeFilter && (selectedPreset === 'all' || selectedPreset === 'custom')) {
-        selectedPreset = 'lastmonth';
+        selectedPreset = 'month';
     }
     if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
         dateRangeFilter = buildDateRangeFromPreset(selectedPreset);
