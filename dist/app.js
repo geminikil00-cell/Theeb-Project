@@ -2565,6 +2565,92 @@ function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
     };
 }
 
+function computeBudgetMetrics(dateRange) {
+    var inDateRange = function (value) {
+        if (!dateRange) return true;
+        var dt = parseDateSafe(value);
+        if (!dt) return false;
+        var t = dt.getTime();
+        return t >= dateRange.from.getTime() && t <= dateRange.to.getTime();
+    };
+
+    var incomePaymentRows = DATA.payments.filter(function (p) {
+        if (!inDateRange(p.date)) return false;
+        return normalizeText(p.moveType || '') === normalizeText('دائن');
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+    });
+
+    var outgoingPaymentRows = DATA.payments.filter(function (p) {
+        if (!inDateRange(p.date)) return false;
+        return normalizeText(p.moveType || '') === normalizeText('مدين');
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+    });
+
+    var uncategorizedPaymentRows = DATA.payments.filter(function (p) {
+        if (!inDateRange(p.date)) return false;
+        var moveType = normalizeText(p.moveType || '');
+        return moveType !== normalizeText('دائن') && moveType !== normalizeText('مدين');
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+    });
+
+    var expenseRows = DATA.expenses.filter(function (e) {
+        return inDateRange(e.date || e.addDate);
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
+    });
+
+    var coverageSplit = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows);
+    var outgoingCoveredRows = coverageSplit.coveredRows;
+    var outgoingStandaloneRows = coverageSplit.standaloneRows;
+
+    var totalIncomePayments = incomePaymentRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalOutgoingPayments = outgoingPaymentRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalOutgoingCovered = outgoingCoveredRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalOutgoingStandalone = outgoingStandaloneRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalUncategorizedPayments = uncategorizedPaymentRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalExpenses = expenseRows.reduce(function (sum, e) {
+        return sum + Math.max(0, Number(e.amount || 0));
+    }, 0);
+    var totalSalaries = expenseRows.reduce(function (sum, e) {
+        if (!isSalaryExpenseRecord(e)) return sum;
+        return sum + Math.max(0, Number(e.amount || 0));
+    }, 0);
+
+    var totalOutOfPocket = totalExpenses + totalOutgoingStandalone;
+    var netCash = totalIncomePayments - totalOutOfPocket;
+
+    return {
+        incomePaymentRows: incomePaymentRows,
+        outgoingPaymentRows: outgoingPaymentRows,
+        uncategorizedPaymentRows: uncategorizedPaymentRows,
+        expenseRows: expenseRows,
+        outgoingCoveredRows: outgoingCoveredRows,
+        outgoingStandaloneRows: outgoingStandaloneRows,
+        totalIncomePayments: totalIncomePayments,
+        totalOutgoingPayments: totalOutgoingPayments,
+        totalOutgoingCovered: totalOutgoingCovered,
+        totalOutgoingStandalone: totalOutgoingStandalone,
+        totalUncategorizedPayments: totalUncategorizedPayments,
+        totalExpenses: totalExpenses,
+        totalSalaries: totalSalaries,
+        totalOutOfPocket: totalOutOfPocket,
+        netCash: netCash
+    };
+}
+
 function isOutgoingPaymentCoveredByExpense(payment, expenseRows) {
     if (!payment || !Array.isArray(expenseRows) || !expenseRows.length) return false;
     if (!isSalaryPaymentRecord(payment)) return false;
@@ -2590,19 +2676,11 @@ function renderHome() {
     var totalSubscriptions = DATA.subscriptions.length;
     var totalSubscribers = DATA.subscribers.length;
     var totalEmployees = DATA.employees.length;
-    var expensesTotal = DATA.expenses.reduce(function (sum, e) { return sum + Number(e.amount || 0); }, 0);
-    var paymentsTotal = DATA.payments.reduce(function (sum, p) {
-        return String(p.moveType || 'دائن') === 'دائن' ? sum + Number(p.amount || 0) : sum;
-    }, 0);
-    var outgoingPaymentRows = DATA.payments.filter(function (p) {
-        return normalizeText(p.moveType || '') === normalizeText('مدين');
-    });
-    var homeCoverageSplit = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, DATA.expenses || []);
-    var outgoingStandaloneTotal = homeCoverageSplit.standaloneRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
-    var totalOutcome = expensesTotal + outgoingStandaloneTotal;
-    var budget = paymentsTotal - totalOutcome;
+    var budgetMetrics = computeBudgetMetrics(null);
+    var expensesTotal = budgetMetrics.totalExpenses;
+    var paymentsTotal = budgetMetrics.totalIncomePayments;
+    var totalOutcome = budgetMetrics.totalOutOfPocket;
+    var budget = budgetMetrics.netCash;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
     var debtsTotal = DATA.subscriptions.reduce(function (sum, sub) {
@@ -3255,75 +3333,21 @@ function renderReportBudget() {
         dateRangePreset: selectedPreset
     });
     var dateRange = getDateRangeBounds(effectiveFilters, ['dateRange', 'date']);
-    var inDateRange = function (value) {
-        if (!dateRange) return true;
-        var dt = parseDateSafe(value);
-        if (!dt) return false;
-        var t = dt.getTime();
-        return t >= dateRange.from.getTime() && t <= dateRange.to.getTime();
-    };
-
-    var incomePaymentRows = DATA.payments.filter(function (p) {
-        if (!inDateRange(p.date)) return false;
-        return normalizeText(p.moveType || '') === normalizeText('دائن');
-    }).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
-    });
-    var outgoingPaymentRows = DATA.payments.filter(function (p) {
-        if (!inDateRange(p.date)) return false;
-        return normalizeText(p.moveType || '') === normalizeText('مدين');
-    }).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
-    });
-    var uncategorizedPaymentRows = DATA.payments.filter(function (p) {
-        if (!inDateRange(p.date)) return false;
-        var moveType = normalizeText(p.moveType || '');
-        return moveType !== normalizeText('دائن') && moveType !== normalizeText('مدين');
-    }).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
-    });
-
-    var totalIncomePayments = incomePaymentRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
-    var totalOutgoingPayments = outgoingPaymentRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
-    var totalUncategorizedPayments = uncategorizedPaymentRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
-    var totalSalaries = DATA.expenses.reduce(function (sum, e) {
-        if (!inDateRange(e.date || e.addDate)) return sum;
-        var categoryText = normalizeText(e.category || '');
-        var typeText = normalizeText(e.expense_type || e.type || '');
-        var nameText = normalizeText(e.name || '');
-        var isSalaryExpense = categoryText.indexOf(normalizeText('راتب')) !== -1
-            || categoryText.indexOf(normalizeText('رواتب')) !== -1
-            || typeText.indexOf(normalizeText('راتب')) !== -1
-            || nameText.indexOf(normalizeText('راتب -')) === 0;
-        if (!isSalaryExpense) return sum;
-        return sum + Number(e.amount || 0);
-    }, 0);
-    var expenseRows = DATA.expenses.filter(function (e) {
-        return inDateRange(e.date || e.addDate);
-    }).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
-    });
-    var totalExpenses = expenseRows.reduce(function (sum, e) {
-        return sum + Math.max(0, Number(e.amount || 0));
-    }, 0);
-    var reportCoverageSplit = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows);
-    var outgoingCoveredRows = reportCoverageSplit.coveredRows;
-    var outgoingStandaloneRows = reportCoverageSplit.standaloneRows;
-    var totalOutgoingCovered = outgoingCoveredRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
-    var totalOutgoingStandalone = outgoingStandaloneRows.reduce(function (sum, p) {
-        return sum + Math.max(0, Number(p.amount || 0));
-    }, 0);
-
-    var totalOutOfPocket = totalExpenses + totalOutgoingStandalone;
-    var netCash = totalIncomePayments - totalOutOfPocket;
+    var budgetMetrics = computeBudgetMetrics(dateRange);
+    var incomePaymentRows = budgetMetrics.incomePaymentRows;
+    var outgoingPaymentRows = budgetMetrics.outgoingPaymentRows;
+    var uncategorizedPaymentRows = budgetMetrics.uncategorizedPaymentRows;
+    var expenseRows = budgetMetrics.expenseRows;
+    var outgoingCoveredRows = budgetMetrics.outgoingCoveredRows;
+    var totalIncomePayments = budgetMetrics.totalIncomePayments;
+    var totalOutgoingPayments = budgetMetrics.totalOutgoingPayments;
+    var totalOutgoingCovered = budgetMetrics.totalOutgoingCovered;
+    var totalOutgoingStandalone = budgetMetrics.totalOutgoingStandalone;
+    var totalUncategorizedPayments = budgetMetrics.totalUncategorizedPayments;
+    var totalExpenses = budgetMetrics.totalExpenses;
+    var totalSalaries = budgetMetrics.totalSalaries;
+    var totalOutOfPocket = budgetMetrics.totalOutOfPocket;
+    var netCash = budgetMetrics.netCash;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
