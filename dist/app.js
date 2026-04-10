@@ -3199,13 +3199,13 @@ function renderReportBudget() {
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
     html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter, selectedPreset) + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
-    html += '<tr class="budget-row-green"><td>الدخل النقدي (الدفعات الدائنة)</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-orange"><td>المدفوعات الخارجة (الدفعات المدينة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-red"><td>المصاريف الخارجة</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب (Outcome = المصاريف الخارجة)</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
-    html += '<tr><td>دفعات غير مصنفة (غير محسوبة)</td><td>' + totalUncategorizedPayments.toFixed(2) + '</td></tr>';
-    html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
+    html += '<tr class="budget-row-green"><td>الدخل (Income) = الدفعات الدائنة [داخل المعادلة]</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-red"><td>الخارج (Outcome) = المصاريف الخارجة [داخل المعادلة]</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-magenta"><td>المعادلة: صافي النقد = Income - Outcome</td><td>' + totalIncomePayments.toFixed(2) + ' - ' + totalOutOfPocket.toFixed(2) + ' = ' + netCash.toFixed(2) + '</td></tr>';
+    html += '<tr><td>المدفوعات المدينة (معلومة فقط - غير محسوبة في المعادلة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
+    html += '<tr><td>رواتب الموظفين (ضمن المصاريف للتوضيح)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
+    html += '<tr><td>دفعات غير مصنفة (معلومة فقط - غير محسوبة)</td><td>' + totalUncategorizedPayments.toFixed(2) + '</td></tr>';
+    html += '<tr><td>صافي النقد النهائي</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
 
     html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">الدفعات الدائنة الداخلة (المحسوبة)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th></tr></thead><tbody>';
     if (!incomePaymentRows.length) {
