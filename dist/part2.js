@@ -22,10 +22,7 @@ function renderHome() {
     var paymentsTotal = DATA.payments.reduce(function (sum, p) {
         return String(p.moveType || 'دائن') === 'دائن' ? sum + Number(p.amount || 0) : sum;
     }, 0);
-    var outcomeTotal = DATA.payments.reduce(function (sum, p) {
-        return String(p.moveType || '') === 'مدين' ? sum + Number(p.amount || 0) : sum;
-    }, 0);
-    var totalOutcome = outcomeTotal + expensesTotal;
+    var totalOutcome = expensesTotal;
     var budget = paymentsTotal - totalOutcome;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
@@ -736,7 +733,7 @@ function renderReportBudget() {
     var totalExpenses = expenseRows.reduce(function (sum, e) {
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
-    var totalOutOfPocket = totalOutgoingPayments + totalExpenses;
+    var totalOutOfPocket = totalExpenses;
     var netCash = totalIncomePayments - totalOutOfPocket;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
@@ -747,7 +744,7 @@ function renderReportBudget() {
     html += '<tr class="budget-row-orange"><td>المدفوعات الخارجة (الدفعات المدينة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-red"><td>المصاريف الخارجة</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب (Outcome)</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب (Outcome = المصاريف الخارجة)</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr><td>دفعات غير مصنفة (غير محسوبة)</td><td>' + totalUncategorizedPayments.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
 
