@@ -2472,6 +2472,42 @@ function renderPaymentsHistorySection(title, rows) {
     return html;
 }
 
+function toBudgetDateKey(value) {
+    var dt = parseDateSafe(value);
+    if (dt) return toYmd(dt);
+    return String(value || '').slice(0, 10);
+}
+
+function isSalaryPaymentRecord(payment) {
+    var txt = normalizeText((payment && payment.source || '') + ' ' + (payment && payment.payment_type || '') + ' ' + (payment && payment.desc || ''));
+    return txt.indexOf(normalizeText('راتب')) !== -1;
+}
+
+function isSalaryExpenseRecord(expense) {
+    var txt = normalizeText((expense && expense.name || '') + ' ' + (expense && expense.category || '') + ' ' + (expense && expense.expense_type || expense && expense.type || ''));
+    return txt.indexOf(normalizeText('راتب')) !== -1 || txt.indexOf(normalizeText('رواتب')) !== -1;
+}
+
+function isOutgoingPaymentCoveredByExpense(payment, expenseRows) {
+    if (!payment || !Array.isArray(expenseRows) || !expenseRows.length) return false;
+    if (!isSalaryPaymentRecord(payment)) return false;
+
+    var amount = Math.max(0, Number(payment.amount || 0));
+    if (amount <= 0) return false;
+    var payDate = toBudgetDateKey(payment.date);
+
+    for (var i = 0; i < expenseRows.length; i++) {
+        var exp = expenseRows[i];
+        if (!isSalaryExpenseRecord(exp)) continue;
+        var expAmount = Math.max(0, Number(exp.amount || 0));
+        if (Math.abs(expAmount - amount) > 0.009) continue;
+        var expDate = toBudgetDateKey(exp.date || exp.addDate);
+        if (payDate && expDate && payDate !== expDate) continue;
+        return true;
+    }
+    return false;
+}
+
 function renderHome() {
     var activeSubscribers = DATA.subscribers.filter(function (s) { return s.status === 'فعال'; }).length;
     var totalSubscriptions = DATA.subscriptions.length;
@@ -2481,7 +2517,14 @@ function renderHome() {
     var paymentsTotal = DATA.payments.reduce(function (sum, p) {
         return String(p.moveType || 'دائن') === 'دائن' ? sum + Number(p.amount || 0) : sum;
     }, 0);
-    var totalOutcome = expensesTotal;
+    var outgoingPaymentRows = DATA.payments.filter(function (p) {
+        return normalizeText(p.moveType || '') === normalizeText('مدين');
+    });
+    var outgoingStandaloneTotal = outgoingPaymentRows.reduce(function (sum, p) {
+        if (isOutgoingPaymentCoveredByExpense(p, DATA.expenses || [])) return sum;
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalOutcome = expensesTotal + outgoingStandaloneTotal;
     var budget = paymentsTotal - totalOutcome;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
@@ -3192,7 +3235,20 @@ function renderReportBudget() {
     var totalExpenses = expenseRows.reduce(function (sum, e) {
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
-    var totalOutOfPocket = totalExpenses;
+    var outgoingCoveredRows = outgoingPaymentRows.filter(function (p) {
+        return isOutgoingPaymentCoveredByExpense(p, expenseRows);
+    });
+    var outgoingStandaloneRows = outgoingPaymentRows.filter(function (p) {
+        return !isOutgoingPaymentCoveredByExpense(p, expenseRows);
+    });
+    var totalOutgoingCovered = outgoingCoveredRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalOutgoingStandalone = outgoingStandaloneRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+
+    var totalOutOfPocket = totalExpenses + totalOutgoingStandalone;
     var netCash = totalIncomePayments - totalOutOfPocket;
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
@@ -3200,9 +3256,12 @@ function renderReportBudget() {
     html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter, selectedPreset) + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr class="budget-row-green"><td>الدخل (Income) = الدفعات الدائنة [داخل المعادلة]</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
-    html += '<tr class="budget-row-red"><td>الخارج (Outcome) = المصاريف الخارجة [داخل المعادلة]</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-red"><td>المصاريف الخارجة [داخل المعادلة]</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
+    html += '<tr><td>المدفوعات المدينة غير المغطاة بمصروف [داخل المعادلة]</td><td>' + totalOutgoingStandalone.toFixed(2) + '</td></tr>';
+    html += '<tr class="budget-row-magenta"><td>الخارج (Outcome) = المصاريف + المدينة غير المغطاة</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-magenta"><td>المعادلة: صافي النقد = Income - Outcome</td><td>' + totalIncomePayments.toFixed(2) + ' - ' + totalOutOfPocket.toFixed(2) + ' = ' + netCash.toFixed(2) + '</td></tr>';
-    html += '<tr><td>المدفوعات المدينة (معلومة فقط - غير محسوبة في المعادلة)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
+    html += '<tr><td>إجمالي المدفوعات المدينة (للعرض)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
+    html += '<tr><td>المدفوعات المدينة المغطاة داخل المصاريف (غير مضافة مرة ثانية)</td><td>' + totalOutgoingCovered.toFixed(2) + '</td></tr>';
     html += '<tr><td>رواتب الموظفين (ضمن المصاريف للتوضيح)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr><td>دفعات غير مصنفة (معلومة فقط - غير محسوبة)</td><td>' + totalUncategorizedPayments.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد النهائي</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
@@ -3217,12 +3276,14 @@ function renderReportBudget() {
     }
     html += '</tbody></table></div></div>';
 
-    html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">الدفعات المدينة الخارجة (المحسوبة)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th></tr></thead><tbody>';
+    html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">الدفعات المدينة الخارجة (تفصيل + حالتها في المعادلة)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>الحالة في المعادلة</th><th>المبلغ</th></tr></thead><tbody>';
     if (!outgoingPaymentRows.length) {
-        html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد دفعات مدينة ضمن الفترة المحددة</td></tr>';
+        html += '<tr><td colspan="6" style="text-align:center;padding:1rem">لا توجد دفعات مدينة ضمن الفترة المحددة</td></tr>';
     } else {
         outgoingPaymentRows.forEach(function (p) {
-            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
+            var covered = isOutgoingPaymentCoveredByExpense(p, expenseRows);
+            var statusLabel = covered ? 'مغطاة داخل المصاريف (غير مضافة مرة ثانية)' : 'غير مغطاة (مضافة إلى Outcome)';
+            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(statusLabel) + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';
