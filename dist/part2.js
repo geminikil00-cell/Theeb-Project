@@ -24,6 +24,16 @@ function toBudgetMonthKey(value) {
     return ymd ? String(ymd).slice(0, 7) : '';
 }
 
+function getBudgetPaymentDate(payment) {
+    if (!payment || typeof payment !== 'object') return '';
+    return payment.date || payment.addDate || payment.created_at || payment.updated_at || '';
+}
+
+function getBudgetExpenseDate(expense) {
+    if (!expense || typeof expense !== 'object') return '';
+    return expense.date || expense.addDate || expense.created_at || expense.updated_at || '';
+}
+
 function isSalaryPaymentRecord(payment) {
     var txt = normalizeText((payment && payment.source || '') + ' ' + (payment && payment.payment_type || '') + ' ' + (payment && payment.desc || ''));
     return txt.indexOf(normalizeText('راتب')) !== -1;
@@ -60,7 +70,7 @@ function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
     (expenseRows || []).forEach(function (e) {
         if (!isSalaryExpenseRecord(e)) return;
         var person = extractSalaryPersonFromExpense(e);
-        var month = toBudgetMonthKey(e && (e.date || e.addDate));
+        var month = toBudgetMonthKey(getBudgetExpenseDate(e));
         var amount = Math.max(0, Number(e && e.amount || 0));
         if (!person || !month || amount <= 0) return;
         var key = person + '|' + month;
@@ -71,7 +81,7 @@ function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
     var standaloneAmount = 0;
 
     (outgoingPaymentRows || []).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+        return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     }).forEach(function (p) {
         var amount = Math.max(0, Number(p && p.amount || 0));
         if (amount <= 0) return;
@@ -83,7 +93,7 @@ function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
         }
 
         var person = extractSalaryPersonFromPayment(p);
-        var month = toBudgetMonthKey(p && p.date);
+        var month = toBudgetMonthKey(getBudgetPaymentDate(p));
         if (!person || !month) {
             standaloneRows.push(p);
             standaloneAmount += amount;
@@ -130,29 +140,29 @@ function computeBudgetMetrics(dateRange) {
     };
 
     var incomePaymentRows = DATA.payments.filter(function (p) {
-        if (!inDateRange(p.date)) return false;
+        if (!inDateRange(getBudgetPaymentDate(p))) return false;
         return normalizeText(p.moveType || '') === normalizeText('دائن');
     }).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+        return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     });
 
     var outgoingPaymentRows = DATA.payments.filter(function (p) {
-        if (!inDateRange(p.date)) return false;
+        if (!inDateRange(getBudgetPaymentDate(p))) return false;
         return normalizeText(p.moveType || '') === normalizeText('مدين');
     }).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+        return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     });
 
     var uncategorizedPaymentRows = DATA.payments.filter(function (p) {
-        if (!inDateRange(p.date)) return false;
+        if (!inDateRange(getBudgetPaymentDate(p))) return false;
         var moveType = normalizeText(p.moveType || '');
         return moveType !== normalizeText('دائن') && moveType !== normalizeText('مدين');
     }).slice().sort(function (a, b) {
-        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+        return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     });
 
     var expenseRows = DATA.expenses.filter(function (e) {
-        return inDateRange(e.date || e.addDate);
+        return inDateRange(getBudgetExpenseDate(e));
     }).slice().sort(function (a, b) {
         return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     });
@@ -923,7 +933,7 @@ function renderReportBudget() {
         html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد دفعات دائنة ضمن الفترة المحددة</td></tr>';
     } else {
         incomePaymentRows.forEach(function (p) {
-            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
+            html += '<tr><td>' + esc(getBudgetPaymentDate(p)) + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';
@@ -936,7 +946,7 @@ function renderReportBudget() {
             var covered = outgoingCoveredRows.indexOf(p) !== -1;
             var partial = outgoingPartialRows.indexOf(p) !== -1;
             var statusLabel = covered ? 'مغطاة داخل المصاريف (غير مضافة مرة ثانية)' : (partial ? 'مغطاة جزئياً (المتبقي فقط داخل Outcome)' : 'غير مغطاة (مضافة إلى Outcome)');
-            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(statusLabel) + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
+            html += '<tr><td>' + esc(getBudgetPaymentDate(p)) + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(statusLabel) + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';
@@ -946,7 +956,7 @@ function renderReportBudget() {
         html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد مصاريف ضمن الفترة المحددة</td></tr>';
     } else {
         expenseRows.forEach(function (e) {
-            var expDate = String(e.date || e.addDate || '').slice(0, 19);
+            var expDate = String(getBudgetExpenseDate(e) || '').slice(0, 19);
             var expName = esc(e.name || '');
             var expCategory = esc(e.category || e.expense_type || e.type || '—');
             var expStatus = esc(e.payment_status || e.status || (e.paid_at ? 'مدفوع' : 'غير مدفوع'));
@@ -959,7 +969,7 @@ function renderReportBudget() {
     if (uncategorizedPaymentRows.length) {
         html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">دفعات غير مصنفة (غير محسوبة في الميزانية)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>نوع الحركة</th><th>المبلغ</th></tr></thead><tbody>';
         uncategorizedPaymentRows.forEach(function (p) {
-            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(p.moveType || '—') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
+            html += '<tr><td>' + esc(getBudgetPaymentDate(p)) + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(p.moveType || '—') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
         });
         html += '</tbody></table></div></div>';
     }
