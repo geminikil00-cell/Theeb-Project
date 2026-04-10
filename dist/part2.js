@@ -19,6 +19,11 @@ function toBudgetDateKey(value) {
     return String(value || '').slice(0, 10);
 }
 
+function toBudgetMonthKey(value) {
+    var ymd = toBudgetDateKey(value);
+    return ymd ? String(ymd).slice(0, 7) : '';
+}
+
 function isSalaryPaymentRecord(payment) {
     var txt = normalizeText((payment && payment.source || '') + ' ' + (payment && payment.payment_type || '') + ' ' + (payment && payment.desc || ''));
     return txt.indexOf(normalizeText('راتب')) !== -1;
@@ -27,6 +32,71 @@ function isSalaryPaymentRecord(payment) {
 function isSalaryExpenseRecord(expense) {
     var txt = normalizeText((expense && expense.name || '') + ' ' + (expense && expense.category || '') + ' ' + (expense && expense.expense_type || expense && expense.type || ''));
     return txt.indexOf(normalizeText('راتب')) !== -1 || txt.indexOf(normalizeText('رواتب')) !== -1;
+}
+
+function extractSalaryPersonFromExpense(expense) {
+    if (!expense) return '';
+    var rawName = String(expense.name || '').trim();
+    var normalized = rawName.replace(/^\s*راتب\s*-\s*/i, '').trim();
+    return normalizeText(normalized || rawName);
+}
+
+function extractSalaryPersonFromPayment(payment) {
+    if (!payment) return '';
+    var byName = normalizeText(payment.name || '');
+    if (byName) return byName;
+    var desc = String(payment.desc || '');
+    var m = desc.match(/راتب\s*موظف\s*:\s*(.+)$/);
+    if (m && m[1]) return normalizeText(String(m[1]).trim());
+    return '';
+}
+
+function splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows) {
+    var coveredRows = [];
+    var standaloneRows = [];
+
+    var salaryExpensePool = (expenseRows || []).map(function (e, idx) {
+        return {
+            idx: idx,
+            expense: e,
+            isSalary: isSalaryExpenseRecord(e),
+            person: extractSalaryPersonFromExpense(e),
+            month: toBudgetMonthKey(e && (e.date || e.addDate)),
+            amount: Math.max(0, Number(e && e.amount || 0)),
+            used: false
+        };
+    });
+
+    (outgoingPaymentRows || []).forEach(function (p) {
+        if (!isSalaryPaymentRecord(p)) {
+            standaloneRows.push(p);
+            return;
+        }
+
+        var person = extractSalaryPersonFromPayment(p);
+        var month = toBudgetMonthKey(p && p.date);
+        var amount = Math.max(0, Number(p && p.amount || 0));
+
+        var match = salaryExpensePool.find(function (item) {
+            if (item.used || !item.isSalary) return false;
+            if (Math.abs(item.amount - amount) > 0.009) return false;
+            if (person && item.person && person !== item.person) return false;
+            if (month && item.month && month !== item.month) return false;
+            return true;
+        });
+
+        if (match) {
+            match.used = true;
+            coveredRows.push(p);
+        } else {
+            standaloneRows.push(p);
+        }
+    });
+
+    return {
+        coveredRows: coveredRows,
+        standaloneRows: standaloneRows
+    };
 }
 
 function isOutgoingPaymentCoveredByExpense(payment, expenseRows) {
@@ -61,8 +131,8 @@ function renderHome() {
     var outgoingPaymentRows = DATA.payments.filter(function (p) {
         return normalizeText(p.moveType || '') === normalizeText('مدين');
     });
-    var outgoingStandaloneTotal = outgoingPaymentRows.reduce(function (sum, p) {
-        if (isOutgoingPaymentCoveredByExpense(p, DATA.expenses || [])) return sum;
+    var homeCoverageSplit = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, DATA.expenses || []);
+    var outgoingStandaloneTotal = homeCoverageSplit.standaloneRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
     var totalOutcome = expensesTotal + outgoingStandaloneTotal;
@@ -776,12 +846,9 @@ function renderReportBudget() {
     var totalExpenses = expenseRows.reduce(function (sum, e) {
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
-    var outgoingCoveredRows = outgoingPaymentRows.filter(function (p) {
-        return isOutgoingPaymentCoveredByExpense(p, expenseRows);
-    });
-    var outgoingStandaloneRows = outgoingPaymentRows.filter(function (p) {
-        return !isOutgoingPaymentCoveredByExpense(p, expenseRows);
-    });
+    var reportCoverageSplit = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows);
+    var outgoingCoveredRows = reportCoverageSplit.coveredRows;
+    var outgoingStandaloneRows = reportCoverageSplit.standaloneRows;
     var totalOutgoingCovered = outgoingCoveredRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
@@ -822,7 +889,7 @@ function renderReportBudget() {
         html += '<tr><td colspan="6" style="text-align:center;padding:1rem">لا توجد دفعات مدينة ضمن الفترة المحددة</td></tr>';
     } else {
         outgoingPaymentRows.forEach(function (p) {
-            var covered = isOutgoingPaymentCoveredByExpense(p, expenseRows);
+            var covered = outgoingCoveredRows.indexOf(p) !== -1;
             var statusLabel = covered ? 'مغطاة داخل المصاريف (غير مضافة مرة ثانية)' : 'غير مغطاة (مضافة إلى Outcome)';
             html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(statusLabel) + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
         });
