@@ -238,10 +238,10 @@ function renderHome() {
     var totalSubscriptions = DATA.subscriptions.length;
     var totalSubscribers = DATA.subscribers.length;
     var totalEmployees = DATA.employees.length;
-    var budgetMetrics = computeBudgetMetrics(null);
-    var expensesTotal = budgetMetrics.totalExpenses;
-    var paymentsTotal = budgetMetrics.totalIncomePayments;
-    var totalOutcome = budgetMetrics.totalOutOfPocket;
+    var allTimeBudgetMetrics = computeBudgetMetrics(null);
+    var expensesTotal = allTimeBudgetMetrics.totalExpenses;
+    var lastMonthRange = parseDateRangeFilter(buildDateRangeFromPreset('lastmonth'));
+    var budgetMetrics = computeBudgetMetrics(lastMonthRange);
     var budget = budgetMetrics.netCash;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
@@ -885,8 +885,11 @@ function renderReportPayments() {
 
 function renderReportBudget() {
     var pageFilters = getPageFilters();
-    var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase() || 'all';
     var dateRangeFilter = String(pageFilters.dateRange || '').trim();
+    var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase();
+    if (!selectedPreset) {
+        selectedPreset = dateRangeFilter ? 'custom' : 'lastmonth';
+    }
     if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
         dateRangeFilter = buildDateRangeFromPreset(selectedPreset);
     }
@@ -923,7 +926,7 @@ function renderReportBudget() {
     html += '<tr class="budget-row-magenta"><td>المعادلة: صافي النقد = Income - Outcome</td><td>' + totalIncomePayments.toFixed(2) + ' - ' + totalOutOfPocket.toFixed(2) + ' = ' + netCash.toFixed(2) + '</td></tr>';
     html += '<tr><td>إجمالي المدفوعات المدينة (للعرض)</td><td>' + totalOutgoingPayments.toFixed(2) + '</td></tr>';
     html += '<tr><td>المدفوعات المدينة المغطاة داخل المصاريف (غير مستخدمة الآن)</td><td>' + totalOutgoingCovered.toFixed(2) + '</td></tr>';
-    html += '<tr><td>رواتب الموظفين (ضمن المصاريف للتوضيح)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
+    html += '<tr><td>رواتب الموظفين</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr><td>دفعات غير مصنفة (معلومة فقط - غير محسوبة)</td><td>' + totalUncategorizedPayments.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد النهائي</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
 

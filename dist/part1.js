@@ -583,6 +583,11 @@ function buildDateRangeFromPreset(preset, now) {
         from = new Date(ref.getFullYear(), ref.getMonth(), 1);
         return formatMdy(from) + ' - ' + formatMdy(to);
     }
+    if (key === 'lastmonth') {
+        from = new Date(ref.getFullYear(), ref.getMonth() - 1, 1);
+        to = new Date(ref.getFullYear(), ref.getMonth(), 0);
+        return formatMdy(from) + ' - ' + formatMdy(to);
+    }
     if (key === 'year') {
         from = new Date(ref.getFullYear(), 0, 1);
         return formatMdy(from) + ' - ' + formatMdy(to);
@@ -600,6 +605,7 @@ function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValu
     html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
     html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
     html += '<option value="month"' + (pVal === 'month' ? ' selected' : '') + '>هذا الشهر</option>';
+    html += '<option value="lastmonth"' + (pVal === 'lastmonth' ? ' selected' : '') + '>الشهر الماضي</option>';
     html += '<option value="year"' + (pVal === 'year' ? ' selected' : '') + '>هذه السنة</option>';
     html += '</select>';
     html += '</div>';
