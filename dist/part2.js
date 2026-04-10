@@ -687,16 +687,33 @@ function renderReportBudget() {
         return t >= dateRange.from.getTime() && t <= dateRange.to.getTime();
     };
 
-    var totalIncomePayments = DATA.payments.reduce(function (sum, p) {
-        if (!inDateRange(p.date)) return sum;
+    var incomePaymentRows = DATA.payments.filter(function (p) {
+        if (!inDateRange(p.date)) return false;
+        return normalizeText(p.moveType || '') === normalizeText('دائن');
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+    });
+    var outgoingPaymentRows = DATA.payments.filter(function (p) {
+        if (!inDateRange(p.date)) return false;
+        return normalizeText(p.moveType || '') === normalizeText('مدين');
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+    });
+    var uncategorizedPaymentRows = DATA.payments.filter(function (p) {
+        if (!inDateRange(p.date)) return false;
         var moveType = normalizeText(p.moveType || '');
-        if (moveType && moveType !== normalizeText('دائن')) return sum;
+        return moveType !== normalizeText('دائن') && moveType !== normalizeText('مدين');
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'created_at', 'updated_at']);
+    });
+
+    var totalIncomePayments = incomePaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
-    var totalOutgoingPayments = DATA.payments.reduce(function (sum, p) {
-        if (!inDateRange(p.date)) return sum;
-        var moveType = normalizeText(p.moveType || '');
-        if (moveType === normalizeText('دائن')) return sum;
+    var totalOutgoingPayments = outgoingPaymentRows.reduce(function (sum, p) {
+        return sum + Math.max(0, Number(p.amount || 0));
+    }, 0);
+    var totalUncategorizedPayments = uncategorizedPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
     var totalSalaries = DATA.expenses.reduce(function (sum, e) {
@@ -711,8 +728,12 @@ function renderReportBudget() {
         if (!isSalaryExpense) return sum;
         return sum + Number(e.amount || 0);
     }, 0);
-    var totalExpenses = DATA.expenses.reduce(function (sum, e) {
-        if (!inDateRange(e.date || e.addDate)) return sum;
+    var expenseRows = DATA.expenses.filter(function (e) {
+        return inDateRange(e.date || e.addDate);
+    }).slice().sort(function (a, b) {
+        return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
+    });
+    var totalExpenses = expenseRows.reduce(function (sum, e) {
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
     var totalOutOfPocket = totalOutgoingPayments + totalExpenses;
@@ -727,7 +748,51 @@ function renderReportBudget() {
     html += '<tr class="budget-row-red"><td>المصاريف الخارجة</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-orange"><td>رواتب الموظفين (ضمن المصاريف)</td><td>' + totalSalaries.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-magenta"><td>إجمالي الخارج من الجيب (Outcome)</td><td>' + totalOutOfPocket.toFixed(2) + '</td></tr>';
+    html += '<tr><td>دفعات غير مصنفة (غير محسوبة)</td><td>' + totalUncategorizedPayments.toFixed(2) + '</td></tr>';
     html += '<tr><td>صافي النقد</td><td>' + netCash.toFixed(2) + '</td></tr></tbody></table></div></div>';
+
+    html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">الدفعات الدائنة الداخلة (المحسوبة)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th></tr></thead><tbody>';
+    if (!incomePaymentRows.length) {
+        html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد دفعات دائنة ضمن الفترة المحددة</td></tr>';
+    } else {
+        incomePaymentRows.forEach(function (p) {
+            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div></div>';
+
+    html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">الدفعات المدينة الخارجة (المحسوبة)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th></tr></thead><tbody>';
+    if (!outgoingPaymentRows.length) {
+        html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد دفعات مدينة ضمن الفترة المحددة</td></tr>';
+    } else {
+        outgoingPaymentRows.forEach(function (p) {
+            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div></div>';
+
+    html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">المصاريف الخارجة (المحسوبة)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>اسم المصروف</th><th>التصنيف</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>';
+    if (!expenseRows.length) {
+        html += '<tr><td colspan="5" style="text-align:center;padding:1rem">لا توجد مصاريف ضمن الفترة المحددة</td></tr>';
+    } else {
+        expenseRows.forEach(function (e) {
+            var expDate = String(e.date || e.addDate || '').slice(0, 19);
+            var expName = esc(e.name || '');
+            var expCategory = esc(e.category || e.expense_type || e.type || '—');
+            var expStatus = esc(e.payment_status || e.status || (e.paid_at ? 'مدفوع' : 'غير مدفوع'));
+            var expAmount = Number(e.amount || 0).toFixed(2);
+            html += '<tr><td>' + esc(expDate) + '</td><td>' + expName + '</td><td>' + expCategory + '</td><td>' + expStatus + '</td><td>' + expAmount + '</td></tr>';
+        });
+    }
+    html += '</tbody></table></div></div>';
+
+    if (uncategorizedPaymentRows.length) {
+        html += '<div class="table-container" style="margin-top:1rem"><div class="table-title">دفعات غير مصنفة (غير محسوبة في الميزانية)</div><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>نوع الحركة</th><th>المبلغ</th></tr></thead><tbody>';
+        uncategorizedPaymentRows.forEach(function (p) {
+            html += '<tr><td>' + esc(p.date || '') + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.source || '') + '</td><td>' + esc(p.desc || '') + '</td><td>' + esc(p.moveType || '—') + '</td><td>' + Number(p.amount || 0).toFixed(2) + '</td></tr>';
+        });
+        html += '</tbody></table></div></div>';
+    }
     return html;
 }
 
