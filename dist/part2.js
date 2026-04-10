@@ -240,8 +240,8 @@ function renderHome() {
     var totalEmployees = DATA.employees.length;
     var allTimeBudgetMetrics = computeBudgetMetrics(null);
     var expensesTotal = allTimeBudgetMetrics.totalExpenses;
-    var lastMonthRange = parseDateRangeFilter(buildDateRangeFromPreset('lastmonth'));
-    var budgetMetrics = computeBudgetMetrics(lastMonthRange);
+    var currentMonthRange = parseDateRangeFilter(buildDateRangeFromPreset('month'));
+    var budgetMetrics = computeBudgetMetrics(currentMonthRange);
     var budget = budgetMetrics.netCash;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;

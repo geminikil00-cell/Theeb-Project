@@ -600,7 +600,7 @@ function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValu
     var pKey = String(presetKey || (rangeKey + 'Preset'));
     var pVal = String(presetValue || 'custom');
     var html = '<div class="date-filter-wrap">';
-    html += '<select class="filter-select" data-filter="' + esc(pKey) + '" onchange="handleFilter()">';
+    html += '<select class="filter-select" data-filter="' + esc(pKey) + '">';
     html += '<option value="all"' + (pVal === 'all' || !pVal || pVal === 'custom' ? ' selected' : '') + '>كل الفترات</option>';
     html += '<option value="today"' + (pVal === 'today' ? ' selected' : '') + '>اليوم</option>';
     html += '<option value="week"' + (pVal === 'week' ? ' selected' : '') + '>آخر 7 أيام</option>';
@@ -3356,7 +3356,7 @@ function renderReportBudget() {
     if (!selectedPreset) {
         selectedPreset = dateRangeFilter ? 'custom' : 'month';
     }
-    if (!budgetFilterTouched) {
+    if (!budgetFilterTouched && !dateRangeFilter && (selectedPreset === 'all' || selectedPreset === 'custom')) {
         selectedPreset = 'month';
     }
     if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
