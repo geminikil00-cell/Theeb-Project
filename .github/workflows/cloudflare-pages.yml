@@ -16,9 +16,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build
+        run: node build.js
+
       - name: Remove sensitive files from dist
         run: |
-          rm -f dist/.env
+          find dist -name ".env" -delete
           if find dist -name ".env" | grep -q .; then
             echo "ERROR: .env files still present in dist/" >&2
             exit 1
