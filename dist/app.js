@@ -4943,30 +4943,44 @@ function handleActionClick(btn) {
 }
 
 // ============= INIT =============
-document.addEventListener('DOMContentLoaded', function () {
+function initAppUI() {
     // Date
-    document.getElementById('today').textContent = new Date().toLocaleDateString('ar-EG');
+    var todayEl = document.getElementById('today');
+    if (todayEl) todayEl.textContent = new Date().toLocaleDateString('ar-EG');
 
     // Sidebar toggle
-    document.getElementById('toggleSidebar').addEventListener('click', function () {
-        document.getElementById('sidebar').classList.toggle('open');
-        document.getElementById('sidebarOverlay').classList.toggle('show');
-    });
-    document.getElementById('sidebarOverlay').addEventListener('click', function () {
-        document.getElementById('sidebar').classList.remove('open');
-        document.getElementById('sidebarOverlay').classList.remove('show');
-    });
+    var toggleSidebar = document.getElementById('toggleSidebar');
+    if (toggleSidebar) {
+        toggleSidebar.addEventListener('click', function () {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('sidebarOverlay').classList.toggle('show');
+        });
+    }
+    var sidebarOverlay = document.getElementById('sidebarOverlay');
+    if (sidebarOverlay) {
+        sidebarOverlay.addEventListener('click', function () {
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('sidebarOverlay').classList.remove('show');
+        });
+    }
 
     // Sidebar nav
-    document.getElementById('sidebarNav').addEventListener('click', function (e) {
-        var btn = e.target.closest('.nav-item'); if (!btn) return;
-        var tid = btn.dataset.toggle; if (tid) { var sm = document.getElementById(tid); if (sm) { sm.classList.toggle('open'); btn.classList.toggle('open') } return; }
-        var page = btn.dataset.page; if (page) navigate(page);
-    });
+    var sidebarNav = document.getElementById('sidebarNav');
+    if (sidebarNav) {
+        sidebarNav.addEventListener('click', function (e) {
+            var btn = e.target.closest('.nav-item'); if (!btn) return;
+            var tid = btn.dataset.toggle; if (tid) { var sm = document.getElementById(tid); if (sm) { sm.classList.toggle('open'); btn.classList.toggle('open') } return; }
+            var page = btn.dataset.page; if (page) navigate(page);
+        });
+    }
 
     // Topbar buttons
-    document.getElementById('addSubscriberBtn').addEventListener('click', openAddSubscriberModal);
-    document.getElementById('renewBtn').addEventListener('click', openRenewModal);
+    var addSubBtn = document.getElementById('addSubscriberBtn');
+    if (addSubBtn) addSubBtn.addEventListener('click', openAddSubscriberModal);
+    
+    var renewBtn = document.getElementById('renewBtn');
+    if (renewBtn) renewBtn.addEventListener('click', openRenewModal);
+    
     var topbar = document.querySelector('.topbar');
     var topbarToolsToggle = document.getElementById('topbarToolsToggle');
     if (topbar && topbarToolsToggle) {
@@ -5002,14 +5016,23 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // Action button delegation (delete, edit, info, etc.)
-    document.getElementById('pageContent').addEventListener('click', function (e) {
-        var btn = e.target.closest('.action-btn-sm');
-        if (btn && btn.dataset.action) { handleActionClick(btn); return; }
-        var pageBtn = e.target.closest('.page-btn');
-        if (pageBtn) { handlePaginationClick(pageBtn); }
-    });
+    var pageContent = document.getElementById('pageContent');
+    if (pageContent) {
+        pageContent.addEventListener('click', function (e) {
+            var btn = e.target.closest('.action-btn-sm');
+            if (btn && btn.dataset.action) { handleActionClick(btn); return; }
+            var pageBtn = e.target.closest('.page-btn');
+            if (pageBtn) { handlePaginationClick(pageBtn); }
+        });
+    }
 
     initAuthFlow();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAppUI);
+} else {
+    initAppUI();
+}
 
 
