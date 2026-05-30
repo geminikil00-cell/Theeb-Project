@@ -1066,13 +1066,13 @@ function applySubscriberStateFromSubscriptions() {
 }
 
 var SUPERUSER_EMAIL = 'superuser@stepfitness.com';
-var SUPERUSER_PASSWORD = '00pp00pp';
 
 function getBuiltInSuperuser() {
+    // This is now just a helper for structure, not for hardcoded login bypass
     return {
         success: true,
         user: {
-            id: 'builtin-superuser',
+            id: 'superuser-placeholder',
             name: 'Superuser',
             email: SUPERUSER_EMAIL,
             role: 'superuser',
@@ -2099,10 +2099,6 @@ var API = {
 
         if (!normalizedEmail || !pass) {
             return Promise.reject(new Error('يرجى إدخال البريد الإلكتروني وكلمة المرور.'));
-        }
-
-        if (normalizedEmail === SUPERUSER_EMAIL && pass === SUPERUSER_PASSWORD) {
-            return Promise.resolve(getBuiltInSuperuser());
         }
 
         return API.ensureSuperuser().then(function () {
