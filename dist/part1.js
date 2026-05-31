@@ -293,7 +293,7 @@ function isCurrentUserSuperuser() {
 function actionBtns(types, dataAttrs) {
     var extra = dataAttrs ? ' ' + dataAttrs : '';
     var html = '<div class="action-btns">';
-    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'] };
+    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'], 'whatsapp': ['btn-whatsapp', '💬', 'واتساب'] };
     types.forEach(function (t) { var m = map[t] || ['btn-info', '?', t]; html += '<button class="action-btn-sm ' + m[0] + '" data-action="' + t + '"' + extra + ' title="' + m[2] + '">' + m[1] + '</button>'; });
     return html + '</div>';
 }
@@ -523,7 +523,7 @@ function buildRoleOptionsHtml(selectedRole) {
 }
 
 function isSubscriptionCloseToRenew(subscriber) {
-    if (!subscriber || String(subscriber.status || '') !== 'فعال') return false;
+    if (!subscriber) return false;
     var latest = getSubscriberLastSubscription(subscriber.id || subscriber.name);
     if (!latest) return false;
     var toDate = parseDateSafe(latest.to_date || latest.to || latest.subscription_to);

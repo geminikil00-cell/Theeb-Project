@@ -977,6 +977,17 @@ tbody tr.row-tinted {
   line-height: 1;
 }
 
+.btn-whatsapp {
+  background: #25D366 !important;
+  color: white !important;
+  border-color: #25D366 !important;
+}
+
+.notification-trigger:hover {
+  transform: scale(1.1);
+  opacity: 0.8;
+}
+
 .btn-delete {
   color: #EF4444;
 }

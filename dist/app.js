@@ -293,7 +293,7 @@ function isCurrentUserSuperuser() {
 function actionBtns(types, dataAttrs) {
     var extra = dataAttrs ? ' ' + dataAttrs : '';
     var html = '<div class="action-btns">';
-    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'] };
+    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'], 'whatsapp': ['btn-whatsapp', '💬', 'واتساب'] };
     types.forEach(function (t) { var m = map[t] || ['btn-info', '?', t]; html += '<button class="action-btn-sm ' + m[0] + '" data-action="' + t + '"' + extra + ' title="' + m[2] + '">' + m[1] + '</button>'; });
     return html + '</div>';
 }
@@ -523,7 +523,7 @@ function buildRoleOptionsHtml(selectedRole) {
 }
 
 function isSubscriptionCloseToRenew(subscriber) {
-    if (!subscriber || String(subscriber.status || '') !== 'فعال') return false;
+    if (!subscriber) return false;
     var latest = getSubscriberLastSubscription(subscriber.id || subscriber.name);
     if (!latest) return false;
     var toDate = parseDateSafe(latest.to_date || latest.to || latest.subscription_to);
@@ -2900,10 +2900,13 @@ function renderSubscribersList() {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var sid = esc(r.id);
         var actions = ['delete', 'info', 'edit'];
-        if (String(r.status || '') !== 'فعال') {
+        var isExpired = String(r.status || '') !== 'فعال';
+        var isNearExpiry = isSubscriptionCloseToRenew(r);
+        if (isExpired || isNearExpiry) {
             actions.unshift('renew');
-        } else if (isSubscriptionCloseToRenew(r)) {
-            actions.unshift('renew');
+            if (r.phone && String(r.phone).trim().length >= 5) {
+                actions.push('whatsapp');
+            }
         }
         var subsCount = getSubscriberSubscriptionCount(r.id);
         html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td><a class="subscriptions-link" href="#" onclick="event.preventDefault();openSubscriberSubscriptionsPage(\'' + sid + '\')">' + subsCount + '</a></td><td>' + actionBtns(actions, 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';
@@ -3903,6 +3906,7 @@ function renderSettings() {
 
     // System
     html += '<div class="settings-section"><div class="settings-section-title">⚙ إعدادات النظام</div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">قالب رسالة واتساب</div><div class="settings-row-desc">الرسالة التلقائية عند إرسال تنبيه انتهاء الاشتراك ({name} سيعوض باسم المشترك)</div></div><div class="settings-row-value"><textarea class="settings-input" style="min-height:80px;padding:0.5rem" id="set_whatsappTemplate" onchange="state.settings.whatsappTemplate=this.value;API.updateSetting(\'whatsappTemplate\',this.value).then(function(){showToast(\'تم حفظ القالب\',\'success\')}).catch(handleApiError)">' + esc(settings.whatsappTemplate || 'عزيزي {name}، نود تذكيرك بأن اشتراكك في النادي قد انتهى أو قارب على الانتهاء. يرجى مراجعة الإدارة للتجديد.') + '</textarea></div></div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="state.settings.smsEnabled=this.checked;API.updateSetting(\'smsEnabled\',this.checked).then(function(){showToast(\'تم التحديث\',\'success\')}).catch(handleApiError)" /><span class="toggle-slider"></span></label></div></div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="state.settings.autoLogout=this.value;API.updateSetting(\'autoLogout\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
     html += '</div>';
@@ -4086,6 +4090,54 @@ function updateCurrentUserLabel() {
     }
     var name = String(state.currentUser.name || state.currentUser.email || '—').trim();
     el.textContent = name;
+    
+    // Also update notification system here if needed
+    updateExpiryNotificationBadge();
+}
+
+function updateExpiryNotificationBadge() {
+    var expiredOrNear = DATA.subscribers.filter(function(s) {
+        return String(s.status || '') !== 'فعال' || isSubscriptionCloseToRenew(s);
+    });
+    
+    var trigger = document.getElementById('expiryNotifications');
+    var countEl = document.getElementById('expiryCount');
+    
+    if (trigger && countEl) {
+        if (expiredOrNear.length > 0) {
+            trigger.style.display = 'inline-block';
+            countEl.textContent = expiredOrNear.length;
+        } else {
+            trigger.style.display = 'none';
+        }
+    }
+}
+
+function showExpiryNotificationModal() {
+    var expiredOrNear = DATA.subscribers.filter(function(s) {
+        return String(s.status || '') !== 'فعال' || isSubscriptionCloseToRenew(s);
+    });
+    
+    var body = '<div class="notification-list" style="max-height:400px;overflow-y:auto">';
+    if (expiredOrNear.length === 0) {
+        body += '<p style="text-align:center;color:#999;padding:1rem">لا توجد اشتراكات منتهية حالياً</p>';
+    } else {
+        expiredOrNear.forEach(function(s) {
+            var statusLabel = String(s.status || '') !== 'فعال' ? '<span style="color:#ef4444">(منتهي)</span>' : '<span style="color:#f59e0b">(قارب على الانتهاء)</span>';
+            body += '<div style="padding:0.8rem;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center">';
+            body += '<div><strong>' + esc(s.name) + '</strong> ' + statusLabel + '<div style="font-size:0.8rem;color:#666">' + esc(s.phone || 'بدون هاتف') + '</div></div>';
+            body += '<div style="display:flex;gap:0.5rem">';
+            body += '<button class="action-btn-sm btn-info" onclick="closeModal();showSubscriberInfo(\'' + esc(s.id) + '\')">ℹ</button>';
+            if (s.phone) {
+                body += '<button class="action-btn-sm btn-whatsapp" onclick="handleActionClick({dataset:{action:\'whatsapp\',type:\'subscriber\',id:\'' + esc(s.id) + '\'}})">💬</button>';
+            }
+            body += '<button class="action-btn-sm btn-info" onclick="closeModal();openRenewModal({subId:\'' + esc(s.id) + '\'})">🔄</button>';
+            body += '</div></div>';
+        });
+    }
+    body += '</div>';
+    
+    openModal('تنبيهات انتهاء الاشتراك', body, '<button class="btn-cancel" onclick="closeModal()">إغلاق</button>');
 }
 
 function getAddedByLabel(record) {
@@ -4934,6 +4986,24 @@ function handleActionClick(btn) {
             showToast('خيار التجديد غير متاح لهذا العنصر', 'warning');
         }
     }
+    else if (action === 'whatsapp') {
+        if (type === 'subscriber') {
+            var sub = DATA.subscribers.find(function (s) { return String(s.id) === String(id); });
+            if (!sub || !sub.phone) {
+                showToast('المشترك ليس لديه رقم هاتف مسجل', 'error');
+                return;
+            }
+            var template = state.settings.whatsappTemplate || 'عزيزي {name}، نود تذكيرك بأن اشتراكك في النادي قد انتهى أو قارب على الانتهاء. يرجى مراجعة الإدارة للتجديد.';
+            var msg = template.replace(/{name}/g, sub.name || '');
+            var phone = String(sub.phone).replace(/\s+/g, '').replace(/^\+/, '');
+            // Simple check to ensure we have a numeric phone number
+            if (!/^\d+$/.test(phone)) {
+                showToast('رقم الهاتف غير صالح للإرسال', 'error');
+                return;
+            }
+            window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+        }
+    }
     else if (action === 'print') {
         window.print();
     }
@@ -5024,6 +5094,19 @@ function initAppUI() {
             var pageBtn = e.target.closest('.page-btn');
             if (pageBtn) { handlePaginationClick(pageBtn); }
         });
+    }
+
+    // Topbar right container (where welcome text is)
+    var topbarRight = document.querySelector('.topbar-right');
+    if (topbarRight && !document.getElementById('expiryNotifications')) {
+        var notificationTrigger = document.createElement('div');
+        notificationTrigger.id = 'expiryNotifications';
+        notificationTrigger.className = 'notification-trigger';
+        notificationTrigger.onclick = showExpiryNotificationModal;
+        notificationTrigger.style.cssText = 'cursor:pointer;margin-right:1rem;position:relative;font-size:1.2rem;display:none';
+        notificationTrigger.title = 'تنبيهات انتهاء الاشتراك';
+        notificationTrigger.innerHTML = '🔔<span id="expiryCount" style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:white;font-size:0.7rem;padding:2px 5px;border-radius:50%;font-weight:bold">0</span>';
+        topbarRight.appendChild(notificationTrigger);
     }
 
     initAuthFlow();
