@@ -49,18 +49,19 @@
                 }
 
                 if (!window.API || typeof window.API.login !== 'function') {
-                    showToast('تعذر تهيئة تسجيل الدخول. أعد تحميل الصفحة.', 'error');
+                    showToast('جاري تهيئة النظام، يرجى الانتظار ثانية والمحاولة مرة أخرى...', 'warning');
+                    // Try to re-check after a short delay
                     return;
                 }
 
                 if (submitBtn) {
                     submitBtn.disabled = true;
-                    submitBtn.textContent = '...جاري الدخول';
+                    submitBtn.textContent = '...جاري التحقق';
                 }
 
                 Promise.resolve(window.API.login(email, password))
                     .then(function (res) {
-                        if (!res || !res.user) throw new Error('تعذر تسجيل الدخول');
+                        if (!res || !res.user) throw new Error('بيانات المستخدم غير موجودة');
                         localStorage.setItem(SESSION_USER_KEY, JSON.stringify(res.user));
                         
                         if (submitBtn) submitBtn.textContent = 'تم الدخول، جاري التحميل...';
@@ -68,7 +69,10 @@
                         loadAppJs();
                     })
                     .catch(function (err) {
-                        showToast(err.message || 'خطأ في تسجيل الدخول', 'error');
+                        var msg = err && err.message ? err.message : 'خطأ غير معروف في الاتصال';
+                        if (msg.indexOf('Failed to fetch') !== -1) msg = 'فشل الاتصال بقاعدة البيانات. تحقق من الإنترنت.';
+                        showToast(msg, 'error');
+                        console.error('Login error:', err);
                     })
                     .finally(function () {
                         if (submitBtn) {
