@@ -1,3 +1,36 @@
+// ============= SAFE GLOBAL FALLBACKS FOR STANDALONE SCOPE =============
+var DATA = typeof DATA !== 'undefined' ? DATA : {
+    memberships: [],
+    visits: [],
+    subscribers: [],
+    checkins: [],
+    debts: [],
+    expenses: [],
+    membershipTypes: [],
+    employees: [],
+    subscriptions: [],
+    users: [],
+    definitions: [],
+    payments: [],
+    roles: []
+};
+
+var state = typeof state !== 'undefined' ? state : {
+    currentPage: 'home',
+    charts: [],
+    currentFilters: {},
+    currentUser: null,
+    settings: {
+        nightMode: false,
+        gymName: '',
+        gymPhone: '',
+        gymAddress: '',
+        language: 'ar',
+        smsEnabled: true,
+        autoLogout: '30'
+    }
+};
+
 // ============= API SERVICE LAYER (Supabase Only) =============
 
 var FALLBACK_ENV = {
