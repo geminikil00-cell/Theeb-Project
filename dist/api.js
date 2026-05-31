@@ -1977,28 +1977,18 @@ var API = {
             var found = users.find(function (u) { return normalizeUserEmail(u.email) === email; });
 
             if (!found) {
-                var rec = {
-                    name: 'Superuser',
-                    email: email,
-                    password: SUPERUSER_PASSWORD,
-                    role: 'superuser',
-                    status: 'active',
-                    createdAt: new Date().toISOString(),
-                    lastLogin: ''
-                };
-
-                return supabaseRequest('POST', SUPABASE.tables.users, '', rec, { returnRows: true })
-                    .then(function () {
-                        return API.getUsers();
-                    });
+                // If not found, we can't create it with a hardcoded password anymore.
+                // But it should have been created by the DB setup script.
+                console.warn('Superuser account not found in database.');
+                return users;
             }
 
-            if (found.role !== 'superuser' || found.status !== 'active' || found.password !== SUPERUSER_PASSWORD) {
+            if (found.role !== 'superuser' || found.status !== 'active') {
                 return supabaseRequest(
                     'PATCH',
                     SUPABASE.tables.users,
                     '&id=eq.' + encodeURIComponent(found.id),
-                    { role: 'superuser', status: 'active', password: SUPERUSER_PASSWORD },
+                    { role: 'superuser', status: 'active' },
                     { returnRows: false }
                 ).then(function () {
                     return API.getUsers();
