@@ -188,18 +188,9 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script>
-    (function() {
-      var v = Date.now();
-      var scripts = ['env.js', 'api.js', 'boot.js'];
-      scripts.forEach(function(s) {
-        var sc = document.createElement('script');
-        sc.src = s + '?v=' + v;
-        sc.async = false;
-        document.body.appendChild(sc);
-      });
-    })();
-  </script>
+  <script src="env.js?v=20260410232502"></script>
+  <script src="api.js?v=20260410232502"></script>
+  <script src="boot.js?v=20260410232502"></script>
 </body>
 
 </html>

@@ -98,7 +98,7 @@
         document.body.appendChild(script);
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+    function initBoot() {
         var saved = getStoredSessionUser();
         if (saved && saved.email) {
             // Optimistically load app.js, it will re-validate the session
@@ -106,5 +106,11 @@
         } else {
             showLoginScreen();
         }
-    });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initBoot);
+    } else {
+        initBoot();
+    }
 })();
