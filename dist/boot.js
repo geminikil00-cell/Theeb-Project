@@ -1,5 +1,5 @@
 (function() {
-    var SESSION_USER_KEY = 'theeb_user_session';
+    var SESSION_USER_KEY = 'theeb_current_user_v1';
     
     function getStoredSessionUser() {
         try {
