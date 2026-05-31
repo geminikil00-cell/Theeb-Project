@@ -41,7 +41,7 @@
                 var submitBtn = document.getElementById('loginSubmitBtn');
 
                 var email = emailInput ? String(emailInput.value || '').trim() : '';
-                var password = passwordInput ? String(passwordInput.value || '') : '';
+                var password = passwordInput ? String(passwordInput.value || '').trim() : '';
 
                 if (!email || !password) {
                     showToast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'error');

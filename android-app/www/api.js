@@ -281,6 +281,11 @@ function nativeSupabaseRequest(method, table, query, body, options) {
     var opts = options || {};
     var select = opts.select || '*';
     var url = SUPABASE.url + '/rest/v1/' + table + '?select=' + encodeURIComponent(select) + (query || '');
+    
+    // Add cache busting for GET requests to prevent mobile browser caching
+    if (method === 'GET') {
+        url += (url.indexOf('?') !== -1 ? '&' : '?') + '_ts=' + Date.now();
+    }
 
     var headers = {
         apikey: SUPABASE.anonKey,
@@ -297,6 +302,7 @@ function nativeSupabaseRequest(method, table, query, body, options) {
     return fetchWithTimeout(url, {
         method: method,
         headers: headers,
+        cache: 'no-store',
         body: body ? JSON.stringify(body) : undefined
     }, 15000).then(function (r) {
         if (!r.ok) {
@@ -2085,7 +2091,7 @@ var API = {
     },
     login: function (email, password) {
         var normalizedEmail = normalizeUserEmail(email);
-        var pass = String(password || '');
+        var pass = String(password || '').trim();
 
         if (!normalizedEmail || !pass) {
             return Promise.reject(new Error('يرجى إدخال البريد الإلكتروني وكلمة المرور.'));

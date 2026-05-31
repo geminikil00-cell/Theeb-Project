@@ -20,5 +20,8 @@
   "bugs": {
     "url": "https://github.com/geminikil00-cell/Theeb-Project/issues"
   },
-  "homepage": "https://github.com/geminikil00-cell/Theeb-Project#readme"
+  "homepage": "https://github.com/geminikil00-cell/Theeb-Project#readme",
+  "dependencies": {
+    "pg": "^8.21.0"
+  }
 }
