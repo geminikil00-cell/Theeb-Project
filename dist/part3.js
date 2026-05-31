@@ -306,13 +306,16 @@ function showLoginScreen() {
 }
 
 function showAppAfterLogin() {
-    var root = authRootEl();
     var layout = layoutEl();
-    if (!root || !layout) return;
+    if (layout) {
+        layout.style.display = 'flex';
+    }
 
-    root.style.display = 'none';
-    root.innerHTML = '';
-    layout.style.display = 'flex';
+    var root = authRootEl();
+    if (root) {
+        root.style.display = 'none';
+        root.innerHTML = '';
+    }
 
     Promise.all([
         API.getSettings().then(function (settings) {
