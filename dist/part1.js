@@ -1005,7 +1005,16 @@ function openModal(title, bodyHtml, footerHtml) {
     var c = document.getElementById('modalContainer');
     c.innerHTML = '<div class="modal-overlay" id="modalOverlay"><div class="modal-box"><div class="modal-header"><h3>' + title + '</h3><button class="modal-close" id="modalCloseBtn">&times;</button></div><div class="modal-body">' + bodyHtml + '</div>' + (footerHtml ? '<div class="modal-footer">' + footerHtml + '</div>' : '') + '</div></div>';
     document.getElementById('modalCloseBtn').onclick = closeModal;
-    document.getElementById('modalOverlay').addEventListener('click', function (e) { if (e.target === this) closeModal() });
+    var overlay = document.getElementById('modalOverlay');
+    var isMouseDownOnOverlay = false;
+    overlay.addEventListener('mousedown', function (e) {
+        isMouseDownOnOverlay = (e.target === this);
+    });
+    overlay.addEventListener('mouseup', function (e) {
+        if (e.target === this && isMouseDownOnOverlay) {
+            closeModal();
+        }
+    });
 }
 function closeModal() { document.getElementById('modalContainer').innerHTML = ''; }
 

@@ -1,6 +1,6 @@
 const { Client } = require('pg');
 
-const connectionString = 'postgresql://postgres:Mkilani3112000@db.qedkrrsjuwmhbvqdlrgb.supabase.co:5432/postgres';
+const connectionString = 'postgresql://postgres:Mkilani3112000!@db.qedkrrsjuwmhbvqdlrgb.supabase.co:5432/postgres';
 
 async function run() {
   const client = new Client({ connectionString });
