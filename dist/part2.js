@@ -544,7 +544,12 @@ function renderAccountingOverview() {
 
 function renderMemberships() {
     var html = '<h2 class="page-title">العضويات</h2><div class="filter-container"><div class="simple-search"><input type="text" placeholder="إبحث عن ..." /><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
-    html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddMembershipModal()">إضافة عضوية جديدة</button></div>';
+    
+    var isIsolated = state.currentUser && state.currentUser.role === 'isolated_manager';
+    if (!isIsolated) {
+        html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddMembershipModal()">إضافة عضوية جديدة</button></div>';
+    }
+    
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>النوع</th><th>الأيام الإضافية</th><th>السعر الأساسي</th><th>الخصم</th><th>السعر بعد الخصم</th><th>عدد الأشهر</th><th>نظام الزيارات</th><th>إظهار للمشتركين</th><th>من تاريخ</th><th>إلى تاريخ</th><th>أضيف بواسطة (الاسم)</th><th>أضيف بواسطة (البريد)</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
     var membershipRows = DATA.membershipTypes.slice().sort(function (a, b) {
         return newestFirstComparator(a, b, ['addDate', 'created_at', 'updated_at', 'from', 'from_date']);
@@ -563,7 +568,10 @@ function renderMemberships() {
         var fromDate = String(r.from || r.from_date || '').slice(0, 10) || '—';
         var toDate = String(r.to || r.to_date || '').slice(0, 10) || '—';
         var creatorMeta = getRecordCreatorMeta(r);
-        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + extraDays + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(fromDate) + '</td><td>' + esc(toDate) + '</td><td>' + esc(creatorMeta.username) + '</td><td>' + esc(creatorMeta.email) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(['delete', 'info', 'edit'], 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
+        
+        var actBtns = isIsolated ? ['info'] : ['delete', 'info', 'edit'];
+        
+        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + extraDays + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + Number(r.months || 1) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(fromDate) + '</td><td>' + esc(toDate) + '</td><td>' + esc(creatorMeta.username) + '</td><td>' + esc(creatorMeta.email) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(actBtns, 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, membershipRows.length, 10) + '</div>';
     return html;

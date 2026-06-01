@@ -219,6 +219,17 @@ function inferLegacyRolePermissions(roleName) {
     if (role === 'موظف' || role === 'staff') {
         return ['home.view', 'home.search_subscriber', 'overview.employees', 'subscribers.view', 'checkins.view', 'checkins.add', 'reports.payments_overview'];
     }
+    if (role === 'isolated_manager') {
+        return [
+            'home.view', 'home.search_subscriber',
+            'subscribers.view', 'subscribers.add', 'subscribers.edit', 'subscribers.delete',
+            'checkins.view', 'checkins.add',
+            'reports.payments_overview',
+            'expenses.view', 'expenses.add', 'expenses.edit', 'expenses.delete',
+            'debts.view', 'debts.add', 'debts.edit', 'debts.delete',
+            'memberships.view'
+        ];
+    }
     return [];
 }
 
@@ -2418,7 +2429,7 @@ function openAddUserModal() {
     }
 
     var body = '<div class="form-row"><div class="form-group"><label>الاسم</label><input class="form-control" id="uf_name" /></div><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="uf_email" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="uf_password" /></div><div class="form-group"><label>الدور</label><select class="form-control" id="uf_role"><option value="staff">موظف</option><option value="manager">مدير</option></select></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="uf_password" /></div><div class="form-group"><label>الدور</label><select class="form-control" id="uf_role"><option value="staff">موظف</option><option value="manager">مدير</option><option value="isolated_manager">مدير معزول</option></select></div></div>';
     body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="uf_status"><option value="active">فعال</option><option value="frozen">مجمد</option></select></div>';
     var footer = '<button class="btn-save" id="uf_save">إنشاء المستخدم</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
 
