@@ -33,6 +33,13 @@ var state = typeof state !== 'undefined' ? state : {
 
 // ============= API SERVICE LAYER (Supabase Only) =============
 
+function getCurrentUserTenantId() {
+    if (typeof state !== 'undefined' && state && state.currentUser && state.currentUser.tenant_id) {
+        return String(state.currentUser.tenant_id).trim();
+    }
+    return 'default_gym';
+}
+
 var FALLBACK_ENV = {
     SUPABASE_URL: 'https://qedkrrsjuwmhbvqdlrgb.supabase.co',
     SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlZGtycnNqdXdtaGJ2cWRscmdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0NzAzMzUsImV4cCI6MjA4OTA0NjMzNX0.GJfVkXYTMy7qxKd9CsgJRm1vpOPpFXu1zgTzQ0uuo7E',
@@ -548,11 +555,39 @@ function supabaseRequest(method, table, query, body, options) {
             return jsonStoreRequest(method, table, query, body, options);
         }
 
-        return nativeSupabaseRequest(method, table, query, body, options)
+        var tenantId = getCurrentUserTenantId();
+        var modifiedQuery = query || '';
+        var modifiedBody = body;
+
+        // Skip partitioning for login lookup (when currentUser is not set yet)
+        var isLoginLookup = (table === SUPABASE.tables.users && (!state || !state.currentUser));
+
+        if (!isLoginLookup) {
+            // 1. Inject tenant_id in GET / PATCH / DELETE query string
+            if (modifiedQuery.indexOf('tenant_id=eq.') === -1) {
+                modifiedQuery += '&tenant_id=eq.' + encodeURIComponent(tenantId);
+            }
+
+            // 2. Inject tenant_id into POST / PATCH / PUT payloads
+            if (modifiedBody && typeof modifiedBody === 'object') {
+                if (Array.isArray(modifiedBody)) {
+                   modifiedBody = modifiedBody.map(function (item) {
+                       var cloned = Object.assign({}, item);
+                       cloned.tenant_id = tenantId;
+                       return cloned;
+                   });
+                } else {
+                   modifiedBody = Object.assign({}, modifiedBody);
+                   modifiedBody.tenant_id = tenantId;
+                }
+            }
+        }
+
+        return nativeSupabaseRequest(method, table, modifiedQuery, modifiedBody, options)
             .catch(function (err) {
                 if (table !== JSON_STORAGE_TABLE && shouldUseJsonFallback(err)) {
                     TABLE_MODE[table] = 'json';
-                    return jsonStoreRequest(method, table, query, body, options);
+                    return jsonStoreRequest(method, table, modifiedQuery, modifiedBody, options);
                 }
                 throw err;
             });
@@ -625,7 +660,8 @@ function toPublicUser(user) {
         role: user.role,
         status: user.status,
         createdAt: user.createdAt,
-        lastLogin: user.lastLogin || ''
+        lastLogin: user.lastLogin || '',
+        tenant_id: user.tenant_id || 'default_gym'
     };
 }
 
@@ -639,7 +675,8 @@ function usersFromRows(rows) {
             role: String(u.role || 'staff').toLowerCase(),
             status: String(u.status || 'active').toLowerCase(),
             createdAt: String(u.createdAt || u.created_at || ''),
-            lastLogin: String(u.lastLogin || u.last_login || '')
+            lastLogin: String(u.lastLogin || u.last_login || ''),
+            tenant_id: String(u.tenant_id || u.tenantId || 'default_gym')
         };
     });
 }
