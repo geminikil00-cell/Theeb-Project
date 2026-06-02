@@ -1033,7 +1033,9 @@ function handleActionClick(btn) {
         }
     }
     else if (action === 'pay') {
-        if (type === 'debt') {
+        if (type === 'subscription') {
+            openAddPaymentModalForSubscription(id);
+        } else if (type === 'debt') {
             openPayDebtModal(id);
         } else if (type === 'employee') {
             openPayEmployeeSalaryModal(id);
@@ -1059,6 +1061,13 @@ function handleActionClick(btn) {
             };
         } else {
             showToast('خيار الدفع غير متاح لهذا العنصر', 'warning');
+        }
+    }
+    else if (action === 'payments') {
+        if (type === 'subscription') {
+            openViewPaymentsModalForSubscription(id);
+        } else {
+            showToast('خيار الدفعات غير متاح لهذا العنصر', 'warning');
         }
     }
     else if (action === 'renew') {
