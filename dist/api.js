@@ -734,6 +734,7 @@ function normalizePaymentRow(row) {
     if (!String(out.moveType || '').trim() && out.move_type != null) out.moveType = out.move_type;
     if (!String(out.desc || '').trim() && out.description != null) out.desc = out.description;
     if (!String(out.payment_type || '').trim() && out.paymentType != null) out.payment_type = out.paymentType;
+    if (out.subscription_id == null && out.subscriptionId != null) out.subscription_id = out.subscriptionId;
     return out;
 }
 
@@ -1355,10 +1356,13 @@ var API = {
                 }
 
                 return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'added_by', 'created_by', 'created_at', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
-                    .then(function () {
+                    .then(function (subscrRows) {
+                        var createdSubscr = normalizeRows(subscrRows)[0];
+                        var subscrId = createdSubscr ? createdSubscr.id : null;
                         if (amounts.paid > 0) {
                             var payRec = {
                                 subId: saved.id,
+                                subscription_id: subscrId,
                                 name: saved.name,
                                 source: 'إشتراك',
                                 desc: '(' + fromDate + ' - ' + toDate + ')',
@@ -1975,6 +1979,7 @@ var API = {
     addPayment: function (data) {
         var rec = {
             subId: data.subId != null ? data.subId : null,
+            subscription_id: data.subscription_id != null ? data.subscription_id : null,
             name: data.name || '',
             source: data.source || '',
             desc: data.desc || '',
@@ -1994,12 +1999,71 @@ var API = {
             move_type: rec.moveType,
             paymentType: rec.payment_type
         });
-        return insertWithColumnFallback(SUPABASE.tables.payments, payload, ['subId', 'subid', 'subscriber_id', 'desc', 'description', 'moveType', 'movetype', 'move_type', 'payment_type', 'paymentType', 'bank', 'type', 'source', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.payments, payload, ['subId', 'subid', 'subscriber_id', 'subscription_id', 'desc', 'description', 'moveType', 'movetype', 'move_type', 'payment_type', 'paymentType', 'bank', 'type', 'source', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizePaymentRow(normalizeRows(rows)[0] || rec);
                 DATA.payments.unshift(saved);
                 return saved;
             });
+    },
+
+    deletePayment: function (id) {
+        return API.getPayments().then(function (payments) {
+            var p = payments.find(function (x) { return String(x.id) === String(id); });
+            if (!p) throw new Error('الدفعة غير موجودة.');
+            
+            var nextPrm = Promise.resolve();
+            if (p.subscription_id) {
+                nextPrm = API.getSubscriptions().then(function (subs) {
+                    var s = subs.find(function (x) { return String(x.id) === String(p.subscription_id); });
+                    if (s) {
+                        var nextPaid = Math.max(Number(s.paid || 0) - Number(p.amount || 0), 0);
+                        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + encodeURIComponent(s.id), { paid: nextPaid });
+                    }
+                });
+            }
+            
+            return nextPrm.then(function () {
+                return supabaseRequest('DELETE', SUPABASE.tables.payments, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+                    .then(function () {
+                        DATA.payments = DATA.payments.filter(function (x) { return String(x.id) !== String(id); });
+                        return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]);
+                    });
+            });
+        });
+    },
+
+    updatePayment: function (id, data) {
+        return API.getPayments().then(function (payments) {
+            var p = payments.find(function (x) { return String(x.id) === String(id); });
+            if (!p) throw new Error('الدفعة غير موجودة.');
+            
+            var diff = Number(data.amount || 0) - Number(p.amount || 0);
+            var nextPrm = Promise.resolve();
+            
+            if (p.subscription_id && diff !== 0) {
+                nextPrm = API.getSubscriptions().then(function (subs) {
+                    var s = subs.find(function (x) { return String(x.id) === String(p.subscription_id); });
+                    if (s) {
+                        var nextPaid = Math.max(Number(s.paid || 0) + diff, 0);
+                        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + encodeURIComponent(s.id), { paid: nextPaid });
+                    }
+                });
+            }
+            
+            return nextPrm.then(function () {
+                var payload = {
+                    amount: Number(data.amount || 0),
+                    type: data.type || p.type,
+                    bank: data.bank || p.bank,
+                    date: data.date || p.date
+                };
+                return supabaseRequest('PATCH', SUPABASE.tables.payments, '&id=eq.' + encodeURIComponent(id), payload, { returnRows: true })
+                    .then(function () {
+                        return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]);
+                    });
+            });
+        });
     },
 
     getSubscriptions: function (filters) {
@@ -2279,8 +2343,11 @@ var API = {
         };
 
         return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'added_by', 'created_by', 'created_at', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
-            .then(function () {
+            .then(function (subscrRows) {
+                var createdSubscr = normalizeRows(subscrRows)[0];
+                var subscrId = createdSubscr ? createdSubscr.id : null;
                 if (amounts.paid > 0) {
+                    rec.subscription_id = subscrId;
                     return API.addPayment(rec);
                 }
                 return [];
