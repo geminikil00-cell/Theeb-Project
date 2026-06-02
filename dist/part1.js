@@ -922,9 +922,7 @@ function applySubscribersFilters(rows, filters) {
             }
             if (normalizeText(membershipName) !== normalizeText(f.membership)) return false;
         }
-        if (f.howKnow && f.howKnow !== 'الكل' && normalizeText(r.how_known || r.howKnow || '') !== normalizeText(f.howKnow)) return false;
-        if (f.employee && f.employee !== 'الكل' && normalizeText(r.responsible_employee || r.employee_name || r.employee || '') !== normalizeText(f.employee)) return false;
-        if (f.occupation && f.occupation !== 'الكل' && normalizeText(r.occupation || r.job || r.job_title || '') !== normalizeText(f.occupation)) return false;
+
         if (f.priceSame && f.priceSame !== 'الكل') {
             var membershipPrice = Number(r.membership_price || 0);
             var subscriptionPrice = Number(r.subscription_fee != null ? r.subscription_fee : r.membership_price || 0);
