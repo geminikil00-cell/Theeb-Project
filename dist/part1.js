@@ -1314,8 +1314,6 @@ function openRenewModal(prefill) {
     body += '<div class="form-group"><label>العضوية</label><div style="display:flex;gap:8px"><select class="form-control" id="rf_memb" style="flex:1">' + membOpts + '</select><button type="button" class="add-new-btn" id="rf_add_membership" style="white-space:nowrap">+ نوع عضوية</button></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="rf_to" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="rf_fee" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="rf_paid" value="0" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control" id="rf_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control" id="rf_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>';
-    body += '<div class="form-group"><label>نوع الدفع</label><select class="form-control" id="rf_payment_type"><option>تجديد</option><option>أول مرة</option><option>دين</option></select></div>';
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
     var renewMembSelect = document.getElementById('rf_memb');
@@ -1371,9 +1369,25 @@ function openRenewModal(prefill) {
         var paid = Number(document.getElementById('rf_paid').value || 0);
         if (fee <= 0) { showToast('سعر الاشتراك يجب أن يكون أكبر من صفر', 'error'); return; }
         if (paid < 0) { showToast('المبلغ المدفوع لا يمكن أن يكون سالباً', 'error'); return; }
+
+        var saveBtn = this;
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'جاري التجديد...';
+
         runApiAction(function () {
             var selectedOption = renewMembSelect.options[renewMembSelect.selectedIndex];
-            return API.renewSubscription({ subId: document.getElementById('rf_sub').value, membId: document.getElementById('rf_memb').value, membershipName: selectedOption ? (selectedOption.dataset.name || selectedOption.textContent || '') : '', from: document.getElementById('rf_from').value, to: document.getElementById('rf_to').value, fee: fee, paid: paid, payMethod: document.getElementById('rf_pay_method').value, bank: document.getElementById('rf_bank').value, paymentType: document.getElementById('rf_payment_type').value });
+            return API.renewSubscription({
+                subId: document.getElementById('rf_sub').value,
+                membId: document.getElementById('rf_memb').value,
+                membershipName: selectedOption ? (selectedOption.dataset.name || selectedOption.textContent || '') : '',
+                from: document.getElementById('rf_from').value,
+                to: document.getElementById('rf_to').value,
+                fee: fee,
+                paid: paid,
+                payMethod: 'نقدي',
+                bank: 'بدون بنك',
+                paymentType: 'تجديد'
+            });
         }, function () {
             showToast('تم تجديد الاشتراك بنجاح', 'success');
             closeModal();
