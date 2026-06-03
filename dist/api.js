@@ -1578,7 +1578,7 @@ var API = {
             discount_percent: parseFloat(data.discount_percent || 0),
             badge_icon: String(data.badge_icon || ''),
             membership_preset: String(data.membership_preset || ''),
-            months: parseInt(data.months || 1, 10),
+            months: parseInt(data.months !== undefined && data.months !== null ? data.months : 1, 10),
             extra: parseInt(data.extra || 0, 10),
             allow_visits: data.allow_visits === true || data.allow_visits === 'true',
             visits_count: parseInt(data.visits_count || 0, 10),
