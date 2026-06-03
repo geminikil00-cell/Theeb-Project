@@ -1002,8 +1002,12 @@ table {
   min-width: 800px;
 }
 
-thead th {
+thead tr {
   background: linear-gradient(95deg, var(--bg-sidebar) 0%, var(--accent-secondary) 100%);
+}
+
+thead th {
+  background: transparent;
   color: #FFFFFF;
   padding: 0.85rem 0.9rem;
   text-align: center;
