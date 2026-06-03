@@ -338,11 +338,29 @@ function showAppAfterLogin() {
         return processEmployeeSalaries(true).catch(function () {
             return { added: 0 };
         }).then(function () {
-            navigate('home');
+            var page = getInitialPage();
+            if (typeof history !== 'undefined' && history.replaceState && !isFileProtocol) {
+                try {
+                    var urlPath = page === 'home' ? APP_BASE_PATH : APP_BASE_PATH + page;
+                    history.replaceState({ page: page }, '', urlPath);
+                } catch (historyErr) {
+                    console.error(historyErr);
+                }
+            }
+            navigate(page, true);
         });
     }).catch(function (e) {
         handleApiError(e);
-        navigate('home');
+        var page = getInitialPage();
+        if (typeof history !== 'undefined' && history.replaceState && !isFileProtocol) {
+            try {
+                var urlPath = page === 'home' ? APP_BASE_PATH : APP_BASE_PATH + page;
+                history.replaceState({ page: page }, '', urlPath);
+            } catch (historyErr) {
+                console.error(historyErr);
+            }
+        }
+        navigate(page, true);
     });
 }
 
@@ -519,6 +537,45 @@ var PAGE_MAP = {
     'profile': renderProfile
 };
 
+var APP_BASE_PATH = '/';
+var isFileProtocol = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
+
+function initAppBasePath() {
+    var path = window.location.pathname || '/';
+    if (path.slice(-11) === '/index.html') {
+        path = path.slice(0, -10);
+    }
+    var segments = path.split('/').filter(Boolean);
+    if (segments.length > 0) {
+        var lastSeg = segments[segments.length - 1];
+        if (PAGE_MAP && PAGE_MAP[lastSeg]) {
+            var pageIndex = path.lastIndexOf(lastSeg);
+            APP_BASE_PATH = path.slice(0, pageIndex);
+        } else {
+            APP_BASE_PATH = path.endsWith('/') ? path : path + '/';
+        }
+    } else {
+        APP_BASE_PATH = '/';
+    }
+}
+
+function getInitialPage() {
+    var path = window.location.pathname || '/';
+    if (path.slice(-11) === '/index.html') {
+        path = path.slice(0, -10);
+    }
+    var segments = path.split('/').filter(Boolean);
+    if (segments.length > 0) {
+        var lastSeg = segments[segments.length - 1];
+        if (PAGE_MAP && PAGE_MAP[lastSeg]) {
+            return lastSeg;
+        }
+    }
+    return 'home';
+}
+
+initAppBasePath();
+
 var PAGE_PERMISSION_MAP = {
     'home': 'home.view',
     'subscribers-overview': 'overview.subscribers',
@@ -616,8 +673,10 @@ function openAncestorMenus(navItem) {
     }
 }
 
-function navigate(page) {
+function navigate(page, skipPushState) {
     if (!state.currentUser) return;
+
+    var requestedPage = page;
     if (page === 'user-management' && !isCurrentUserSuperuser()) {
         showToast('هذه الصفحة متاحة للمشرف العام فقط', 'error');
         page = 'home';
@@ -625,6 +684,21 @@ function navigate(page) {
     if (!canAccessPage(page)) {
         showToast('ليس لديك صلاحية فتح هذه الصفحة', 'error');
         page = 'home';
+    }
+
+    if (typeof history !== 'undefined' && history.pushState && !isFileProtocol) {
+        if (!skipPushState || page !== requestedPage) {
+            try {
+                var urlPath = page === 'home' ? APP_BASE_PATH : APP_BASE_PATH + page;
+                if (page !== requestedPage) {
+                    history.replaceState({ page: page }, '', urlPath);
+                } else {
+                    history.pushState({ page: page }, '', urlPath);
+                }
+            } catch (historyErr) {
+                console.error('History API error:', historyErr);
+            }
+        }
     }
 
     var pageContent = document.getElementById('pageContent');
@@ -1102,6 +1176,17 @@ function handleActionClick(btn) {
 
 // ============= INIT =============
 function initAppUI() {
+    // Listen to history navigation (back/forward)
+    window.addEventListener('popstate', function (event) {
+        var page = 'home';
+        if (event.state && event.state.page) {
+            page = event.state.page;
+        } else {
+            page = getInitialPage();
+        }
+        navigate(page, true);
+    });
+
     // Date
     var todayEl = document.getElementById('today');
     if (todayEl) todayEl.textContent = new Date().toLocaleDateString('ar-EG');
