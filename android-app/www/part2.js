@@ -1083,7 +1083,7 @@ function renderReportSubscriptions() {
         var usedVisits = Number(sub.used_visits != null ? sub.used_visits : Math.max(totalVisits - remainingVisits, 0));
         if (isNaN(usedVisits) || usedVisits < 0) usedVisits = 0;
         return {
-            id: sid || sub.id,
+            id: sub.id,
             name: sub.subscriber_name || person.name || '',
             phone: person.phone || '',
             addr: person.addr || '',
@@ -1140,7 +1140,7 @@ function renderReportSubscriptions() {
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>إسم المشترك</th><th>رقم الهاتف</th><th>العنوان</th><th>عدد الزيارات</th><th>الزيارات المتبقية</th><th>عدد الإشتراكات</th><th>الدين</th><th>تاريخ الإشتراك</th><th>العضوية</th><th>العمليات</th></tr></thead><tbody>';
     rows.slice(0, 100).forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + Number(r.used_visits || 0) + '</td><td>' + Number(r.remaining_visits || 0) + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'freeze'], 'data-type="subscriber" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
+        html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.phone || '') + '</td><td>' + esc(r.addr || '') + '</td><td>' + Number(r.used_visits || 0) + '</td><td>' + Number(r.remaining_visits || 0) + '</td><td>' + Number(r.subs || 0) + '</td><td>' + Number(r.debt || getSubscriberDebt(r.name)).toFixed(2) + '</td><td>' + esc((r.subscription_from || '') + ' - ' + (r.subscription_to || '')) + '</td><td>' + esc(r.membership || 'اشتراك') + '</td><td>' + actionBtns(['delete'], 'data-type="subscription" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
