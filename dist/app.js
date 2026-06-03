@@ -1213,7 +1213,7 @@ function openAddSubscriberModal() {
         var birthDate = document.getElementById('mf_birthDate').value;
         var finalAddress = city;
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        if (phone && !isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
+
 
         var rowElements = Array.prototype.slice.call(rowsWrap.querySelectorAll('.mf-subscription-row'));
         if (!rowElements.length) {
@@ -1725,7 +1725,7 @@ function openEditSubscriberModal(sub) {
 
     document.getElementById('ef_save').onclick = function () {
         var phone = String(document.getElementById('ef_phone').value || '').trim();
-        if (phone && !isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
+
         var fee = Number(document.getElementById('ef_fee').value || 0);
         var paid = Number(document.getElementById('ef_paid').value || 0);
         if (addSubToggle.checked) {
