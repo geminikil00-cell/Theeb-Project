@@ -793,18 +793,91 @@ function hasTodayCheckinByName(name) {
     });
 }
 
+function getCurrentDebtsRows() {
+    var today = toYmd(new Date());
+    var subscribersById = {};
+    if (Array.isArray(DATA.subscribers)) {
+        DATA.subscribers.forEach(function(s) { subscribersById[String(s.id)] = s; });
+    }
+    
+    var rows = [];
+    
+    if (Array.isArray(DATA.subscriptions)) {
+        DATA.subscriptions.forEach(function(sub) {
+            var fee = Number(sub.fee || 0);
+            var paid = Number(sub.paid || 0);
+            var amount = Math.max(fee - paid, 0);
+            if (amount <= 0) return;
+            
+            var fromDate = String(sub.from_date || sub.from || '').slice(0, 10);
+            if (fromDate && fromDate > today) return;
+            
+            var sid = String(sub.subscriber_id || sub.subId || '');
+            var person = subscribersById[sid] || {};
+            
+            rows.push({
+                source: 'subscription',
+                id: sub.id,
+                subscriberId: sid,
+                name: sub.subscriber_name || person.name || '',
+                addr: person.addr || '',
+                gender: person.gender || '',
+                status: person.status || '',
+                type: sub.membership_name || 'اشتراك',
+                amount: amount,
+                fee: fee,
+                paid: paid,
+                from: fromDate,
+                to: String(sub.to_date || sub.to || '').slice(0, 10),
+                date: String(sub.to_date || sub.to || '').slice(0, 10),
+                subscription_from: fromDate,
+                subscription_to: String(sub.to_date || sub.to || '').slice(0, 10),
+                originalRecord: sub
+            });
+        });
+    }
+    
+    if (Array.isArray(DATA.debts)) {
+        DATA.debts.forEach(function(d) {
+            var amount = Number(d.amount || 0);
+            if (amount <= 0) return;
+            var personName = normalizeText(d.name || '');
+            var person = null;
+            if (personName) {
+                person = DATA.subscribers.find(function(s) { return normalizeText(s.name) === personName; });
+            }
+            rows.push({
+                source: 'debt',
+                id: d.id,
+                subscriberId: person ? person.id : '',
+                name: d.name || '',
+                addr: person ? person.addr : '',
+                gender: person ? person.gender : '',
+                status: person ? person.status : '',
+                type: 'دين عام',
+                amount: amount,
+                fee: amount,
+                paid: 0,
+                from: String(d.date || '').slice(0, 10),
+                to: String(d.date || '').slice(0, 10),
+                date: String(d.date || '').slice(0, 10),
+                subscription_from: '',
+                subscription_to: '',
+                originalRecord: d
+            });
+        });
+    }
+    
+    return rows;
+}
+
 function getSubscriberDebt(name) {
     var total = 0;
-    var today = toYmd(new Date());
-    DATA.subscriptions.forEach(function (s) {
-        var sameByName = normalizeText(s.subscriber_name || s.name) === normalizeText(name);
-        if (!sameByName) return;
-        var fromDate = String(s.from_date || s.from || '').slice(0, 10);
-        if (fromDate && fromDate > today) return;
-        total += Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0);
-    });
-    DATA.debts.forEach(function (d) {
-        if (normalizeText(d.name) === normalizeText(name)) total += Number(d.amount || 0);
+    var nName = normalizeText(name);
+    getCurrentDebtsRows().forEach(function(r) {
+        if (normalizeText(r.name) === nName) {
+            total += r.amount;
+        }
     });
     return total;
 }
@@ -1646,21 +1719,19 @@ function openPayDebtModal(subscriptionId) {
         runApiAction(function () {
             var method = document.getElementById('debt_pay_method').value;
             var bank = document.getElementById('debt_pay_bank').value;
-            return Promise.all([
-                API.updateSubscriptionDebt(subscriptionId, { fee: fee, paid: paid + payNow }),
-                API.addPayment({
-                    subId: sub.subscriber_id || sub.subId || '',
-                    name: sub.subscriber_name || '',
-                    source: 'تسديد دين',
-                    desc: 'سداد دين اشتراك: ' + (sub.membership_name || ''),
-                    amount: payNow,
-                    type: method,
-                    bank: bank,
-                    payment_type: 'سداد دين',
-                    moveType: 'دائن',
-                    by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system'
-                })
-            ]);
+            return API.addPayment({
+                subId: sub.subscriber_id || sub.subId || '',
+                subscription_id: subscriptionId,
+                name: sub.subscriber_name || '',
+                source: 'تسديد دين',
+                desc: 'سداد دين اشتراك: ' + (sub.membership_name || ''),
+                amount: payNow,
+                type: method,
+                bank: bank,
+                payment_type: 'سداد دين',
+                moveType: 'دائن',
+                by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system'
+            });
         }, function () {
             showToast('تم تسديد جزء من الدين بنجاح', 'success');
             closeModal();

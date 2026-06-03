@@ -245,11 +245,7 @@ function renderHome() {
     var budget = budgetMetrics.netCash;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
-    var debtsTotal = DATA.subscriptions.reduce(function (sum, sub) {
-        var fee = Number(sub.fee || 0);
-        var paid = Number(sub.paid || 0);
-        return sum + Math.max(fee - paid, 0);
-    }, 0);
+    var debtsTotal = typeof getCurrentDebtsRows === 'function' ? getCurrentDebtsRows().reduce(function (sum, r) { return sum + r.amount; }, 0) : 0;
 
     var html = '<h2 class="page-title">الصفحة الرئيسية</h2><div class="stats-grid">';
     html += '<div class="stat-card stat-active-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
@@ -342,11 +338,7 @@ function renderSubscribersOverview() {
     var inactiveSubscribers = totalSubscribers - activeSubscribers;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
-    var debtTotal = DATA.subscriptions.reduce(function (sum, sub) {
-        var fee = Number(sub.fee || 0);
-        var paid = Number(sub.paid || 0);
-        return sum + Math.max(fee - paid, 0);
-    }, 0);
+    var debtTotal = typeof getCurrentDebtsRows === 'function' ? getCurrentDebtsRows().reduce(function (sum, r) { return sum + r.amount; }, 0) : 0;
     var subscriptionsTotal = DATA.subscriptions.reduce(function (sum, sub) {
         return sum + Number(sub.fee || 0);
     }, 0);
@@ -624,31 +616,7 @@ function renderReportDebts() {
         subscribersById[String(s.id)] = s;
     });
 
-    var rows = normalizeRows(DATA.subscriptions).map(function (sub) {
-        var sid = String(sub.subscriber_id || sub.subId || '');
-        var person = subscribersById[sid] || {};
-        var fee = Number(sub.fee || 0);
-        var paid = Number(sub.paid || 0);
-        return {
-            id: sub.id,
-            subscriberId: sid,
-            name: sub.subscriber_name || person.name || '',
-            addr: person.addr || '',
-            gender: person.gender || '',
-            status: person.status || '',
-            type: sub.membership_name || 'اشتراك',
-            amount: Math.max(fee - paid, 0),
-            fee: fee,
-            paid: paid,
-            from: String(sub.from_date || sub.from || '').slice(0, 10),
-            to: String(sub.to_date || sub.to || '').slice(0, 10),
-            date: String(sub.to_date || sub.to || '').slice(0, 10),
-            subscription_from: String(sub.from_date || sub.from || '').slice(0, 10),
-            subscription_to: String(sub.to_date || sub.to || '').slice(0, 10)
-        };
-    }).filter(function (r) {
-        return r.subscription_from && r.subscription_from <= today && Number(r.amount || 0) > 0;
-    });
+    var rows = typeof getCurrentDebtsRows === 'function' ? getCurrentDebtsRows() : [];
 
     rows = applySubscribersFilters(rows, pageFilters);
     rows.sort(function (a, b) {
