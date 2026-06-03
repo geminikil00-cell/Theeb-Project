@@ -434,14 +434,9 @@ function renderSubscribersList() {
     rows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
         var sid = esc(r.id);
-        var actions = ['delete', 'info', 'edit'];
-        var isExpired = String(r.status || '') !== 'فعال';
-        var isNearExpiry = isSubscriptionCloseToRenew(r);
-        if (isExpired || isNearExpiry) {
-            actions.unshift('renew');
-            if (r.phone && String(r.phone).trim().length >= 5) {
-                actions.push('whatsapp');
-            }
+        var actions = ['renew', 'delete', 'info', 'edit'];
+        if (r.phone && String(r.phone).trim().length >= 5) {
+            actions.push('whatsapp');
         }
         var subsCount = getSubscriberSubscriptionCount(r.id);
         html += '<tr' + cls + ' data-type="subscriber" data-id="' + sid + '"><td>' + sid + '</td><td><a class="name-link" href="#" onclick="event.preventDefault();showSubscriberInfo(\'' + sid + '\')">' + esc(r.name) + '</a></td><td>' + esc(r.phone) + '</td><td>' + esc(r.addr) + '</td><td>' + esc(r.status) + '</td><td>' + esc(r.date || '') + '</td><td><a class="subscriptions-link" href="#" onclick="event.preventDefault();openSubscriberSubscriptionsPage(\'' + sid + '\')">' + subsCount + '</a></td><td>' + actionBtns(actions, 'data-type="subscriber" data-id="' + sid + '"') + '</td></tr>';

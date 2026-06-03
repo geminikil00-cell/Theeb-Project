@@ -1320,6 +1320,135 @@ function openAddSubscriberModal() {
 
 function openRenewModal(prefill) {
     if (!requirePermission('subscriptions.add', 'ليس لديك صلاحية تجديد/إضافة الاشتراكات')) return;
+    var subId = prefill && prefill.subId;
+    var subscriber = DATA.subscribers.find(function (s) { return String(s.id) === String(subId); });
+    if (!subscriber) {
+        showToast('تعذر العثور على المشترك', 'error');
+        return;
+    }
+
+    var subscriberSubs = DATA.subscriptions.filter(function (s) {
+        return String(s.subscriber_id || s.subId || '') === String(subId);
+    });
+
+    subscriberSubs.sort(function (a, b) {
+        var da = parseDateSafe(a.to_date || a.to || a.subscription_to || a.date_to);
+        var db = parseDateSafe(b.to_date || b.to || b.subscription_to || b.date_to);
+        return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
+    });
+
+    var body = '<div style="margin-bottom:1rem"><strong>المشترك: </strong>' + esc(subscriber.name) + ' (' + esc(subscriber.id) + ')</div>';
+    
+    if (subscriberSubs.length === 0) {
+        body += '<div style="padding:1.5rem;text-align:center;color:#6b7280;border:1px dashed #d1d5db;border-radius:8px;margin-bottom:1rem">لا يوجد اشتراكات سابقة لهذا المشترك لتجديدها تلقائياً.</div>';
+    } else {
+        body += '<div style="margin-bottom:1rem"><strong>اختر الاشتراك لتجديده تلقائياً (سيبدأ من اليوم التالي لتاريخ الانتهاء الحالي):</strong></div>';
+        body += '<div style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:1rem">';
+        
+        subscriberSubs.forEach(function (s) {
+            var fromDateStr = String(s.from_date || s.from || '').slice(0, 10);
+            var toDateStr = String(s.to_date || s.to || '').slice(0, 10);
+            var membName = s.membership_name || s.name || 'عضوية عامة';
+            
+            body += '<button type="button" class="btn-renew-select" data-sub-rec-id="' + s.id + '" style="text-align:right;padding:0.75rem;border:1px solid #e5e7eb;border-radius:8px;background:#f9fafb;cursor:pointer;width:100%;transition:all 0.2s">';
+            body += '<div style="font-weight:bold;color:#1f2937">' + esc(membName) + '</div>';
+            body += '<div style="font-size:0.8rem;color:#4b5563;margin-top:2px">تاريخ البدء: ' + esc(fromDateStr) + ' | تاريخ الانتهاء: ' + esc(toDateStr) + '</div>';
+            body += '</button>';
+        });
+        
+        body += '</div>';
+    }
+    
+    if (!document.getElementById('renew-select-style')) {
+        var style = document.createElement('style');
+        style.id = 'renew-select-style';
+        style.innerHTML = '.btn-renew-select:hover { background:#f3f4f6 !important; border-color:#d1d5db !important; transform: translateY(-1px); } .btn-renew-select:active { background:#e5e7eb !important; }';
+        document.head.appendChild(style);
+    }
+
+    var footer = '<button class="btn-save" id="btn_manual_renew" style="background:#4b5563">تجديد يدوي / اشتراك جديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('تجديد الاشتراك', body, footer);
+
+    var buttons = document.querySelectorAll('.btn-renew-select');
+    buttons.forEach(function (btn) {
+        btn.onclick = function () {
+            var subRecId = btn.getAttribute('data-sub-rec-id');
+            var selectedSub = subscriberSubs.find(function (x) { return String(x.id) === String(subRecId); });
+            if (!selectedSub) return;
+            
+            renewSubscriptionAutomatically(subscriber, selectedSub);
+        };
+    });
+
+    document.getElementById('btn_manual_renew').onclick = function () {
+        closeModal();
+        openManualRenewModal(prefill);
+    };
+}
+
+function renewSubscriptionAutomatically(subscriber, selectedSub) {
+    if (!requirePermission('subscriptions.add', 'ليس لديك صلاحية تجديد/إضافة الاشتراكات')) return;
+    
+    var membership = DATA.membershipTypes.find(function (m) {
+        return String(m.id) === String(selectedSub.membership_id);
+    }) || null;
+    
+    var durationDays = 30;
+    var prevFrom = parseDateSafe(selectedSub.from_date || selectedSub.from || '');
+    var prevTo = parseDateSafe(selectedSub.to_date || selectedSub.to || '');
+    if (prevFrom && prevTo) {
+        var diffTime = prevTo.getTime() - prevFrom.getTime();
+        durationDays = Math.max(1, Math.round(diffTime / (1000 * 60 * 60 * 24)));
+    }
+    
+    if (membership) {
+        var totalMembDays = Number(membership.months || 0) * 30 + Number(membership.extra || 0);
+        if (totalMembDays > 0) {
+            durationDays = totalMembDays;
+        }
+    }
+    
+    var nextStartDate = prevTo ? new Date(prevTo.getTime()) : new Date();
+    if (prevTo) {
+        nextStartDate.setDate(nextStartDate.getDate() + 1);
+    }
+    var newStartVal = toYmd(nextStartDate);
+    
+    var nextEndDate = new Date(nextStartDate.getTime());
+    nextEndDate.setDate(nextEndDate.getDate() + durationDays);
+    var newEndVal = toYmd(nextEndDate);
+    
+    var fee = membership ? Number(membership.price || 0) : Number(selectedSub.fee || 0);
+    var paid = fee;
+    
+    var saveBtn = document.activeElement;
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'جاري التجديد تلقائياً...';
+    }
+    
+    runApiAction(function () {
+        return API.renewSubscription({
+            subId: subscriber.id,
+            membId: selectedSub.membership_id,
+            membershipName: selectedSub.membership_name || '',
+            from: newStartVal,
+            to: newEndVal,
+            fee: fee,
+            paid: paid,
+            payMethod: 'نقدي',
+            bank: 'بدون بنك',
+            paymentType: 'تجديد'
+        });
+    }, function () {
+        showToast('تم تجديد الاشتراك بنجاح', 'success');
+        closeModal();
+        navigate(state.currentPage);
+    });
+}
+
+function openManualRenewModal(prefill) {
+    if (!requirePermission('subscriptions.add', 'ليس لديك صلاحية تجديد/إضافة الاشتراكات')) return;
     var subOpts = ''; DATA.subscribers.forEach(function (s) { subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.id + ')</option>'; });
     var membOpts = buildMembershipOptionsHtml();
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
