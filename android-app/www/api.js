@@ -840,11 +840,7 @@ function getMembershipByAny(membershipId, membershipName) {
 }
 
 function getEffectiveMembershipPrice(membership, fallbackFee) {
-    var base = toMoney(membership && membership.price != null ? membership.price : fallbackFee);
-    var isDeal = String(membership && membership.membership_kind || 'normal').toLowerCase() === 'deal';
-    var discountPercent = toMoney(membership && membership.discount_percent != null ? membership.discount_percent : 0);
-    if (!isDeal || discountPercent <= 0) return base;
-    return Math.max(base - (base * discountPercent / 100), 0);
+    return toMoney(membership && membership.price != null ? membership.price : fallbackFee);
 }
 
 function toMoney(v) {

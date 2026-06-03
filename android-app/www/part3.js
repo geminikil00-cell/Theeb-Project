@@ -912,11 +912,8 @@ function handleActionClick(btn) {
                 openInfoModal('تفاصيل العضوية', {
                     'الرقم': m.id,
                     'الاسم': m.name,
-                    'النوع': String(m.membership_kind || 'normal') === 'deal' ? 'عرض' : 'عادية',
-                    'الشعار': m.badge_icon || '—',
                     'السعر': Number(m.price || 0).toFixed(2),
-                    'الخصم': Number(m.discount_percent || 0).toFixed(2) + '%',
-                    'الأشهر': m.months,
+                    'عدد الأيام': Number(m.months || 0) * 30 + Number(m.extra || 0),
                     'من تاريخ': String(m.from || m.from_date || '').slice(0, 10) || '—',
                     'إلى تاريخ': String(m.to || m.to_date || '').slice(0, 10) || '—',
                     'أضيف بواسطة (الاسم)': creatorMeta.username,

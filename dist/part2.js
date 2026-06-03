@@ -545,16 +545,13 @@ function renderMemberships() {
         html += '<div style="margin-bottom:0.8rem;text-align:left"><button class="add-new-btn" onclick="openAddMembershipModal()">إضافة عضوية جديدة</button></div>';
     }
     
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>النوع</th><th>عدد الأيام</th><th>السعر الأساسي</th><th>الخصم</th><th>السعر بعد الخصم</th><th>نظام الزيارات</th><th>إظهار للمشتركين</th><th>أضيف بواسطة (الاسم)</th><th>أضيف بواسطة (البريد)</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>عدد الأيام</th><th>السعر</th><th>نظام الزيارات</th><th>إظهار للمشتركين</th><th>أضيف بواسطة (الاسم)</th><th>أضيف بواسطة (البريد)</th><th>أضيف بتاريخ</th><th>العمليات</th></tr></thead><tbody>';
     var membershipRows = DATA.membershipTypes.slice().sort(function (a, b) {
         return newestFirstComparator(a, b, ['addDate', 'created_at', 'updated_at']);
     });
     membershipRows.forEach(function (r, i) {
         var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-        var kind = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? 'عرض' : 'عادية';
-        var discount = Number(r.discount_percent || 0);
         var basePrice = Number(r.price || 0);
-        var finalPrice = String(r.membership_kind || 'normal').toLowerCase() === 'deal' ? Math.max(basePrice - (basePrice * discount / 100), 0) : basePrice;
         var totalDays = Number(r.months || 0) * 30 + Number(r.extra || 0);
         var allowVisits = (r.allow_visits === true || r.allow_visits === 'true' || Number(r.allow_visits || 0) === 1);
         var showForUsers = (r.show_for_users === true || r.show_for_users === 'true' || Number(r.show_for_users || 0) === 1);
@@ -564,7 +561,7 @@ function renderMemberships() {
         
         var actBtns = isIsolated ? ['info'] : ['delete', 'info', 'edit'];
         
-        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + kind + '</td><td>' + totalDays + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + discount.toFixed(2) + '%</td><td>' + finalPrice.toFixed(2) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(creatorMeta.username) + '</td><td>' + esc(creatorMeta.email) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(actBtns, 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
+        html += '<tr' + cls + ' data-type="membership" data-id="' + r.id + '"><td>' + r.id + '</td><td>' + esc(r.name) + '</td><td>' + totalDays + '</td><td>' + basePrice.toFixed(2) + '</td><td>' + esc(visitsSymbol) + '</td><td>' + esc(showSymbol) + '</td><td>' + esc(creatorMeta.username) + '</td><td>' + esc(creatorMeta.email) + '</td><td>' + esc(r.addDate || '') + '</td><td>' + actionBtns(actBtns, 'data-type="membership" data-id="' + r.id + '"') + '</td></tr>';
     });
     html += '</tbody></table></div>' + pagination(1, membershipRows.length, 10) + '</div>';
     return html;
