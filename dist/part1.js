@@ -1913,6 +1913,14 @@ function openDeleteConfirm(msg, onConfirm) {
     document.getElementById('dc_yes').onclick = function () { onConfirm(); closeModal(); };
 }
 
+function openPaymentDeleteConfirm(onRestore, onDeleteOnly) {
+    var body = '<p style="font-size:0.9rem;text-align:center;padding:0.5rem 0">هل تريد إعادة هذا المبلغ كدين على المشترك، أم مجرد حذف الدفعة نهائياً؟</p>';
+    var footer = '<button class="btn-info" id="pdc_restore">إعادة المبلغ كدين</button><button class="btn-danger" id="pdc_delete">حذف فقط</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('خيارات حذف الدفعة', body, footer);
+    document.getElementById('pdc_restore').onclick = function () { onRestore(); closeModal(); };
+    document.getElementById('pdc_delete').onclick = function () { onDeleteOnly(); closeModal(); };
+}
+
 function openInfoModal(title, data) {
     var body = '<div class="info-grid">';
     for (var key in data) { body += '<div class="info-item"><div class="info-label">' + esc(key) + '</div><div class="info-value">' + esc(data[key]) + '</div></div>'; }
@@ -2734,11 +2742,18 @@ function openViewPaymentsModalForSubscription(subscriptionId) {
 }
 
 function deleteSubscriptionPayment(paymentId, subscriptionId) {
-    openDeleteConfirm('هل أنت متأكد من حذف هذه الدفعة؟ سيؤدي ذلك إلى تعديل مبالغ الديون والميزانية.', function () {
+    openPaymentDeleteConfirm(function () {
         runApiAction(function () {
-            return API.deletePayment(paymentId);
+            return API.deletePayment(paymentId, true);
         }, function () {
-            showToast('تم حذف الدفعة وتعديل مبالغ الاشتراك بنجاح', 'success');
+            showToast('تم حذف الدفعة وإعادة المبلغ كدين بنجاح', 'success');
+            openViewPaymentsModalForSubscription(subscriptionId);
+        });
+    }, function () {
+        runApiAction(function () {
+            return API.deletePayment(paymentId, false);
+        }, function () {
+            showToast('تم حذف الدفعة نهائياً بنجاح', 'success');
             openViewPaymentsModalForSubscription(subscriptionId);
         });
     });

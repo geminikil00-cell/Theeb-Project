@@ -1913,6 +1913,14 @@ function openDeleteConfirm(msg, onConfirm) {
     document.getElementById('dc_yes').onclick = function () { onConfirm(); closeModal(); };
 }
 
+function openPaymentDeleteConfirm(onRestore, onDeleteOnly) {
+    var body = '<p style="font-size:0.9rem;text-align:center;padding:0.5rem 0">هل تريد إعادة هذا المبلغ كدين على المشترك، أم مجرد حذف الدفعة نهائياً؟</p>';
+    var footer = '<button class="btn-info" id="pdc_restore">إعادة المبلغ كدين</button><button class="btn-danger" id="pdc_delete">حذف فقط</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('خيارات حذف الدفعة', body, footer);
+    document.getElementById('pdc_restore').onclick = function () { onRestore(); closeModal(); };
+    document.getElementById('pdc_delete').onclick = function () { onDeleteOnly(); closeModal(); };
+}
+
 function openInfoModal(title, data) {
     var body = '<div class="info-grid">';
     for (var key in data) { body += '<div class="info-item"><div class="info-label">' + esc(key) + '</div><div class="info-value">' + esc(data[key]) + '</div></div>'; }
@@ -2734,11 +2742,18 @@ function openViewPaymentsModalForSubscription(subscriptionId) {
 }
 
 function deleteSubscriptionPayment(paymentId, subscriptionId) {
-    openDeleteConfirm('هل أنت متأكد من حذف هذه الدفعة؟ سيؤدي ذلك إلى تعديل مبالغ الديون والميزانية.', function () {
+    openPaymentDeleteConfirm(function () {
         runApiAction(function () {
-            return API.deletePayment(paymentId);
+            return API.deletePayment(paymentId, true);
         }, function () {
-            showToast('تم حذف الدفعة وتعديل مبالغ الاشتراك بنجاح', 'success');
+            showToast('تم حذف الدفعة وإعادة المبلغ كدين بنجاح', 'success');
+            openViewPaymentsModalForSubscription(subscriptionId);
+        });
+    }, function () {
+        runApiAction(function () {
+            return API.deletePayment(paymentId, false);
+        }, function () {
+            showToast('تم حذف الدفعة نهائياً بنجاح', 'success');
             openViewPaymentsModalForSubscription(subscriptionId);
         });
     });
@@ -2778,13 +2793,13 @@ function editSubscriptionPayment(paymentId, subscriptionId) {
 
 // ============= PAGE RENDERERS =============
 function renderPaymentsHistorySection(title, rows) {
-    var html = '<div class="table-container" style="margin-top:1.2rem"><div class="table-title">' + esc(title || 'سجل الدفعات السابقة') + '</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الحركة</th><th>التاريخ</th><th>بواسطة</th></tr></thead><tbody>';
+    var html = '<div class="table-container" style="margin-top:1.2rem"><div class="table-title">' + esc(title || 'سجل الدفعات السابقة') + '</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الحركة</th><th>التاريخ</th><th>بواسطة</th><th>العمليات</th></tr></thead><tbody>';
     if (!rows.length) {
-        html += '<tr><td colspan="9" style="padding:1.2rem;color:#999;text-align:center">لا توجد دفعات سابقة</td></tr>';
+        html += '<tr><td colspan="10" style="padding:1.2rem;color:#999;text-align:center">لا توجد دفعات سابقة</td></tr>';
     } else {
         rows.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-            html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.moveType || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.by || '') + '</td></tr>';
+            html += '<tr' + cls + ' data-type="payment" data-id="' + esc(r.id || '') + '"><td>' + esc(r.name || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.moveType || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.by || '') + '</td><td>' + actionBtns(['delete'], 'data-type="payment" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';
@@ -3624,8 +3639,8 @@ function renderReportPayments() {
     html += '</div>';
     html += '<div class="filter-actions" style="justify-content:flex-end;gap:.8rem;margin-top:.8rem"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="summary-row"><span>دائن : ' + credit.toFixed(2) + '</span> | <span>مدين : ' + debit.toFixed(2) + '</span> | <span class="summary-blue">المجموع : ' + total.toFixed(2) + '</span></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم الدفعة</th><th>إسم المشترك</th><th>معرف المصدر</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الدفع</th><th>تاريخ الدفعة</th><th>أضيف عن طريق</th></tr></thead><tbody>';
-    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; var createdBy = getRecordCreatorMeta(r).label; html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.subId || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.payment_type || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(createdBy) + '</td></tr>' });
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم الدفعة</th><th>إسم المشترك</th><th>معرف المصدر</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الدفع</th><th>تاريخ الدفعة</th><th>أضيف عن طريق</th><th>العمليات</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; var createdBy = getRecordCreatorMeta(r).label; html += '<tr' + cls + ' data-type="payment" data-id="' + esc(r.id || '') + '"><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.subId || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.payment_type || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(createdBy) + '</td><td>' + actionBtns(['delete'], 'data-type="payment" data-id="' + esc(r.id || '') + '"') + '</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -5389,6 +5404,13 @@ function handleActionClick(btn) {
     }
 
     if (action === 'delete') {
+        if (type === 'payment') {
+            openPaymentDeleteConfirm(
+                function() { runApiAction(function () { return API.deletePayment(id, true); }, function () { showToast('تم الحذف وإعادة كدين', 'success'); navigate(state.currentPage); }); },
+                function() { runApiAction(function () { return API.deletePayment(id, false); }, function () { showToast('تم الحذف فقط', 'success'); navigate(state.currentPage); }); }
+            );
+            return;
+        }
         openDeleteConfirm('هل أنت متأكد من حذف هذا العنصر؟', function () {
             if (type === 'subscriber') runApiAction(function () { return API.deleteSubscriber(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'checkin') runApiAction(function () { return API.deleteCheckin(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });

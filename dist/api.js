@@ -2016,13 +2016,14 @@ var API = {
         });
     },
 
-    deletePayment: function (id) {
+    deletePayment: function (id, restoreDebt) {
+        if (restoreDebt === undefined) restoreDebt = true;
         return API.getPayments().then(function (payments) {
             var p = payments.find(function (x) { return String(x.id) === String(id); });
             if (!p) throw new Error('الدفعة غير موجودة.');
             
             var nextPrm = Promise.resolve();
-            if (p.subscription_id) {
+            if (p.subscription_id && restoreDebt) {
                 nextPrm = API.getSubscriptions().then(function (subs) {
                     var s = subs.find(function (x) { return String(x.id) === String(p.subscription_id); });
                     if (s) {
