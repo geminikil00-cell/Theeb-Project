@@ -1199,6 +1199,8 @@ function openAddSubscriberModal() {
     document.getElementById('mf_add_sub_row').onclick = createSubscriptionRow;
 
     document.getElementById('mf_save').onclick = function () {
+        var saveBtn = this;
+        if (saveBtn.disabled) return;
         var name = document.getElementById('mf_name').value.trim();
         var phone = document.getElementById('mf_phone').value.trim();
         var city = document.getElementById('mf_city').value;
@@ -1418,6 +1420,7 @@ function renewSubscriptionAutomatically(subscriber, selectedSub) {
     var paid = fee;
     
     var saveBtn = document.activeElement;
+    if (saveBtn && saveBtn.disabled) return;
     if (saveBtn) {
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري التجديد تلقائياً...';
@@ -1502,12 +1505,13 @@ function openManualRenewModal(prefill) {
     };
 
     document.getElementById('rf_save').onclick = function () {
+        var saveBtn = this;
+        if (saveBtn.disabled) return;
         var fee = Number(document.getElementById('rf_fee').value || 0);
         var paid = Number(document.getElementById('rf_paid').value || 0);
         if (fee <= 0) { showToast('سعر الاشتراك يجب أن يكون أكبر من صفر', 'error'); return; }
         if (paid < 0) { showToast('المبلغ المدفوع لا يمكن أن يكون سالباً', 'error'); return; }
 
-        var saveBtn = this;
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري التجديد...';
 
@@ -1679,6 +1683,8 @@ function openEditSubscriptionModal(subscriptionId) {
     membSelect.onchange = syncFromMembership;
 
     document.getElementById('es_save').onclick = function () {
+        var saveBtn = this;
+        if (saveBtn.disabled) return;
         var fee = Number(feeInput.value || 0);
         var paid = Number(document.getElementById('es_paid').value || 0);
         if (fee <= 0) {
@@ -1690,7 +1696,6 @@ function openEditSubscriptionModal(subscriptionId) {
             return;
         }
 
-        var saveBtn = this;
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري الحفظ...';
 
@@ -1867,6 +1872,8 @@ function openEditSubscriberModal(sub) {
     syncEditSubscriptionFromMembership(false);
 
     document.getElementById('ef_save').onclick = function () {
+        var saveBtn = this;
+        if (saveBtn.disabled) return;
         var phone = String(document.getElementById('ef_phone').value || '').trim();
 
         var fee = Number(document.getElementById('ef_fee').value || 0);
@@ -1877,7 +1884,6 @@ function openEditSubscriberModal(sub) {
             if (paid < 0 || paid > fee) { showToast('المبلغ المدفوع غير صالح', 'error'); return; }
         }
 
-        var saveBtn = document.getElementById('ef_save');
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري الحفظ...';
 
@@ -2067,10 +2073,16 @@ function openAddMembershipModal() {
     allowVisitsEl.onchange = syncVisitsUi;
     syncVisitsUi();
     document.getElementById('mbf_save').onclick = function () {
+        var saveBtn = this;
+        if (saveBtn.disabled) return;
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
         var allowVisits = !!allowVisitsEl.checked;
         var visitsCount = Number(visitsCountEl.value || 0);
         if (allowVisits && visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
+        
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'جاري الحفظ...';
+
         runApiAction(function () {
             return API.addMembership({
                 name: n,
@@ -2123,9 +2135,15 @@ function openEditMembershipModal(m) {
     syncEditVisitsUi();
 
     document.getElementById('embf_save').onclick = function () {
+        var saveBtn = this;
+        if (saveBtn.disabled) return;
         var allowVisits = !!allowVisitsEl.checked;
         var visitsCount = Number(visitsCountEl.value || 0);
         if (allowVisits && visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
+        
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'جاري الحفظ...';
+
         runApiAction(function () {
             return API.updateMembership(m.id, {
                 name: document.getElementById('embf_name').value,
