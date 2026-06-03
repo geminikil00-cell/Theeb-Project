@@ -1031,6 +1031,14 @@ function formatApiError(err) {
 
 function handleApiError(err) {
     showToast(formatApiError(err), 'error');
+    document.querySelectorAll('.btn-save, .add-new-btn, .btn-danger, #mf_save, #ef_save, #ap_save, #ep_save, #rf_save').forEach(function (btn) {
+        if (btn.disabled) {
+            btn.disabled = false;
+            if (btn.textContent === 'جاري الحفظ...') btn.textContent = 'حفظ';
+            if (btn.textContent === 'جاري التعديل...') btn.textContent = 'حفظ التعديلات';
+            if (btn.textContent === 'جاري التجديد...') btn.textContent = 'تجديد';
+        }
+    });
 }
 
 function runApiAction(action, onSuccess) {
@@ -1205,7 +1213,7 @@ function openAddSubscriberModal() {
         var birthDate = document.getElementById('mf_birthDate').value;
         var finalAddress = city;
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        if (!isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
+        if (phone && !isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
 
         var rowElements = Array.prototype.slice.call(rowsWrap.querySelectorAll('.mf-subscription-row'));
         if (!rowElements.length) {
@@ -1717,7 +1725,7 @@ function openEditSubscriberModal(sub) {
 
     document.getElementById('ef_save').onclick = function () {
         var phone = String(document.getElementById('ef_phone').value || '').trim();
-        if (!isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
+        if (phone && !isValidJordanPhone(phone)) { showToast('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX', 'error'); return; }
         var fee = Number(document.getElementById('ef_fee').value || 0);
         var paid = Number(document.getElementById('ef_paid').value || 0);
         if (addSubToggle.checked) {

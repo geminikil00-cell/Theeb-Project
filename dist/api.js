@@ -1296,10 +1296,10 @@ var API = {
             addr: data.addr || '',
             city: data.city || '',
             address_details: data.address_details || '',
-            birthDate: data.birthDate || '',
-            birthdate: data.birthDate || '',
-            birth_date: data.birthDate || '',
-            date_of_birth: data.birthDate || '',
+            birthDate: data.birthDate || null,
+            birthdate: data.birthDate || null,
+            birth_date: data.birthDate || null,
+            date_of_birth: data.birthDate || null,
             how_known: data.how_known || data.howKnow || '',
             responsible_employee: data.responsible_employee || data.employee || '',
             occupation: data.occupation || data.job || '',
@@ -1397,9 +1397,11 @@ var API = {
         payload.updated_at = nowIso;
         payload.updatedAt = nowIso;
         if (Object.prototype.hasOwnProperty.call(payload, 'birthDate')) {
-            payload.birthdate = payload.birthDate;
-            payload.birth_date = payload.birthDate;
-            payload.date_of_birth = payload.birthDate;
+            var dob = payload.birthDate || null;
+            payload.birthDate = dob;
+            payload.birthdate = dob;
+            payload.birth_date = dob;
+            payload.date_of_birth = dob;
         }
         return patchWithColumnFallback(SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), payload, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'updated_at', 'updatedAt', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
             .then(function (rows) {
