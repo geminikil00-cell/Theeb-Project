@@ -1285,9 +1285,6 @@ var API = {
     addSubscriber: function (data) {
         var auditLabel = getAuditActorLabel();
         var phone = String(data.phone || '').trim();
-        if (!/^07\d{8}$/.test(phone)) {
-            return Promise.reject(new Error('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX'));
-        }
 
         var rec = {
             name: data.name,
