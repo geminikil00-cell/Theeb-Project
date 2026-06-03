@@ -1141,6 +1141,7 @@ function openAddSubscriberModal() {
         var membSelect = rowEl.querySelector('.mf_membership');
         var feeInput = rowEl.querySelector('.mf_fee');
         var daysInput = rowEl.querySelector('.mf_days');
+        var paidInput = rowEl.querySelector('.mf_paid');
         var selectedId = String(membSelect.value || '');
         var selected = DATA.membershipTypes.find(function (m) { return String(m.id) === selectedId; }) || null;
         if (!selected) return;
@@ -1148,7 +1149,11 @@ function openAddSubscriberModal() {
         if (forceFee || !feeInput.value) {
             feeInput.value = Number(selected.price || 0).toFixed(2);
         }
-        daysInput.value = Math.max(1, Number(selected.months || 1)) * 30;
+        if (paidInput && (forceFee || !paidInput.value || Number(paidInput.value) === 0)) {
+            paidInput.value = Number(selected.price || 0).toFixed(2);
+        }
+        var totalDays = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
+        daysInput.value = totalDays || 30;
     }
 
     function createSubscriptionRow() {
@@ -1326,7 +1331,6 @@ function openRenewModal(prefill) {
     var renewMembSelect = document.getElementById('rf_memb');
     var renewFeeInput = document.getElementById('rf_fee');
     var renewFromInput = document.getElementById('rf_from');
-    var renewToInput = document.getElementById('rf_to');
     var renewSubSelect = document.getElementById('rf_sub');
 
     function syncRenewFormFromMembership() {
@@ -1334,12 +1338,14 @@ function openRenewModal(prefill) {
         var selected = DATA.membershipTypes.find(function (m) { return String(m.id) === selectedId; }) || null;
         if (!selected) return;
         renewFeeInput.value = Number(selected.price || 0);
-        if (renewFromInput.value && !renewToInput.value) {
-            var fromDate = parseDateSafe(renewFromInput.value);
-            if (fromDate) {
-                fromDate.setMonth(fromDate.getMonth() + Math.max(1, Number(selected.months || 1)));
-                renewToInput.value = toYmd(fromDate);
-            }
+        var paidInput = document.getElementById('rf_paid');
+        if (paidInput) {
+            paidInput.value = Number(selected.price || 0);
+        }
+        var daysInput = document.getElementById('rf_days');
+        if (daysInput) {
+            var totalDays = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
+            daysInput.value = totalDays || 30;
         }
     }
 
@@ -1360,7 +1366,6 @@ function openRenewModal(prefill) {
                 latestTo.setHours(0, 0, 0, 0);
                 latestTo.setDate(latestTo.getDate() + 1);
                 renewFromInput.value = toYmd(latestTo > today ? latestTo : today);
-                renewToInput.value = '';
             }
         }
     }
@@ -1381,14 +1386,21 @@ function openRenewModal(prefill) {
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري التجديد...';
 
+        var fromVal = document.getElementById('rf_from').value;
+        var daysVal = Number(document.getElementById('rf_days').value || 30);
+        var fromDateObj = parseDateSafe(fromVal) || new Date();
+        var toDateObj = new Date(fromDateObj.getTime());
+        toDateObj.setDate(toDateObj.getDate() + daysVal);
+        var calculatedToYmd = toYmd(toDateObj);
+
         runApiAction(function () {
             var selectedOption = renewMembSelect.options[renewMembSelect.selectedIndex];
             return API.renewSubscription({
                 subId: document.getElementById('rf_sub').value,
                 membId: document.getElementById('rf_memb').value,
                 membershipName: selectedOption ? (selectedOption.dataset.name || selectedOption.textContent || '') : '',
-                from: document.getElementById('rf_from').value,
-                to: document.getElementById('rf_to').value,
+                from: fromVal,
+                to: calculatedToYmd,
                 fee: fee,
                 paid: paid,
                 payMethod: 'نقدي',
@@ -1535,7 +1547,8 @@ function openEditSubscriptionModal(subscriptionId) {
         if (!feeInput.value || Number(feeInput.value) <= 0) {
             feeInput.value = Number(selected.price || 0).toFixed(2);
         }
-        daysInput.value = Math.max(1, Number(selected.months || 1)) * 30;
+        var totalDays = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
+        daysInput.value = totalDays || 30;
     }
 
     membSelect.onchange = syncFromMembership;
@@ -1910,12 +1923,10 @@ function openAddEmployeeModal() {
 function openAddMembershipModal() {
     if (!requirePermission('memberships.add', 'ليس لديك صلاحية إضافة عضوية')) return;
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="mbf_name" /></div>';
-    body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="mbf_months" value="1" /></div></div>';
-    body += '<div class="form-group"><label>الأيام الإضافية</label><input type="number" class="form-control" id="mbf_extra" value="0" /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد أيام الاشتراك</label><input type="number" class="form-control" id="mbf_days" value="30" min="1" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="mbf_kind"><option value="normal">عادية</option><option value="deal">عرض</option></select></div><div class="form-group"><label>قالب العرض</label><select class="form-control" id="mbf_preset">' + buildMembershipPromoPresetHtml() + '</select></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="mbf_discount" value="0" min="0" max="100" /></div><div class="form-group"><label>أيقونة العرض</label><input class="form-control" id="mbf_badge" value="🏷" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label><input type="checkbox" id="mbf_allow_visits" /> السماح بعدد الزيارات</label></div><div class="form-group" id="mbf_visits_wrap" style="display:none"><label>عدد الزيارات *</label><input type="number" class="form-control" id="mbf_visits_count" min="1" value="10" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="mbf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="mbf_to" value="' + new Date().toISOString().split('T')[0] + '" /></div></div>';
     body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="mbf_desc" rows="2"></textarea></div>';
     body += '<div class="form-group"><label><input type="checkbox" id="mbf_show_users" /> إظهار للمشتركين</label></div>';
     var footer = '<button class="btn-save" id="mbf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
@@ -1965,8 +1976,8 @@ function openAddMembershipModal() {
             return API.addMembership({
                 name: n,
                 price: document.getElementById('mbf_price').value,
-                months: document.getElementById('mbf_months').value,
-                extra: document.getElementById('mbf_extra').value,
+                months: 0,
+                extra: document.getElementById('mbf_days').value,
                 membership_kind: kind,
                 discount_percent: discount,
                 badge_icon: document.getElementById('mbf_badge').value,
@@ -1976,8 +1987,8 @@ function openAddMembershipModal() {
                 converted_price: (document.getElementById('mbf_converted') ? document.getElementById('mbf_converted').value : 0),
                 description: document.getElementById('mbf_desc').value,
                 show_for_users: !!document.getElementById('mbf_show_users').checked,
-                from: document.getElementById('mbf_from').value,
-                to: document.getElementById('mbf_to').value
+                from: '2000-01-01',
+                to: '2099-12-31'
             });
         }, function () {
             showToast('تم إضافة العضوية', 'success');
@@ -1989,13 +2000,13 @@ function openAddMembershipModal() {
 
 function openEditMembershipModal(m) {
     var creatorMeta = getRecordCreatorMeta(m);
+    var totalDays = Number(m.months || 0) * 30 + Number(m.extra || 0);
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="embf_name" value="' + esc(m.name || '') + '" /></div>';
-    body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="embf_price" value="' + Number(m.price || 0) + '" /></div><div class="form-group"><label>عدد الأشهر</label><input type="number" class="form-control" id="embf_months" value="' + Number(m.months || 1) + '" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>السعر المحول ($)</label><input type="number" class="form-control" id="embf_converted" value="' + Number(m.converted_price || 0) + '" step="0.01" /></div><div class="form-group"><label>الأيام الإضافية</label><input type="number" class="form-control" id="embf_extra" value="' + Number(m.extra || 0) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="embf_price" value="' + Number(m.price || 0) + '" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control" id="embf_days" value="' + totalDays + '" min="1" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>السعر المحول ($)</label><input type="number" class="form-control" id="embf_converted" value="' + Number(m.converted_price || 0) + '" step="0.01" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نوع العضوية</label><select class="form-control" id="embf_kind"><option value="normal"' + (String(m.membership_kind || 'normal') === 'normal' ? ' selected' : '') + '>عادية</option><option value="deal"' + (String(m.membership_kind || 'normal') === 'deal' ? ' selected' : '') + '>عرض</option></select></div><div class="form-group"><label>قالب العرض</label><select class="form-control" id="embf_preset">' + buildMembershipPromoPresetHtml(m.membership_preset || '') + '</select></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>نسبة الخصم (%)</label><input type="number" class="form-control" id="embf_discount" value="' + Number(m.discount_percent || 0) + '" min="0" max="100" /></div><div class="form-group"><label>أيقونة العرض</label><input class="form-control" id="embf_badge" value="' + esc(m.badge_icon || '🏷') + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label><input type="checkbox" id="embf_allow_visits"' + ((m.allow_visits === true || m.allow_visits === 'true' || Number(m.allow_visits || 0) === 1) ? ' checked' : '') + ' /> السماح بعدد الزيارات</label></div><div class="form-group" id="embf_visits_wrap" style="display:none"><label>عدد الزيارات *</label><input type="number" class="form-control" id="embf_visits_count" min="1" value="' + Number(m.visits_count || 0) + '" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>من تاريخ النشر</label><input type="date" class="form-control" id="embf_from" value="' + esc(m.from || '') + '" /></div><div class="form-group"><label>الى تاريخ النشر</label><input type="date" class="form-control" id="embf_to" value="' + esc(m.to || '') + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>أضيف بواسطة (الاسم)</label><input class="form-control" value="' + esc(creatorMeta.username) + '" disabled /></div><div class="form-group"><label>أضيف بواسطة (البريد)</label><input class="form-control" value="' + esc(creatorMeta.email) + '" disabled /></div></div>';
     body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="embf_desc" rows="2">' + esc(m.description || '') + '</textarea></div>';
     body += '<div class="form-group"><label><input type="checkbox" id="embf_show_users"' + ((m.show_for_users === true || m.show_for_users === 'true' || Number(m.show_for_users || 0) === 1) ? ' checked' : '') + ' /> إظهار للمشتركين</label></div>';
@@ -2046,8 +2057,8 @@ function openEditMembershipModal(m) {
             return API.updateMembership(m.id, {
                 name: document.getElementById('embf_name').value,
                 price: Number(document.getElementById('embf_price').value || 0),
-                months: Number(document.getElementById('embf_months').value || 1),
-                extra: Number(document.getElementById('embf_extra').value || 0),
+                months: 0,
+                extra: Number(document.getElementById('embf_days').value || 0),
                 membership_kind: kind,
                 discount_percent: discount,
                 badge_icon: document.getElementById('embf_badge').value,
@@ -2057,8 +2068,8 @@ function openEditMembershipModal(m) {
                 converted_price: Number(document.getElementById('embf_converted').value || 0),
                 description: document.getElementById('embf_desc').value,
                 show_for_users: !!document.getElementById('embf_show_users').checked,
-                from: document.getElementById('embf_from').value,
-                to: document.getElementById('embf_to').value
+                from: '2000-01-01',
+                to: '2099-12-31'
             });
         }, function () {
             showToast('تم تعديل نوع العضوية', 'success');

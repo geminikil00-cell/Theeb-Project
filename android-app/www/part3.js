@@ -184,18 +184,23 @@ function layoutEl() {
 function setStoredSessionUser(user) {
     if (!user) {
         localStorage.removeItem(SESSION_USER_KEY);
+        sessionStorage.removeItem(SESSION_USER_KEY);
         return;
     }
-    localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+    if (sessionStorage.getItem(SESSION_USER_KEY)) {
+        sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+    } else {
+        localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+    }
 }
 
 function getStoredSessionUser() {
     try {
-        var raw = localStorage.getItem(SESSION_USER_KEY);
+        var raw = localStorage.getItem(SESSION_USER_KEY) || sessionStorage.getItem(SESSION_USER_KEY);
         if (!raw) return null;
         var user = JSON.parse(raw);
         return user && user.email ? user : null;
-    } catch {
+    } catch (e) {
         return null;
     }
 }
@@ -297,69 +302,20 @@ function syncCurrentUserRoleFromEmployeeRecord() {
 }
 
 function showLoginScreen() {
-    var root = authRootEl();
-    var layout = layoutEl();
-    if (!root || !layout) return;
-
-    root.style.display = 'block';
-    layout.style.display = 'none';
-
-    root.innerHTML = '<div class="auth-screen"><div class="auth-card"><div class="auth-header"><span class="auth-badge">STEP FITNESS</span><div class="auth-title">تسجيل الدخول</div><div class="auth-subtitle">يرجى تسجيل الدخول للمتابعة إلى لوحة التحكم</div></div><div class="auth-body"><form id="loginForm"><div class="form-group"><label>البريد الإلكتروني</label><input type="email" class="form-control" id="loginEmail" required autocomplete="username" /></div><div class="form-group"><label>كلمة المرور</label><input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" /></div><button type="submit" class="auth-submit" id="loginSubmitBtn">دخول</button></form></div></div></div>';
-
-    var form = document.getElementById('loginForm');
-    if (form) {
-        form.addEventListener('submit', function (e) {
-            e.preventDefault();
-            var emailInput = document.getElementById('loginEmail');
-            var passwordInput = document.getElementById('loginPassword');
-            var submitBtn = document.getElementById('loginSubmitBtn');
-
-            var email = emailInput ? String(emailInput.value || '').trim() : '';
-            var password = passwordInput ? String(passwordInput.value || '') : '';
-
-            if (!email || !password) {
-                showToast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'error');
-                return;
-            }
-
-            if (!API || typeof API.login !== 'function') {
-                showToast('تعذر تهيئة تسجيل الدخول. أعد تحميل الصفحة.', 'error');
-                return;
-            }
-
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.textContent = '...جاري الدخول';
-            }
-
-            Promise.resolve(API.login(email, password))
-                .then(function (res) {
-                    if (!res || !res.user) throw new Error('تعذر تسجيل الدخول');
-                    setCurrentUser(res.user);
-                    showAppAfterLogin();
-                    showToast('مرحباً بك', 'success');
-                })
-                .catch(function (err) {
-                    handleApiError(err);
-                })
-                .finally(function () {
-                    if (submitBtn) {
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = 'دخول';
-                    }
-                });
-        });
-    }
+    window.location.replace('login.html');
 }
 
 function showAppAfterLogin() {
-    var root = authRootEl();
     var layout = layoutEl();
-    if (!root || !layout) return;
+    if (layout) {
+        layout.style.display = 'flex';
+    }
 
-    root.style.display = 'none';
-    root.innerHTML = '';
-    layout.style.display = 'flex';
+    var root = authRootEl();
+    if (root) {
+        root.style.display = 'none';
+        root.innerHTML = '';
+    }
 
     Promise.all([
         API.getSettings().then(function (settings) {
@@ -459,7 +415,7 @@ function handleLogout() {
             setCurrentUser(null);
             DATA.users = [];
             showToast('تم تسجيل الخروج', 'success');
-            showLoginScreen();
+            window.location.replace('login.html');
         }).catch(handleApiError);
         closeModal();
     };
@@ -1077,7 +1033,9 @@ function handleActionClick(btn) {
         }
     }
     else if (action === 'pay') {
-        if (type === 'debt') {
+        if (type === 'subscription') {
+            openAddPaymentModalForSubscription(id);
+        } else if (type === 'debt') {
             openPayDebtModal(id);
         } else if (type === 'employee') {
             openPayEmployeeSalaryModal(id);
@@ -1103,6 +1061,13 @@ function handleActionClick(btn) {
             };
         } else {
             showToast('خيار الدفع غير متاح لهذا العنصر', 'warning');
+        }
+    }
+    else if (action === 'payments') {
+        if (type === 'subscription') {
+            openViewPaymentsModalForSubscription(id);
+        } else {
+            showToast('خيار الدفعات غير متاح لهذا العنصر', 'warning');
         }
     }
     else if (action === 'renew') {
