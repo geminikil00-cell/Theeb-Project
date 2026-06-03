@@ -252,15 +252,15 @@ function renderHome() {
     }, 0);
 
     var html = '<h2 class="page-title">الصفحة الرئيسية</h2><div class="stats-grid">';
-    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
-    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
-    html += '<div class="stat-card" style="background:#F87171;cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
-    html += '<div class="stat-card" style="background:#1E1E1E;cursor:pointer" onclick="navigate(\'employees\')"><div class="stat-info"><div class="stat-value">' + totalEmployees + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card stat-active-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
+    html += '<div class="stat-card stat-subscriptions" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
+    html += '<div class="stat-card stat-total-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card stat-employees" style="cursor:pointer" onclick="navigate(\'employees\')"><div class="stat-info"><div class="stat-value">' + totalEmployees + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👤</div></div>';
     html += '</div><div class="stats-grid">';
-    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-budget\')"><div class="stat-info"><div class="stat-value">' + budget.toFixed(2) + '</div><div class="stat-label">الميزانية</div></div><div class="stat-icon">⚖</div></div>';
-    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'expenses\')"><div class="stat-info"><div class="stat-value">' + expensesTotal.toFixed(2) + '</div><div class="stat-label">المصاريف</div></div><div class="stat-icon">ⓘ</div></div>';
-    html += '<div class="stat-card stat-teal" style="cursor:pointer" onclick="navigate(\'subscribers-checkin\')"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
-    html += '<div class="stat-card stat-orange" style="cursor:pointer" onclick="navigate(\'report-debts\')"><div class="stat-info"><div class="stat-value">' + debtsTotal.toFixed(2) + '</div><div class="stat-label">ديون المشتركين</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-budget" style="cursor:pointer" onclick="navigate(\'report-budget\')"><div class="stat-info"><div class="stat-value">' + budget.toFixed(2) + '</div><div class="stat-label">الميزانية</div></div><div class="stat-icon">⚖</div></div>';
+    html += '<div class="stat-card stat-expenses" style="cursor:pointer" onclick="navigate(\'expenses\')"><div class="stat-info"><div class="stat-value">' + expensesTotal.toFixed(2) + '</div><div class="stat-label">المصاريف</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-visits" style="cursor:pointer" onclick="navigate(\'subscribers-checkin\')"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
+    html += '<div class="stat-card stat-debts" style="cursor:pointer" onclick="navigate(\'report-debts\')"><div class="stat-info"><div class="stat-value">' + debtsTotal.toFixed(2) + '</div><div class="stat-label">ديون المشتركين</div></div><div class="stat-icon">ⓘ</div></div>';
     html += '</div>';
 
     var todayObj = new Date();
@@ -352,14 +352,14 @@ function renderSubscribersOverview() {
     }, 0);
 
     var html = '<h2 class="page-title">نظرة عامة</h2><div class="stats-grid">';
-    html += '<div class="stat-card" style="background:#1E1E1E;cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
-    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
-    html += '<div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
-    html += '<div class="stat-card stat-yellow" style="cursor:pointer" onclick="navigate(\'report-subscribers-inactive\')"><div class="stat-info"><div class="stat-value">' + inactiveSubscribers + '</div><div class="stat-label">المشتركين الغير فعالين</div></div><div class="stat-icon">\u2298</div></div>';
+    html += '<div class="stat-card stat-total-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
+    html += '<div class="stat-card stat-subscriptions" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
+    html += '<div class="stat-card stat-active-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
+    html += '<div class="stat-card stat-inactive-subscribers" style="cursor:pointer" onclick="navigate(\'report-subscribers-inactive\')"><div class="stat-info"><div class="stat-value">' + inactiveSubscribers + '</div><div class="stat-label">المشتركين الغير فعالين</div></div><div class="stat-icon">\u2298</div></div>';
     html += '</div><div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">';
-    html += '<div class="stat-card stat-teal" style="cursor:pointer" onclick="navigate(\'subscribers-checkin\')"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
-    html += '<div class="stat-card stat-orange" style="cursor:pointer" onclick="navigate(\'report-debts\')"><div class="stat-info"><div class="stat-value">' + debtTotal.toFixed(2) + '</div><div class="stat-label">ديون الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
-    html += '<div class="stat-card" style="background:#F97316;cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + subscriptionsTotal.toFixed(2) + '</div><div class="stat-label">الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-visits" style="cursor:pointer" onclick="navigate(\'subscribers-checkin\')"><div class="stat-info"><div class="stat-value">' + todayVisits + '</div><div class="stat-label">زيارات المشتركين اليوم</div></div><div class="stat-icon">⏱</div></div>';
+    html += '<div class="stat-card stat-debts" style="cursor:pointer" onclick="navigate(\'report-debts\')"><div class="stat-info"><div class="stat-value">' + debtTotal.toFixed(2) + '</div><div class="stat-label">ديون الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
+    html += '<div class="stat-card stat-subscriptions-total" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + subscriptionsTotal.toFixed(2) + '</div><div class="stat-label">الاشتراكات</div></div><div class="stat-icon">ⓘ</div></div>';
     html += '</div><div class="charts-grid">';
     html += '<div class="chart-card pie-chart-container"><h3>ذكور / إناث</h3><div class="chart-wrapper"><canvas id="pieChart" width="250" height="250"></canvas></div></div>';
     html += '<div class="chart-card"><h3>أعمار المشتركين الفعلية</h3><div class="chart-wrapper"><canvas id="ageChart"></canvas></div></div>';
@@ -1305,12 +1305,12 @@ function renderEmployeesOverview() {
 
     var html = '<h2 class="page-title">نظرة عامة</h2>';
     html += '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">';
-    html += '<div class="stat-card" style="background:#C2148D;cursor:pointer" onclick="navigate(\'definitions\')"><div class="stat-info"><div class="stat-value">' + permissionsCount + '</div><div class="stat-label">الصلاحيات</div></div><div class="stat-icon">🔒</div></div>';
-    html += '<div class="stat-card" style="background:#7EC7E3;cursor:pointer" onclick="navigate(\'roles\')"><div class="stat-info"><div class="stat-value">' + rolesCount + '</div><div class="stat-label">الأدوار</div></div><div class="stat-icon">🪪</div></div>';
-    html += '<div class="stat-card" style="background:#F5D414;cursor:pointer" onclick="navigate(\'employees\')"><div class="stat-info"><div class="stat-value">' + employeesCount + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👥</div></div>';
+    html += '<div class="stat-card stat-permissions" style="cursor:pointer" onclick="navigate(\'definitions\')"><div class="stat-info"><div class="stat-value">' + permissionsCount + '</div><div class="stat-label">الصلاحيات</div></div><div class="stat-icon">🔒</div></div>';
+    html += '<div class="stat-card stat-roles" style="cursor:pointer" onclick="navigate(\'roles\')"><div class="stat-info"><div class="stat-value">' + rolesCount + '</div><div class="stat-label">الأدوار</div></div><div class="stat-icon">🪪</div></div>';
+    html += '<div class="stat-card stat-employees-list" style="cursor:pointer" onclick="navigate(\'employees\')"><div class="stat-info"><div class="stat-value">' + employeesCount + '</div><div class="stat-label">الموظفين</div></div><div class="stat-icon">👥</div></div>';
     html += '</div>';
     html += '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">';
-    html += '<div></div><div></div><div class="stat-card stat-green" style="cursor:pointer" onclick="navigate(\'report-salaries\')"><div class="stat-info"><div class="stat-value">' + totalSalaries.toFixed(2) + '</div><div class="stat-label">الرواتب</div></div><div class="stat-icon">💵</div></div>';
+    html += '<div></div><div></div><div class="stat-card stat-salaries" style="cursor:pointer" onclick="navigate(\'report-salaries\')"><div class="stat-info"><div class="stat-value">' + totalSalaries.toFixed(2) + '</div><div class="stat-label">الرواتب</div></div><div class="stat-icon">💵</div></div>';
     html += '</div>';
     html += '<div class="year-select-wrapper"><select class="year-select" id="employeesOverviewYear"><option>2026</option></select></div>';
     html += '<div class="charts-grid"><div class="chart-card"><h3>تقرير دخل/موظفين لكل شهر</h3><div class="chart-wrapper"><canvas id="employeesOverviewChart"></canvas></div></div></div>';

@@ -6,112 +6,112 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Step Fitness Gym - لوحة التحكم</title>
   <meta name="description" content="لوحة إدارة صالة ستيب فتنس - إدارة المشتركين والاشتراكات والتقارير" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap"
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap"
     rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20260410232501" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="/styles.css?v=20260603000001" />
 </head>
 
 <body>
-  <div id="authRoot"></div>
-  <div class="layout" id="layout">
+  <div class="layout" id="layout" style="display: none;">
     <!-- Mobile Overlay -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <!-- Sidebar (Right Side in RTL) -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <img class="logo-img" src="step%20fitness%20gym%20logo.png" alt="Step Fitness Gym Logo" />
+        <img class="logo-img" src="/step%20fitness%20gym%20logo.png" alt="Step Fitness Gym Logo" />
         <h1>STEP FITNESS GYM</h1>
       </div>
       <div class="quick-actions-sidebar">
-        <button class="sidebar-action-btn red" data-quick-action="signout" title="Sign out">⏻</button>
-        <button class="sidebar-action-btn green" data-quick-action="profile" title="Profile">👤</button>
+        <button class="sidebar-action-btn red" data-quick-action="signout" title="Sign out"><i data-lucide="log-out"></i></button>
+        <button class="sidebar-action-btn green" data-quick-action="profile" title="Profile"><i data-lucide="user"></i></button>
         <button class="sidebar-action-btn yellow" data-quick-action="change-password"
-          title="Change password">🔑</button>
+          title="Change password"><i data-lucide="key"></i></button>
       </div>
       <nav id="sidebarNav">
         <button class="nav-item active" data-page="home">
-          <span class="nav-icon">⌂</span> الصفحة الرئيسية
+          <span class="nav-icon"><i data-lucide="home"></i></span> الصفحة الرئيسية
         </button>
 
         <div class="nav-group">
           <button class="nav-item nav-parent" data-toggle="subscribers-menu">
-            <span class="nav-icon">👥</span> المشتركين
+            <span class="nav-icon"><i data-lucide="users"></i></span> المشتركين
             <span class="nav-arrow">◂</span>
           </button>
           <div class="nav-submenu" id="subscribers-menu">
             <button class="nav-item sub" data-page="subscribers-overview">
-              <span class="nav-icon">◉</span> نظرة عامة
+              <span class="nav-icon"><i data-lucide="trending-up"></i></span> نظرة عامة
             </button>
             <button class="nav-item sub" data-page="subscribers-list">
-              <span class="nav-icon">👤</span> المشتركين
+              <span class="nav-icon"><i data-lucide="user"></i></span> المشتركين
             </button>
             <button class="nav-item sub" data-page="subscribers-checkin">
-              <span class="nav-icon">✅</span> دخول المشتركين
+              <span class="nav-icon"><i data-lucide="check-circle"></i></span> دخول المشتركين
             </button>
           </div>
         </div>
 
         <div class="nav-group">
           <button class="nav-item nav-parent" data-toggle="accounting-menu">
-            <span class="nav-icon">🧾</span> المحاسبة والأصول
+            <span class="nav-icon"><i data-lucide="credit-card"></i></span> المحاسبة والأصول
             <span class="nav-arrow">◂</span>
           </button>
           <div class="nav-submenu" id="accounting-menu">
             <button class="nav-item sub" data-page="accounting-overview">
-              <span class="nav-icon">📈</span> نظرة عامة
+              <span class="nav-icon"><i data-lucide="trending-up"></i></span> نظرة عامة
             </button>
             <button class="nav-item sub" data-page="memberships">
-              <span class="nav-icon">🎟</span> العضويات
+              <span class="nav-icon"><i data-lucide="tag"></i></span> العضويات
             </button>
             <button class="nav-item sub" data-page="expenses">
-              <span class="nav-icon">💸</span> المصاريف
+              <span class="nav-icon"><i data-lucide="wallet"></i></span> المصاريف
             </button>
           </div>
         </div>
 
         <div class="nav-group">
           <button class="nav-item nav-parent" data-toggle="reports-menu">
-            <span class="nav-icon">📊</span> التقارير
+            <span class="nav-icon"><i data-lucide="bar-chart-3"></i></span> التقارير
             <span class="nav-arrow">◂</span>
           </button>
           <div class="nav-submenu" id="reports-menu">
             <button class="nav-item sub" data-page="report-debts">
-              <span class="nav-icon">🧾</span> تقرير الديون
+              <span class="nav-icon"><i data-lucide="file-text"></i></span> تقرير الديون
             </button>
             <button class="nav-item sub" data-page="report-sales">
-              <span class="nav-icon">📉</span> تقرير المبيعات والمصاريف
+              <span class="nav-icon"><i data-lucide="file-text"></i></span> تقرير المبيعات والمصاريف
             </button>
             <button class="nav-item sub" data-page="report-salaries">
-              <span class="nav-icon">💼</span> تقرير رواتب الموظفين
+              <span class="nav-icon"><i data-lucide="file-text"></i></span> تقرير رواتب الموظفين
             </button>
             <button class="nav-item sub" data-page="report-payments">
-              <span class="nav-icon">💳</span> تقرير الدفعات
+              <span class="nav-icon"><i data-lucide="file-text"></i></span> تقرير الدفعات
             </button>
             <button class="nav-item sub" data-page="report-budget">
-              <span class="nav-icon">🧮</span> تقرير الميزانية
+              <span class="nav-icon"><i data-lucide="file-text"></i></span> تقرير الميزانية
             </button>
             <button class="nav-item sub nav-parent" data-toggle="report-subscribers-menu">
-              <span class="nav-icon">👥</span> تقرير المشتركين
+              <span class="nav-icon"><i data-lucide="users"></i></span> تقرير المشتركين
               <span class="nav-arrow">◂</span>
             </button>
             <div class="nav-submenu" id="report-subscribers-menu">
               <button class="nav-item sub" data-page="report-subscribers-inactive">
-                <span class="nav-icon">⦸</span> الغير فعالين
+                <span class="nav-icon"><i data-lucide="user-x"></i></span> الغير فعالين
               </button>
               <button class="nav-item sub" data-page="report-subscribers-operations">
-                <span class="nav-icon">✓</span> الفعالين
+                <span class="nav-icon"><i data-lucide="user-check"></i></span> الفعالين
               </button>
               <button class="nav-item sub" data-page="report-subscribers-subscriptions">
-                <span class="nav-icon">🔔</span> تقرير الاشتراكات
+                <span class="nav-icon"><i data-lucide="bell"></i></span> تقرير الاشتراكات
               </button>
               <button class="nav-item sub" data-page="report-subscribers-frozen">
-                <span class="nav-icon">❄</span> تقرير الاشتراكات المجمدة
+                <span class="nav-icon"><i data-lucide="snowflake"></i></span> تقرير الاشتراكات المجمدة
               </button>
               <button class="nav-item sub" data-page="report-memberships">
-                <span class="nav-icon">📣</span> تقرير العضويات
+                <span class="nav-icon"><i data-lucide="award"></i></span> تقرير العضويات
               </button>
             </div>
           </div>
@@ -119,32 +119,32 @@
 
         <div class="nav-group">
           <button class="nav-item nav-parent" data-toggle="employees-menu">
-            <span class="nav-icon">👤</span> الموظفين
+            <span class="nav-icon"><i data-lucide="contact"></i></span> الموظفين
             <span class="nav-arrow">◂</span>
           </button>
           <div class="nav-submenu" id="employees-menu">
             <button class="nav-item sub" data-page="employees-overview">
-              <span class="nav-icon">🙂</span> نظرة عامة
+              <span class="nav-icon"><i data-lucide="trending-up"></i></span> نظرة عامة
             </button>
             <button class="nav-item sub" data-page="employees">
-              <span class="nav-icon">🧑</span> الموظفين
+              <span class="nav-icon"><i data-lucide="user"></i></span> الموظفين
             </button>
             <button class="nav-item sub" data-page="roles">
-              <span class="nav-icon">🛡</span> الأدوار
+              <span class="nav-icon"><i data-lucide="shield"></i></span> الأدوار
             </button>
           </div>
         </div>
 
         <button class="nav-item" data-page="definitions">
-          <span class="nav-icon">🗂</span> التعريفات
+          <span class="nav-icon"><i data-lucide="folder"></i></span> التعريفات
         </button>
 
         <button class="nav-item" data-page="settings">
-          <span class="nav-icon">⚙</span> الإعدادات
+          <span class="nav-icon"><i data-lucide="settings"></i></span> الإعدادات
         </button>
 
         <button class="nav-item superuser-only" id="navUserManagement" data-page="user-management" style="display:none">
-          <span class="nav-icon">👑</span> إدارة المستخدمين
+          <span class="nav-icon"><i data-lucide="crown"></i></span> إدارة المستخدمين
         </button>
       </nav>
     </aside>
@@ -188,9 +188,9 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script src="env.js?v=20260531000002"></script>
-  <script src="api.js?v=20260531000002"></script>
-  <script src="boot.js?v=20260531000002"></script>
+  <script src="/env.js?v=20260531000002"></script>
+  <script src="/api.js?v=20260531000002"></script>
+  <script src="/boot.js?v=20260531000002"></script>
 </body>
 
 </html>

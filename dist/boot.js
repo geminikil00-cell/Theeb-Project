@@ -28,7 +28,7 @@
         }
         var script = document.createElement('script');
         script.id = 'appJsScript';
-        script.src = 'app.js?v=' + Date.now();
+        script.src = '/app.js?v=' + Date.now();
         document.body.appendChild(script);
     }
 
@@ -37,7 +37,7 @@
         if (saved && saved.email) {
             loadAppJs();
         } else {
-            window.location.replace('login.html');
+            window.location.replace('/login.html');
         }
     }
 

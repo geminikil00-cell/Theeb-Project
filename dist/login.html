@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Step Fitness Gym - تسجيل الدخول</title>
   <meta name="description" content="تسجيل الدخول لوحة إدارة صالة ستيب فتنس" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap"
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20260531000002" />
+  <link rel="stylesheet" href="/styles.css?v=20260603000001" />
   <style>
     .form-checkbox-group {
       display: flex;
@@ -48,7 +48,7 @@
     <div class="auth-card">
       <div class="auth-header">
         <div class="logo-container">
-          <img src="step%20fitness%20gym%20logo.png" alt="Step Fitness Gym Logo" />
+          <img src="/step%20fitness%20gym%20logo.png" alt="Step Fitness Gym Logo" />
         </div>
         <span class="auth-badge">STEP FITNESS</span>
         <div class="auth-title">تسجيل الدخول</div>
@@ -76,8 +76,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="env.js?v=20260531000002"></script>
-  <script src="api.js?v=20260531000002"></script>
+  <script src="/env.js?v=20260531000002"></script>
+  <script src="/api.js?v=20260531000002"></script>
   <script>
     (function () {
       var SESSION_USER_KEY = 'theeb_current_user_v1';
@@ -88,7 +88,7 @@
         try {
           var u = JSON.parse(saved);
           if (u && u.email) {
-            window.location.replace('index.html');
+            window.location.replace('/index.html');
             return;
           }
         } catch(e) {}
@@ -148,7 +148,7 @@
 
                 if (submitBtn) submitBtn.textContent = 'تم الدخول، جاري التحميل...';
                 
-                window.location.replace('index.html');
+                window.location.replace('/index.html');
               })
               .catch(function (err) {
                 var msg = err && err.message ? err.message : 'البريد الإلكتروني أو كلمة المرور غير صحيحة';

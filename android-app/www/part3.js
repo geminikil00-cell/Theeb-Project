@@ -302,7 +302,7 @@ function syncCurrentUserRoleFromEmployeeRecord() {
 }
 
 function showLoginScreen() {
-    window.location.replace('login.html');
+    window.location.replace('/login.html');
 }
 
 function showAppAfterLogin() {
@@ -433,7 +433,7 @@ function handleLogout() {
             setCurrentUser(null);
             DATA.users = [];
             showToast('تم تسجيل الخروج', 'success');
-            window.location.replace('login.html');
+            window.location.replace('/login.html');
         }).catch(handleApiError);
         closeModal();
     };
@@ -708,6 +708,9 @@ function navigate(page, skipPushState) {
         var fn = PAGE_MAP[page] || renderHome;
         pageContent.innerHTML = fn();
         initializeTablePagination();
+        if (typeof lucide !== 'undefined' && lucide.createIcons) {
+            try { lucide.createIcons(); } catch(e) {}
+        }
         refreshSidebarByPermissions();
         document.querySelectorAll('#sidebarNav .nav-item').forEach(function (el) { el.classList.remove('active'); if (el.dataset.page === page) el.classList.add('active') });
         document.querySelectorAll('#sidebarNav .nav-item.sub').forEach(function (el) {
@@ -1278,8 +1281,12 @@ function initAppUI() {
         notificationTrigger.onclick = showExpiryNotificationModal;
         notificationTrigger.style.cssText = 'cursor:pointer;margin-right:1rem;position:relative;font-size:1.2rem;display:none';
         notificationTrigger.title = 'تنبيهات انتهاء الاشتراك';
-        notificationTrigger.innerHTML = '🔔<span id="expiryCount" style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:white;font-size:0.7rem;padding:2px 5px;border-radius:50%;font-weight:bold">0</span>';
+        notificationTrigger.innerHTML = '<i data-lucide="bell"></i><span id="expiryCount" style="position:absolute;top:-5px;right:-5px;background:#f43f5e;color:white;font-size:0.7rem;padding:2px 5px;border-radius:50%;font-weight:bold">0</span>';
         topbarRight.appendChild(notificationTrigger);
+    }
+
+    if (typeof lucide !== 'undefined' && lucide.createIcons) {
+        try { lucide.createIcons(); } catch(e) {}
     }
 
     initAuthFlow();
