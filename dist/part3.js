@@ -1,3 +1,285 @@
+// ============= THEME MANAGEMENT =============
+var THEMES = {
+    blush_rose: {
+        light: {
+            '--accent-primary': '#DB2777',
+            '--accent-secondary': '#9061F9',
+            '--accent-soft': '#FCE7F3',
+            '--accent-glow': 'rgba(219, 39, 119, 0.08)',
+            '--bg-main': '#FFF8F9',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#FFF0F3',
+            '--text-primary': '#4C2834',
+            '--text-muted': '#9C858C',
+            '--border-color': '#FFE4E6'
+        },
+        dark: {
+            '--accent-primary': '#DB2777',
+            '--accent-secondary': '#9061F9',
+            '--accent-soft': '#4C2834',
+            '--accent-glow': 'rgba(219, 39, 119, 0.12)',
+            '--bg-main': '#251219',
+            '--bg-surface': '#331A24',
+            '--bg-sidebar': '#200D14',
+            '--text-primary': '#FCE7F3',
+            '--text-muted': '#BFA5B0',
+            '--border-color': '#492835'
+        }
+    },
+    lavender_mist: {
+        light: {
+            '--accent-primary': '#7C3AED',
+            '--accent-secondary': '#C026D3',
+            '--accent-soft': '#F3E8FF',
+            '--accent-glow': 'rgba(124, 58, 237, 0.08)',
+            '--bg-main': '#FAF5FF',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#F5F3FF',
+            '--text-primary': '#2D1F3D',
+            '--text-muted': '#8B7A9E',
+            '--border-color': '#E9D5FF'
+        },
+        dark: {
+            '--accent-primary': '#A78BFA',
+            '--accent-secondary': '#D946EF',
+            '--accent-soft': '#2D1F3D',
+            '--accent-glow': 'rgba(167, 139, 250, 0.12)',
+            '--bg-main': '#120B1E',
+            '--bg-surface': '#1C122B',
+            '--bg-sidebar': '#0F0A1A',
+            '--text-primary': '#F3E8FF',
+            '--text-muted': '#A89DB8',
+            '--border-color': '#2D1F3D'
+        }
+    },
+    fresh_mint: {
+        light: {
+            '--accent-primary': '#059669',
+            '--accent-secondary': '#06B6D4',
+            '--accent-soft': '#D1FAE5',
+            '--accent-glow': 'rgba(5, 150, 105, 0.08)',
+            '--bg-main': '#F0FDF4',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#E6FDF0',
+            '--text-primary': '#0F2D24',
+            '--text-muted': '#7CA095',
+            '--border-color': '#D1FAE5'
+        },
+        dark: {
+            '--accent-primary': '#34D399',
+            '--accent-secondary': '#22D3EE',
+            '--accent-soft': '#0F2D24',
+            '--accent-glow': 'rgba(52, 211, 153, 0.12)',
+            '--bg-main': '#081C15',
+            '--bg-surface': '#122A21',
+            '--bg-sidebar': '#051510',
+            '--text-primary': '#ECFDF5',
+            '--text-muted': '#7CA095',
+            '--border-color': '#1B3E32'
+        }
+    },
+    sky_breeze: {
+        light: {
+            '--accent-primary': '#2563EB',
+            '--accent-secondary': '#3B82F6',
+            '--accent-soft': '#DBEAFE',
+            '--accent-glow': 'rgba(37, 99, 235, 0.08)',
+            '--bg-main': '#EFF6FF',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#E0F2FE',
+            '--text-primary': '#1E293B',
+            '--text-muted': '#64748B',
+            '--border-color': '#E2E8F0'
+        },
+        dark: {
+            '--accent-primary': '#60A5FA',
+            '--accent-secondary': '#93C5FD',
+            '--accent-soft': '#1E293B',
+            '--accent-glow': 'rgba(96, 165, 250, 0.12)',
+            '--bg-main': '#0F172A',
+            '--bg-surface': '#1E293B',
+            '--bg-sidebar': '#0B0F19',
+            '--text-primary': '#F8FAFC',
+            '--text-muted': '#94A3B8',
+            '--border-color': '#334155'
+        }
+    },
+    peach_sorbet: {
+        light: {
+            '--accent-primary': '#EA580C',
+            '--accent-secondary': '#F43F5E',
+            '--accent-soft': '#FFEDD5',
+            '--accent-glow': 'rgba(234, 88, 12, 0.08)',
+            '--bg-main': '#FFF8F6',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#FFF1EC',
+            '--text-primary': '#4A2015',
+            '--text-muted': '#9C8078',
+            '--border-color': '#FFEDD5'
+        },
+        dark: {
+            '--accent-primary': '#FB923C',
+            '--accent-secondary': '#FB7185',
+            '--accent-soft': '#4A2015',
+            '--accent-glow': 'rgba(251, 146, 60, 0.12)',
+            '--bg-main': '#2A120B',
+            '--bg-surface': '#3A1E14',
+            '--bg-sidebar': '#200D08',
+            '--text-primary': '#FFEDD5',
+            '--text-muted': '#BFA59D',
+            '--border-color': '#4E2A1F'
+        }
+    },
+    strawberry_cream: {
+        light: {
+            '--accent-primary': '#E11D48',
+            '--accent-secondary': '#DB2777',
+            '--accent-soft': '#FFE4E6',
+            '--accent-glow': 'rgba(225, 29, 72, 0.08)',
+            '--bg-main': '#FFF5F6',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#FFEAEB',
+            '--text-primary': '#4C101E',
+            '--text-muted': '#9C7E85',
+            '--border-color': '#FFE4E6'
+        },
+        dark: {
+            '--accent-primary': '#FB7185',
+            '--accent-secondary': '#F472B6',
+            '--accent-soft': '#4C101E',
+            '--accent-glow': 'rgba(251, 113, 133, 0.12)',
+            '--bg-main': '#280811',
+            '--bg-surface': '#38141F',
+            '--bg-sidebar': '#20040A',
+            '--text-primary': '#FFE4E6',
+            '--text-muted': '#C4A5AC',
+            '--border-color': '#4E1B29'
+        }
+    },
+    cocoa_orchid: {
+        light: {
+            '--accent-primary': '#854D0E',
+            '--accent-secondary': '#C026D3',
+            '--accent-soft': '#FEF9C3',
+            '--accent-glow': 'rgba(133, 77, 14, 0.08)',
+            '--bg-main': '#FCFAF2',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#F9F6EA',
+            '--text-primary': '#37250E',
+            '--text-muted': '#8E7E6E',
+            '--border-color': '#FEF08A'
+        },
+        dark: {
+            '--accent-primary': '#FACC15',
+            '--accent-secondary': '#D946EF',
+            '--accent-soft': '#37250E',
+            '--accent-glow': 'rgba(250, 204, 21, 0.12)',
+            '--bg-main': '#201405',
+            '--bg-surface': '#2E1E0F',
+            '--bg-sidebar': '#170D03',
+            '--text-primary': '#FEF08A',
+            '--text-muted': '#BCAFA1',
+            '--border-color': '#422F1E'
+        }
+    },
+    matcha_latte: {
+        light: {
+            '--accent-primary': '#65A30D',
+            '--accent-secondary': '#16A34A',
+            '--accent-soft': '#ECFCCB',
+            '--accent-glow': 'rgba(101, 163, 13, 0.08)',
+            '--bg-main': '#F7FDF0',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#EEF9E4',
+            '--text-primary': '#22350C',
+            '--text-muted': '#7E906E',
+            '--border-color': '#D9F99D'
+        },
+        dark: {
+            '--accent-primary': '#A3E635',
+            '--accent-secondary': '#4ADE80',
+            '--accent-soft': '#22350C',
+            '--accent-glow': 'rgba(163, 230, 53, 0.12)',
+            '--bg-main': '#121E06',
+            '--bg-surface': '#1E2F10',
+            '--bg-sidebar': '#0E1603',
+            '--text-primary': '#ECFCCB',
+            '--text-muted': '#9AA58E',
+            '--border-color': '#2F481B'
+        }
+    },
+    golden_coral: {
+        light: {
+            '--accent-primary': '#EA580C',
+            '--accent-secondary': '#F59E0B',
+            '--accent-soft': '#FFEDD5',
+            '--accent-glow': 'rgba(234, 88, 12, 0.08)',
+            '--bg-main': '#FFFBF7',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#FFF5E9',
+            '--text-primary': '#451E0E',
+            '--text-muted': '#967A6D',
+            '--border-color': '#FED7AA'
+        },
+        dark: {
+            '--accent-primary': '#F97316',
+            '--accent-secondary': '#F59E0B',
+            '--accent-soft': '#451E0E',
+            '--accent-glow': 'rgba(249, 115, 22, 0.12)',
+            '--bg-main': '#240F05',
+            '--bg-surface': '#331C0E',
+            '--bg-sidebar': '#190902',
+            '--text-primary': '#FFE7D9',
+            '--text-muted': '#BFA497',
+            '--border-color': '#4C2915'
+        }
+    },
+    velvet_night: {
+        light: {
+            '--accent-primary': '#9333EA',
+            '--accent-secondary': '#DB2777',
+            '--accent-soft': '#F3E8FF',
+            '--accent-glow': 'rgba(147, 51, 234, 0.08)',
+            '--bg-main': '#FAF7FD',
+            '--bg-surface': '#FFFFFF',
+            '--bg-sidebar': '#F5EDFC',
+            '--text-primary': '#3B1A5C',
+            '--text-muted': '#8F7CA0',
+            '--border-color': '#E9D5FF'
+        },
+        dark: {
+            '--accent-primary': '#C084FC',
+            '--accent-secondary': '#F472B6',
+            '--accent-soft': '#3B1A5C',
+            '--accent-glow': 'rgba(192, 132, 252, 0.12)',
+            '--bg-main': '#170D22',
+            '--bg-surface': '#251735',
+            '--bg-sidebar': '#11081A',
+            '--text-primary': '#F3E8FF',
+            '--text-muted': '#B5A5C7',
+            '--border-color': '#3D2456'
+        }
+    }
+};
+
+function applyTheme(themeName) {
+    var baseTheme = THEMES[themeName] || THEMES['blush_rose'];
+    var isDark = document.documentElement.classList.contains('dark-mode');
+    var vars = isDark ? baseTheme.dark : baseTheme.light;
+    for (var key in vars) {
+        document.documentElement.style.setProperty(key, vars[key]);
+    }
+}
+
+function changeTheme(themeName) {
+    if (!state.settings) state.settings = {};
+    state.settings.activeTheme = themeName;
+    applyTheme(themeName);
+    API.updateSetting('activeTheme', themeName).then(function () {
+        showToast('تم تطبيق وحفظ المظهر الجديد', 'success');
+    }).catch(handleApiError);
+}
+
 // ============= SETTINGS PAGE =============
 function renderSettings() {
     var settings = state.settings || {
@@ -12,13 +294,15 @@ function renderSettings() {
         profileLastName: '',
         profilePhone: '',
         profileNationalId: '',
-        profileAvatar: ''
+        profileAvatar: '',
+        activeTheme: 'blush_rose'
     };
     var html = '<h2 class="page-title">الإعدادات</h2>';
 
     // Appearance
     html += '<div class="settings-section"><div class="settings-section-title">🎨 المظهر</div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">الوضع الليلي</div><div class="settings-row-desc">تبديل بين الوضع الفاتح والداكن</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_nightMode" ' + (settings.nightMode ? 'checked' : '') + ' onchange="toggleNightMode(this.checked)" /><span class="toggle-slider"></span></label></div></div>';
+    html += '<div class="settings-row"><div><div class="settings-row-label">سمة الألوان</div><div class="settings-row-desc">اختر السمة التي تفضلها للوحة التحكم</div></div><div class="settings-row-value"><select class="settings-select" id="set_theme" onchange="changeTheme(this.value)"><option value="blush_rose" ' + (settings.activeTheme === 'blush_rose' ? 'selected' : '') + '>بلش روز (الافتراضي)</option><option value="lavender_mist" ' + (settings.activeTheme === 'lavender_mist' ? 'selected' : '') + '>الخزامى الملكي</option><option value="fresh_mint" ' + (settings.activeTheme === 'fresh_mint' ? 'selected' : '') + '>نعناع منعش</option><option value="sky_breeze" ' + (settings.activeTheme === 'sky_breeze' ? 'selected' : '') + '>نسيم السماء</option><option value="peach_sorbet" ' + (settings.activeTheme === 'peach_sorbet' ? 'selected' : '') + '>خوخ دافئ</option><option value="strawberry_cream" ' + (settings.activeTheme === 'strawberry_cream' ? 'selected' : '') + '>كريم الفراولة</option><option value="cocoa_orchid" ' + (settings.activeTheme === 'cocoa_orchid' ? 'selected' : '') + '>شوكولاتة هادئة</option><option value="matcha_latte" ' + (settings.activeTheme === 'matcha_latte' ? 'selected' : '') + '>شاي الماتشا</option><option value="golden_coral" ' + (settings.activeTheme === 'golden_coral' ? 'selected' : '') + '>مرجان ذهبي</option><option value="velvet_night" ' + (settings.activeTheme === 'velvet_night' ? 'selected' : '') + '>مخمل داكن</option></select></div></div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">اللغة</div><div class="settings-row-desc">لغة واجهة المستخدم</div></div><div class="settings-row-value"><select class="settings-select" id="set_language" onchange="state.settings.language=this.value;API.updateSetting(\'language\',this.value).then(function(){showToast(\'تم تحديث اللغة\',\'success\')}).catch(handleApiError)"><option value="ar" ' + (settings.language === 'ar' ? 'selected' : '') + '>العربية</option><option value="en" ' + (settings.language === 'en' ? 'selected' : '') + '>English</option></select></div></div>';
     html += '</div>';
 
@@ -397,6 +681,10 @@ function toggleNightMode(on) {
     document.documentElement.classList.toggle('dark-mode', on);
     state.settings.nightMode = !!on;
     API.updateSetting('nightMode', on).catch(handleApiError);
+    
+    var currentTheme = (state.settings && state.settings.activeTheme) ? state.settings.activeTheme : 'blush_rose';
+    applyTheme(currentTheme);
+    
     showToast(on ? 'تم تفعيل الوضع الليلي' : 'تم إيقاف الوضع الليلي', 'success');
 }
 
@@ -406,6 +694,8 @@ function applyNightModeOnLoad() {
     } else {
         document.documentElement.classList.remove('dark-mode');
     }
+    var currentTheme = (state.settings && state.settings.activeTheme) ? state.settings.activeTheme : 'blush_rose';
+    applyTheme(currentTheme);
 }
 
 // ============= CHANGE PASSWORD MODAL =============
