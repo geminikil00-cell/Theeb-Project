@@ -1168,7 +1168,7 @@ function openAddSubscriberModal() {
         row.style.marginBottom = '.6rem';
         row.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem"><strong>اشتراك #' + rowSeq + '</strong><button type="button" class="btn-cancel mf_remove_sub" style="padding:.25rem .5rem;font-size:.72rem">حذف</button></div>' +
             '<div class="form-group"><label>العضوية</label><select class="form-control mf_membership">' + membOpts + '</select></div>' +
-            '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control mf_from" value="' + todayValue + '" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control mf_days" min="1" value="30" /></div></div>' +
+            '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control mf_from" value="' + todayValue + '" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control mf_days" min="1" value="30" disabled readonly /></div></div>' +
             '<div class="form-row"><div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control mf_fee" min="0" step="0.01" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control mf_paid" min="0" step="0.01" value="0" /></div></div>' +
             '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control mf_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control mf_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>' +
             '<div class="form-group"><label>نوع الدفع</label><select class="form-control mf_payment_type"><option>أول مرة</option><option>تجديد</option><option>دين</option></select></div>';
@@ -1208,6 +1208,7 @@ function openAddSubscriberModal() {
         var phone = document.getElementById('mf_phone').value.trim();
         var city = document.getElementById('mf_city').value;
         var birthDate = document.getElementById('mf_birthDate').value;
+        if (!birthDate) birthDate = null;
         var finalAddress = city;
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
 
@@ -1453,7 +1454,7 @@ function openManualRenewModal(prefill) {
     var membOpts = buildMembershipOptionsHtml();
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><div style="display:flex;gap:8px"><select class="form-control" id="rf_memb" style="flex:1">' + membOpts + '</select><button type="button" class="add-new-btn" id="rf_add_membership" style="white-space:nowrap">+ نوع عضوية</button></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control" id="rf_days" min="1" value="30" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control" id="rf_days" min="1" value="30" disabled readonly /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="rf_fee" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="rf_paid" value="0" /></div></div>';
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
@@ -1893,7 +1894,7 @@ function openEditSubscriberModal(sub) {
                 phone: phone,
                 gender: document.getElementById('ef_gender').value,
                 city: city,
-                birthDate: document.getElementById('ef_birthDate').value,
+                birthDate: document.getElementById('ef_birthDate').value || null,
                 addr: finalAddress,
                 status: document.getElementById('ef_status').value
             }).then(function () {

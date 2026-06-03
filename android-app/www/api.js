@@ -1,4 +1,44 @@
+// ============= SAFE GLOBAL FALLBACKS FOR STANDALONE SCOPE =============
+var DATA = typeof DATA !== 'undefined' ? DATA : {
+    memberships: [],
+    visits: [],
+    subscribers: [],
+    checkins: [],
+    debts: [],
+    expenses: [],
+    membershipTypes: [],
+    employees: [],
+    subscriptions: [],
+    users: [],
+    definitions: [],
+    payments: [],
+    roles: []
+};
+
+var state = typeof state !== 'undefined' ? state : {
+    currentPage: 'home',
+    charts: [],
+    currentFilters: {},
+    currentUser: null,
+    settings: {
+        nightMode: false,
+        gymName: '',
+        gymPhone: '',
+        gymAddress: '',
+        language: 'ar',
+        smsEnabled: true,
+        autoLogout: '30'
+    }
+};
+
 // ============= API SERVICE LAYER (Supabase Only) =============
+
+function getCurrentUserTenantId() {
+    if (typeof state !== 'undefined' && state && state.currentUser && state.currentUser.tenant_id) {
+        return String(state.currentUser.tenant_id).trim();
+    }
+    return 'default_gym';
+}
 
 var FALLBACK_ENV = {
     SUPABASE_URL: 'https://qedkrrsjuwmhbvqdlrgb.supabase.co',
@@ -281,11 +321,6 @@ function nativeSupabaseRequest(method, table, query, body, options) {
     var opts = options || {};
     var select = opts.select || '*';
     var url = SUPABASE.url + '/rest/v1/' + table + '?select=' + encodeURIComponent(select) + (query || '');
-    
-    // Add cache busting for GET requests to prevent mobile browser caching
-    if (method === 'GET') {
-        url += (url.indexOf('?') !== -1 ? '&' : '?') + '_ts=' + Date.now();
-    }
 
     var headers = {
         apikey: SUPABASE.anonKey,
@@ -520,11 +555,39 @@ function supabaseRequest(method, table, query, body, options) {
             return jsonStoreRequest(method, table, query, body, options);
         }
 
-        return nativeSupabaseRequest(method, table, query, body, options)
+        var tenantId = getCurrentUserTenantId();
+        var modifiedQuery = query || '';
+        var modifiedBody = body;
+
+        // Skip partitioning for login lookup (when currentUser is not set yet)
+        var isLoginLookup = (table === SUPABASE.tables.users && (!state || !state.currentUser));
+
+        if (!isLoginLookup) {
+            // 1. Inject tenant_id in GET / PATCH / DELETE query string
+            if (modifiedQuery.indexOf('tenant_id=eq.') === -1) {
+                modifiedQuery += '&tenant_id=eq.' + encodeURIComponent(tenantId);
+            }
+
+            // 2. Inject tenant_id into POST / PATCH / PUT payloads
+            if (modifiedBody && typeof modifiedBody === 'object') {
+                if (Array.isArray(modifiedBody)) {
+                   modifiedBody = modifiedBody.map(function (item) {
+                       var cloned = Object.assign({}, item);
+                       cloned.tenant_id = tenantId;
+                       return cloned;
+                   });
+                } else {
+                   modifiedBody = Object.assign({}, modifiedBody);
+                   modifiedBody.tenant_id = tenantId;
+                }
+            }
+        }
+
+        return nativeSupabaseRequest(method, table, modifiedQuery, modifiedBody, options)
             .catch(function (err) {
                 if (table !== JSON_STORAGE_TABLE && shouldUseJsonFallback(err)) {
                     TABLE_MODE[table] = 'json';
-                    return jsonStoreRequest(method, table, query, body, options);
+                    return jsonStoreRequest(method, table, modifiedQuery, modifiedBody, options);
                 }
                 throw err;
             });
@@ -597,7 +660,8 @@ function toPublicUser(user) {
         role: user.role,
         status: user.status,
         createdAt: user.createdAt,
-        lastLogin: user.lastLogin || ''
+        lastLogin: user.lastLogin || '',
+        tenant_id: user.tenant_id || 'default_gym'
     };
 }
 
@@ -611,7 +675,8 @@ function usersFromRows(rows) {
             role: String(u.role || 'staff').toLowerCase(),
             status: String(u.status || 'active').toLowerCase(),
             createdAt: String(u.createdAt || u.created_at || ''),
-            lastLogin: String(u.lastLogin || u.last_login || '')
+            lastLogin: String(u.lastLogin || u.last_login || ''),
+            tenant_id: String(u.tenant_id || u.tenantId || 'default_gym')
         };
     });
 }
@@ -669,6 +734,7 @@ function normalizePaymentRow(row) {
     if (!String(out.moveType || '').trim() && out.move_type != null) out.moveType = out.move_type;
     if (!String(out.desc || '').trim() && out.description != null) out.desc = out.description;
     if (!String(out.payment_type || '').trim() && out.paymentType != null) out.payment_type = out.paymentType;
+    if (out.subscription_id == null && out.subscriptionId != null) out.subscription_id = out.subscriptionId;
     return out;
 }
 
@@ -1219,21 +1285,18 @@ var API = {
     addSubscriber: function (data) {
         var auditLabel = getAuditActorLabel();
         var phone = String(data.phone || '').trim();
-        if (!/^07\d{8}$/.test(phone)) {
-            return Promise.reject(new Error('رقم الهاتف يجب أن يكون بالشكل 07XXXXXXXX'));
-        }
 
         var rec = {
             name: data.name,
-            phone: phone,
+            phone: phone || null,
             gender: data.gender || 'أنثى',
             addr: data.addr || '',
             city: data.city || '',
             address_details: data.address_details || '',
-            birthDate: data.birthDate || '',
-            birthdate: data.birthDate || '',
-            birth_date: data.birthDate || '',
-            date_of_birth: data.birthDate || '',
+            birthDate: data.birthDate || null,
+            birthdate: data.birthDate || null,
+            birth_date: data.birthDate || null,
+            date_of_birth: data.birthDate || null,
             how_known: data.how_known || data.howKnow || '',
             responsible_employee: data.responsible_employee || data.employee || '',
             occupation: data.occupation || data.job || '',
@@ -1290,10 +1353,13 @@ var API = {
                 }
 
                 return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'added_by', 'created_by', 'created_at', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
-                    .then(function () {
+                    .then(function (subscrRows) {
+                        var createdSubscr = normalizeRows(subscrRows)[0];
+                        var subscrId = createdSubscr ? createdSubscr.id : null;
                         if (amounts.paid > 0) {
                             var payRec = {
                                 subId: saved.id,
+                                subscription_id: subscrId,
                                 name: saved.name,
                                 source: 'إشتراك',
                                 desc: '(' + fromDate + ' - ' + toDate + ')',
@@ -1327,10 +1393,17 @@ var API = {
         var nowIso = new Date().toISOString();
         payload.updated_at = nowIso;
         payload.updatedAt = nowIso;
+        if (Object.prototype.hasOwnProperty.call(payload, 'phone')) {
+            if (!payload.phone || String(payload.phone).trim() === '') {
+                payload.phone = null;
+            }
+        }
         if (Object.prototype.hasOwnProperty.call(payload, 'birthDate')) {
-            payload.birthdate = payload.birthDate;
-            payload.birth_date = payload.birthDate;
-            payload.date_of_birth = payload.birthDate;
+            var dob = payload.birthDate || null;
+            payload.birthDate = dob;
+            payload.birthdate = dob;
+            payload.birth_date = dob;
+            payload.date_of_birth = dob;
         }
         return patchWithColumnFallback(SUPABASE.tables.subscribers, '&id=eq.' + encodeURIComponent(id), payload, ['birthDate', 'birthdate', 'birth_date', 'date_of_birth', 'updated_at', 'updatedAt', 'city', 'address_details', 'how_known', 'responsible_employee', 'occupation', 'national_id'], { returnRows: true })
             .then(function (rows) {
@@ -1910,6 +1983,7 @@ var API = {
     addPayment: function (data) {
         var rec = {
             subId: data.subId != null ? data.subId : null,
+            subscription_id: data.subscription_id != null ? data.subscription_id : null,
             name: data.name || '',
             source: data.source || '',
             desc: data.desc || '',
@@ -1929,12 +2003,71 @@ var API = {
             move_type: rec.moveType,
             paymentType: rec.payment_type
         });
-        return insertWithColumnFallback(SUPABASE.tables.payments, payload, ['subId', 'subid', 'subscriber_id', 'desc', 'description', 'moveType', 'movetype', 'move_type', 'payment_type', 'paymentType', 'bank', 'type', 'source', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true })
+        return insertWithColumnFallback(SUPABASE.tables.payments, payload, ['subId', 'subid', 'subscriber_id', 'subscription_id', 'desc', 'description', 'moveType', 'movetype', 'move_type', 'payment_type', 'paymentType', 'bank', 'type', 'source', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true })
             .then(function (rows) {
                 var saved = normalizePaymentRow(normalizeRows(rows)[0] || rec);
                 DATA.payments.unshift(saved);
                 return saved;
             });
+    },
+
+    deletePayment: function (id) {
+        return API.getPayments().then(function (payments) {
+            var p = payments.find(function (x) { return String(x.id) === String(id); });
+            if (!p) throw new Error('الدفعة غير موجودة.');
+            
+            var nextPrm = Promise.resolve();
+            if (p.subscription_id) {
+                nextPrm = API.getSubscriptions().then(function (subs) {
+                    var s = subs.find(function (x) { return String(x.id) === String(p.subscription_id); });
+                    if (s) {
+                        var nextPaid = Math.max(Number(s.paid || 0) - Number(p.amount || 0), 0);
+                        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + encodeURIComponent(s.id), { paid: nextPaid });
+                    }
+                });
+            }
+            
+            return nextPrm.then(function () {
+                return supabaseRequest('DELETE', SUPABASE.tables.payments, '&id=eq.' + encodeURIComponent(id), null, { returnRows: true })
+                    .then(function () {
+                        DATA.payments = DATA.payments.filter(function (x) { return String(x.id) !== String(id); });
+                        return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]);
+                    });
+            });
+        });
+    },
+
+    updatePayment: function (id, data) {
+        return API.getPayments().then(function (payments) {
+            var p = payments.find(function (x) { return String(x.id) === String(id); });
+            if (!p) throw new Error('الدفعة غير موجودة.');
+            
+            var diff = Number(data.amount || 0) - Number(p.amount || 0);
+            var nextPrm = Promise.resolve();
+            
+            if (p.subscription_id && diff !== 0) {
+                nextPrm = API.getSubscriptions().then(function (subs) {
+                    var s = subs.find(function (x) { return String(x.id) === String(p.subscription_id); });
+                    if (s) {
+                        var nextPaid = Math.max(Number(s.paid || 0) + diff, 0);
+                        return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + encodeURIComponent(s.id), { paid: nextPaid });
+                    }
+                });
+            }
+            
+            return nextPrm.then(function () {
+                var payload = {
+                    amount: Number(data.amount || 0),
+                    type: data.type || p.type,
+                    bank: data.bank || p.bank,
+                    date: data.date || p.date
+                };
+                return supabaseRequest('PATCH', SUPABASE.tables.payments, '&id=eq.' + encodeURIComponent(id), payload, { returnRows: true })
+                    .then(function () {
+                        return Promise.all([API.getSubscriptions(), API.getSubscribers(), API.getPayments()]);
+                    });
+            });
+        });
     },
 
     getSubscriptions: function (filters) {
@@ -2214,8 +2347,11 @@ var API = {
         };
 
         return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'added_by', 'created_by', 'created_at', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
-            .then(function () {
+            .then(function (subscrRows) {
+                var createdSubscr = normalizeRows(subscrRows)[0];
+                var subscrId = createdSubscr ? createdSubscr.id : null;
                 if (amounts.paid > 0) {
+                    rec.subscription_id = subscrId;
                     return API.addPayment(rec);
                 }
                 return [];

@@ -1288,7 +1288,7 @@ var API = {
 
         var rec = {
             name: data.name,
-            phone: phone,
+            phone: phone || null,
             gender: data.gender || 'أنثى',
             addr: data.addr || '',
             city: data.city || '',
@@ -1393,6 +1393,11 @@ var API = {
         var nowIso = new Date().toISOString();
         payload.updated_at = nowIso;
         payload.updatedAt = nowIso;
+        if (Object.prototype.hasOwnProperty.call(payload, 'phone')) {
+            if (!payload.phone || String(payload.phone).trim() === '') {
+                payload.phone = null;
+            }
+        }
         if (Object.prototype.hasOwnProperty.call(payload, 'birthDate')) {
             var dob = payload.birthDate || null;
             payload.birthDate = dob;
