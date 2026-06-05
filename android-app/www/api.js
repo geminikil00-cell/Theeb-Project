@@ -1329,17 +1329,10 @@ var API = {
                     created_at: new Date().toISOString()
                 };
 
-                var allowsVisits = membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1);
-                var totalVisits = Math.max(0, Number(membership && (membership.visits_count != null ? membership.visits_count : membership.allowed_visits) || 0));
-                if (allowsVisits && totalVisits > 0) {
-                    subscriptionRec.total_visits = totalVisits;
-                    subscriptionRec.remaining_visits = totalVisits;
-                    subscriptionRec.used_visits = 0;
-                } else {
-                    subscriptionRec.total_visits = null;
-                    subscriptionRec.remaining_visits = null;
-                    subscriptionRec.used_visits = null;
-                }
+                var totalVisits = data.total_visits != null ? Math.max(0, Number(data.total_visits) || 0) : Math.max(0, Number(membership && (membership.visits_count != null ? membership.visits_count : membership.allowed_visits) || 0));
+                subscriptionRec.total_visits = totalVisits;
+                subscriptionRec.remaining_visits = totalVisits;
+                subscriptionRec.used_visits = 0;
 
                 return insertWithColumnFallback(SUPABASE.tables.subscriptions, subscriptionRec, ['by', 'added_by', 'created_by', 'created_at', 'total_visits', 'remaining_visits', 'used_visits'], { returnRows: true })
                     .then(function (subscrRows) {
@@ -2349,17 +2342,10 @@ var API = {
             created_at: new Date().toISOString()
         };
 
-        var allowsVisits = membership && (membership.allow_visits === true || membership.allow_visits === 'true' || Number(membership.allow_visits || 0) === 1);
-        var totalVisits = Math.max(0, Number(membership && (membership.visits_count != null ? membership.visits_count : membership.allowed_visits) || 0));
-        if (allowsVisits && totalVisits > 0) {
-            subscriptionRec.total_visits = totalVisits;
-            subscriptionRec.remaining_visits = totalVisits;
-            subscriptionRec.used_visits = 0;
-        } else {
-            subscriptionRec.total_visits = null;
-            subscriptionRec.remaining_visits = null;
-            subscriptionRec.used_visits = null;
-        }
+        var totalVisits = data.total_visits != null ? Math.max(0, Number(data.total_visits) || 0) : Math.max(0, Number(membership && (membership.visits_count != null ? membership.visits_count : membership.allowed_visits) || 0));
+        subscriptionRec.total_visits = totalVisits;
+        subscriptionRec.remaining_visits = totalVisits;
+        subscriptionRec.used_visits = 0;
 
         var rec = {
             subId: subId,
