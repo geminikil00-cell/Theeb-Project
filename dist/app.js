@@ -2895,11 +2895,36 @@ function downloadInvoicePdf(paymentId) {
 
     if (payment.moveType === 'دائن') {
         var membName = subscription ? (subscription.membership_name || '') : 'اشتراك عام';
-        var duration = subscription ? ('(' + subscription.from_date + ' إلى ' + subscription.to_date + ')') : '';
+        var detailsHtml = '';
+        if (subscription) {
+            var fromDate = String(subscription.from_date || '').slice(0, 10);
+            var toDate = String(subscription.to_date || '').slice(0, 10);
+            
+            var totalVisits = subscription.total_visits != null ? Number(subscription.total_visits) : 0;
+            var membershipRow = DATA.membershipTypes.find(function (m) {
+                return String(m.id || '') === String(subscription.membership_id || '') || 
+                       (subscription.membership_name && normalizeText(m.name || '') === normalizeText(subscription.membership_name || ''));
+            }) || null;
+            var membershipAllowsVisits = membershipRow && (membershipRow.allow_visits === true || membershipRow.allow_visits === 'true' || Number(membershipRow.allow_visits || 0) === 1);
+            
+            var visitsTxt = 'غير محدود';
+            if (membershipAllowsVisits || totalVisits > 0) {
+                visitsTxt = String(totalVisits);
+            }
+            
+            detailsHtml += '<div style="font-size: 0.85rem; line-height: 1.4;">';
+            detailsHtml += '  <div><strong>البدء:</strong> ' + esc(fromDate) + '</div>';
+            detailsHtml += '  <div><strong>الانتهاء:</strong> ' + esc(toDate) + '</div>';
+            detailsHtml += '  <div><strong>الزيارات:</strong> ' + esc(visitsTxt) + '</div>';
+            detailsHtml += '</div>';
+        } else {
+            detailsHtml = '—';
+        }
+
         html += '      <tr>';
-        html += '        <td style="padding: 12px; border: 1px solid #eee;">اشتراك عضوية: ' + esc(membName) + '</td>';
-        html += '        <td style="padding: 12px; border: 1px solid #eee;">' + esc(duration) + '</td>';
-        html += '        <td style="padding: 12px; border: 1px solid #eee; text-align: left;">' + Number(payment.amount || 0).toFixed(2) + '</td>';
+        html += '        <td style="padding: 12px; border: 1px solid #eee; vertical-align: middle;">' + esc(membName) + '</td>';
+        html += '        <td style="padding: 12px; border: 1px solid #eee; vertical-align: middle;">' + detailsHtml + '</td>';
+        html += '        <td style="padding: 12px; border: 1px solid #eee; text-align: left; vertical-align: middle;">' + Number(payment.amount || 0).toFixed(2) + '</td>';
         html += '      </tr>';
         
         if (subscription) {
