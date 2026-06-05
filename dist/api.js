@@ -1447,6 +1447,11 @@ var API = {
                 return String(sub.id) === String(data.subscriptionId);
             });
             if (specificSub) {
+                latestSub = specificSub;
+                var fromText = String(specificSub.from_date || specificSub.from || '').slice(0, 10);
+                var toText = String(specificSub.to_date || specificSub.to || '').slice(0, 10);
+                subDateText = '(' + fromText + ' - ' + toText + ')';
+
                 var specMembership = getMembershipByAny(specificSub.membership_id, specificSub.membership_name);
                 var isVisitBased = (specificSub.remaining_visits != null)
                     || (specificSub.total_visits != null && Number(specificSub.total_visits) > 0)
