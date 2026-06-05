@@ -929,6 +929,7 @@ function canRunAction(action, type) {
         'subscription:delete': 'subscriptions.delete',
         'subscription:edit': 'subscriptions.edit',
         'subscription:info': 'subscriptions.view',
+        'subscription:visit': 'checkins.add',
         'role:info': 'roles.view',
         'role:edit': 'roles.edit'
     };
@@ -1234,6 +1235,11 @@ function handleActionClick(btn) {
         return;
     }
 
+    if (action === 'visit' && type === 'subscription') {
+        openAddCheckinForSubscriptionModal(id);
+        return;
+    }
+
     if (action === 'delete') {
         if (type === 'payment') {
             openPaymentDeleteConfirm(
@@ -1269,7 +1275,6 @@ function handleActionClick(btn) {
                     'الرقم': c.id,
                     'المشترك': c.name,
                     'تاريخ الدخول': c.date,
-                    'تاريخ الخروج': c.exit_date || c.exitDate || '—',
                     'الاشتراك': subDateText || '—',
                     'العضوية': c.membership,
                     'الحالة': c.status,
