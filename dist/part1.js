@@ -1556,8 +1556,8 @@ function renewSubscriptionAutomatically(subscriber, selectedSub) {
     }
     
     runApiAction(function () {
-        var totalVisits = membership 
-            ? (membership.visits_count != null ? membership.visits_count : 12) 
+        var totalVisits = (membership && membership.visits_count != null)
+            ? membership.visits_count
             : (selectedSub.total_visits != null ? Number(selectedSub.total_visits) : 12);
         return API.renewSubscription({
             subId: subscriber.id,
