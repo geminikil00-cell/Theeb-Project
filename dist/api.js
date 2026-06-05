@@ -1440,31 +1440,47 @@ var API = {
         }
 
         var trackableSub = null;
-        for (var i = 0; i < sameSubscriberRows.length; i++) {
-            var row = sameSubscriberRows[i];
-            var fromDate = parseDateOnly(row.from_date || row.from || row.subscription_from);
-            var toDate = parseDateOnly(row.to_date || row.to || row.subscription_to);
-            var activeNow = fromDate && toDate && fromDate.getTime() <= today.getTime();
-            if (activeNow && toDate) {
-                // Grace period: extend end date to 5:00 AM the next day
-                var graceEnd = new Date(toDate.getTime());
-                graceEnd.setDate(graceEnd.getDate() + 1);
-                graceEnd.setHours(5, 0, 0, 0);
-                activeNow = new Date().getTime() <= graceEnd.getTime();
+        if (data && data.subscriptionId) {
+            var specificSub = sameSubscriberRows.find(function (sub) {
+                return String(sub.id) === String(data.subscriptionId);
+            });
+            if (specificSub) {
+                var specMembership = getMembershipByAny(specificSub.membership_id, specificSub.membership_name);
+                var allowsVisits = (specificSub.remaining_visits != null && Number(specificSub.remaining_visits) > 0)
+                    || (specificSub.total_visits != null && Number(specificSub.total_visits) > 0)
+                    || (specMembership && (specMembership.allow_visits === true || specMembership.allow_visits === 'true' || Number(specMembership.allow_visits || 0) === 1));
+                if (allowsVisits) {
+                    trackableSub = specificSub;
+                }
             }
-            if (!activeNow) continue;
-            var rowMembership = getMembershipByAny(row.membership_id, row.membership_name);
-            var allowsVisits = (row.remaining_visits != null && Number(row.remaining_visits) > 0)
-                || (row.total_visits != null && Number(row.total_visits) > 0)
-                || (rowMembership && (rowMembership.allow_visits === true || rowMembership.allow_visits === 'true' || Number(rowMembership.allow_visits || 0) === 1));
-            if (!allowsVisits) continue;
-            if (membership) {
-                var sameById = String(row.membership_id || '') === String(membership.id || '');
-                var sameByName = normalizeText(row.membership_name || '') === normalizeText(membership.name || '');
-                if (!sameById && !sameByName) continue;
+        }
+        if (!trackableSub) {
+            for (var i = 0; i < sameSubscriberRows.length; i++) {
+                var row = sameSubscriberRows[i];
+                var fromDate = parseDateOnly(row.from_date || row.from || row.subscription_from);
+                var toDate = parseDateOnly(row.to_date || row.to || row.subscription_to);
+                var activeNow = fromDate && toDate && fromDate.getTime() <= today.getTime();
+                if (activeNow && toDate) {
+                    // Grace period: extend end date to 5:00 AM the next day
+                    var graceEnd = new Date(toDate.getTime());
+                    graceEnd.setDate(graceEnd.getDate() + 1);
+                    graceEnd.setHours(5, 0, 0, 0);
+                    activeNow = new Date().getTime() <= graceEnd.getTime();
+                }
+                if (!activeNow) continue;
+                var rowMembership = getMembershipByAny(row.membership_id, row.membership_name);
+                var allowsVisits = (row.remaining_visits != null && Number(row.remaining_visits) > 0)
+                    || (row.total_visits != null && Number(row.total_visits) > 0)
+                    || (rowMembership && (rowMembership.allow_visits === true || rowMembership.allow_visits === 'true' || Number(rowMembership.allow_visits || 0) === 1));
+                if (!allowsVisits) continue;
+                if (membership) {
+                    var sameById = String(row.membership_id || '') === String(membership.id || '');
+                    var sameByName = normalizeText(row.membership_name || '') === normalizeText(membership.name || '');
+                    if (!sameById && !sameByName) continue;
+                }
+                trackableSub = row;
+                break;
             }
-            trackableSub = row;
-            break;
         }
 
         if (trackableSub) {
