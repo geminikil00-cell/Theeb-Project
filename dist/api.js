@@ -1440,21 +1440,23 @@ var API = {
         }
 
         var trackableSub = null;
+        var hasExplicitSub = false;
         if (data && data.subscriptionId) {
+            hasExplicitSub = true;
             var specificSub = sameSubscriberRows.find(function (sub) {
                 return String(sub.id) === String(data.subscriptionId);
             });
             if (specificSub) {
                 var specMembership = getMembershipByAny(specificSub.membership_id, specificSub.membership_name);
-                var allowsVisits = (specificSub.remaining_visits != null && Number(specificSub.remaining_visits) > 0)
+                var isVisitBased = (specificSub.remaining_visits != null)
                     || (specificSub.total_visits != null && Number(specificSub.total_visits) > 0)
                     || (specMembership && (specMembership.allow_visits === true || specMembership.allow_visits === 'true' || Number(specMembership.allow_visits || 0) === 1));
-                if (allowsVisits) {
+                if (isVisitBased) {
                     trackableSub = specificSub;
                 }
             }
         }
-        if (!trackableSub) {
+        if (!trackableSub && !hasExplicitSub) {
             for (var i = 0; i < sameSubscriberRows.length; i++) {
                 var row = sameSubscriberRows[i];
                 var fromDate = parseDateOnly(row.from_date || row.from || row.subscription_from);
