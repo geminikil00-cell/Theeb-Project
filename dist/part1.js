@@ -1555,6 +1555,7 @@ function renewSubscriptionAutomatically(subscriber, selectedSub) {
     }
     
     runApiAction(function () {
+        var totalVisits = membership ? (membership.visits_count != null ? membership.visits_count : 12) : 12;
         return API.renewSubscription({
             subId: subscriber.id,
             membId: selectedSub.membership_id,
@@ -1565,7 +1566,8 @@ function renewSubscriptionAutomatically(subscriber, selectedSub) {
             paid: paid,
             payMethod: 'نقدي',
             bank: 'بدون بنك',
-            paymentType: 'تجديد'
+            paymentType: 'تجديد',
+            total_visits: totalVisits
         });
     }, function () {
         showToast('تم تجديد الاشتراك بنجاح', 'success');
