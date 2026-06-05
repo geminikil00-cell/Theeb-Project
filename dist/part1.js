@@ -1583,7 +1583,7 @@ function openManualRenewModal(prefill) {
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="rf_paid" value="0" /></div></div>';
     body += '<div id="rf_details_wrap" style="display:block;margin-top:.4rem;padding-top:.4rem;border-top:1px dashed #d1d5db">';
     body += '<div class="form-row"><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="rf_to" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control" id="rf_days" min="1" value="30" /></div></div>';
-    body += '<div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="rf_fee" /></div>';
+    body += '<div class="form-row"><div class="form-group"><label>عدد الزيارات</label><input type="number" class="form-control" id="rf_visits" min="0" value="12" /></div><div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="rf_fee" /></div></div>';
     body += '</div>';
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تجديد الاشتراك', body, footer);
@@ -1594,6 +1594,7 @@ function openManualRenewModal(prefill) {
     var renewToInput = document.getElementById('rf_to');
     var renewDaysInput = document.getElementById('rf_days');
     var renewPaidInput = document.getElementById('rf_paid');
+    var renewVisitsInput = document.getElementById('rf_visits');
     
     function calculateRenewToDate() {
         var fromVal = renewFromInput.value;
@@ -1624,6 +1625,9 @@ function openManualRenewModal(prefill) {
         }
         var totalDays = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
         renewDaysInput.value = totalDays || 30;
+        if (renewVisitsInput) {
+            renewVisitsInput.value = Number(selected.visits_count != null ? selected.visits_count : 12);
+        }
         calculateRenewToDate();
     }
 
@@ -1697,7 +1701,8 @@ function openManualRenewModal(prefill) {
                 paid: paid,
                 payMethod: 'نقدي',
                 bank: 'بدون بنك',
-                paymentType: 'تجديد'
+                paymentType: 'تجديد',
+                total_visits: Number(document.getElementById('rf_visits').value || 0)
             });
         }, function () {
             showToast('تم تجديد الاشتراك بنجاح', 'success');
