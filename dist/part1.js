@@ -2866,7 +2866,6 @@ function downloadInvoicePdf(paymentId) {
     html += '  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e0a3b2; padding-bottom: 15px; margin-bottom: 25px;">';
     html += '    <div>';
     html += '      <h2 style="margin: 0; color: #a86c75; font-size: 1.8rem; font-weight: 700;">ستيب فتنس جيم</h2>';
-    html += '      <p style="margin: 5px 0 0; font-size: 0.9rem; color: #666;">عمان، الأردن | هاتف: 079XXXXXXX</p>';
     html += '    </div>';
     html += '  </div>';
 
@@ -2945,7 +2944,7 @@ function downloadInvoicePdf(paymentId) {
         margin:       10,
         filename:     'invoice_' + payment.id + '.pdf',
         image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+        html2canvas:  { scale: 2, useCORS: true },
         jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
 
