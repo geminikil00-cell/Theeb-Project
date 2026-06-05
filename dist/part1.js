@@ -304,7 +304,7 @@ function isCurrentUserSuperuser() {
 function actionBtns(types, dataAttrs) {
     var extra = dataAttrs ? ' ' + dataAttrs : '';
     var html = '<div class="action-btns">';
-    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'], 'whatsapp': ['btn-whatsapp', '💬', 'واتساب'], 'payments': ['btn-info', '🧾', 'الدفعات'] };
+    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'], 'whatsapp': ['btn-whatsapp', '💬', 'واتساب'], 'payments': ['btn-info', '🧾', 'الدفعات'], 'visit': ['btn-visit', '🚶', 'تسجيل زيارة'] };
     types.forEach(function (t) { var m = map[t] || ['btn-info', '?', t]; html += '<button class="action-btn-sm ' + m[0] + '" data-action="' + t + '"' + extra + ' title="' + m[2] + '">' + m[1] + '</button>'; });
     return html + '</div>';
 }
@@ -2399,6 +2399,58 @@ function openAddCheckinModal() {
             });
         }, function () {
             showToast('تم تسجيل الدخول', 'success');
+            closeModal();
+            navigate(state.currentPage);
+        });
+    };
+}
+
+function openAddCheckinForSubscriptionModal(subscriptionId) {
+    if (!requirePermission('checkins.add', 'ليس لديك صلاحية إضافة دخول مشترك')) return;
+    var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(subscriptionId); });
+    if (!sub) {
+        showToast('تعذر العثور على الاشتراك', 'error');
+        return;
+    }
+    var subscriber = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); });
+    if (!subscriber) {
+        showToast('تعذر العثور على المشترك', 'error');
+        return;
+    }
+
+    var now = new Date();
+    var localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+    function toSqlDateTime(v) {
+        var s = String(v || '').trim();
+        if (!s) return '';
+        return s.replace('T', ' ') + ':00';
+    }
+
+    var body = '<div style="margin-bottom:1rem"><strong>المشترك:</strong> ' + esc(subscriber.name) + '</div>';
+    body += '<div style="margin-bottom:1rem"><strong>العضوية:</strong> ' + esc(sub.membership_name || '') + '</div>';
+    body += '<div class="form-group"><label>تاريخ ووقت الدخول <span style="color:#ef4444">*</span></label><input type="datetime-local" class="form-control" id="vcf_date" value="' + esc(localNow) + '" /></div>';
+    
+    var footer = '<button class="btn-save" id="vcf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('تسجيل زيارة جديد', body, footer);
+
+    document.getElementById('vcf_save').onclick = function () {
+        var checkinDateRaw = String(document.getElementById('vcf_date').value || '').trim();
+        if (!checkinDateRaw) {
+            showToast('يرجى إدخال تاريخ ووقت الدخول', 'error');
+            return;
+        }
+        runApiAction(function () {
+            return API.addCheckin({
+                subId: subscriber.id,
+                membId: sub.membership_id,
+                name: subscriber.name,
+                membership: sub.membership_name || '',
+                date: toSqlDateTime(checkinDateRaw),
+                subscriptionId: sub.id
+            });
+        }, function () {
+            showToast('تم تسجيل الزيارة بنجاح', 'success');
             closeModal();
             navigate(state.currentPage);
         });
