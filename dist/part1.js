@@ -1548,6 +1548,7 @@ function renewSubscriptionAutomatically(subscriber, selectedSub) {
     var paid = fee;
     
     var saveBtn = document.activeElement;
+    var originalHtml = saveBtn ? saveBtn.innerHTML : '';
     if (saveBtn && saveBtn.disabled) return;
     if (saveBtn) {
         saveBtn.disabled = true;
@@ -1555,7 +1556,9 @@ function renewSubscriptionAutomatically(subscriber, selectedSub) {
     }
     
     runApiAction(function () {
-        var totalVisits = membership ? (membership.visits_count != null ? membership.visits_count : 12) : 12;
+        var totalVisits = membership 
+            ? (membership.visits_count != null ? membership.visits_count : 12) 
+            : (selectedSub.total_visits != null ? Number(selectedSub.total_visits) : 12);
         return API.renewSubscription({
             subId: subscriber.id,
             membId: selectedSub.membership_id,
@@ -1568,6 +1571,12 @@ function renewSubscriptionAutomatically(subscriber, selectedSub) {
             bank: 'بدون بنك',
             paymentType: 'تجديد',
             total_visits: totalVisits
+        }).catch(function (err) {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = originalHtml;
+            }
+            throw err;
         });
     }, function () {
         showToast('تم تجديد الاشتراك بنجاح', 'success');
