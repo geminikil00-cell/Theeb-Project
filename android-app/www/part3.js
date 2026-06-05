@@ -1235,6 +1235,13 @@ function handleActionClick(btn) {
     }
 
     if (action === 'delete') {
+        if (type === 'payment') {
+            openPaymentDeleteConfirm(
+                function() { runApiAction(function () { return API.deletePayment(id, true); }, function () { showToast('تم الحذف وإعادة كدين', 'success'); navigate(state.currentPage); }); },
+                function() { runApiAction(function () { return API.deletePayment(id, false); }, function () { showToast('تم الحذف فقط', 'success'); navigate(state.currentPage); }); }
+            );
+            return;
+        }
         openDeleteConfirm('هل أنت متأكد من حذف هذا العنصر؟', function () {
             if (type === 'subscriber') runApiAction(function () { return API.deleteSubscriber(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'checkin') runApiAction(function () { return API.deleteCheckin(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });

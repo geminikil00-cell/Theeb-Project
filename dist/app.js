@@ -541,7 +541,7 @@ function isSubscriptionCloseToRenew(subscriber) {
     if (!toDate) return false;
     var today = new Date();
     today.setHours(0, 0, 0, 0);
-    var diffDays = Math.ceil((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+    var diffDays = Math.round((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
     return diffDays <= 7;
 }
 
@@ -3054,14 +3054,12 @@ function renderHome() {
 
     var todayObj = new Date();
     todayObj.setHours(0, 0, 0, 0);
-    var currentMonth = todayObj.getMonth();
-    var currentYear = todayObj.getFullYear();
     var nearRows = DATA.subscriptions.map(function (sub) {
         var toDate = parseDateSafe(sub.to_date || sub.to || sub.subscription_to);
         if (!toDate) return null;
         toDate.setHours(0, 0, 0, 0);
-        if (toDate.getTime() < todayObj.getTime()) return null;
-        if (toDate.getMonth() !== currentMonth || toDate.getFullYear() !== currentYear) return null;
+        var diffDays = Math.round((toDate.getTime() - todayObj.getTime()) / (24 * 60 * 60 * 1000));
+        if (diffDays < 0 || diffDays > 7) return null;
         var person = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); }) || {};
         return {
             id: sub.id,

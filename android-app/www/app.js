@@ -541,7 +541,7 @@ function isSubscriptionCloseToRenew(subscriber) {
     if (!toDate) return false;
     var today = new Date();
     today.setHours(0, 0, 0, 0);
-    var diffDays = Math.ceil((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+    var diffDays = Math.round((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
     return diffDays <= 7;
 }
 
@@ -793,18 +793,91 @@ function hasTodayCheckinByName(name) {
     });
 }
 
+function getCurrentDebtsRows() {
+    var today = toYmd(new Date());
+    var subscribersById = {};
+    if (Array.isArray(DATA.subscribers)) {
+        DATA.subscribers.forEach(function(s) { subscribersById[String(s.id)] = s; });
+    }
+    
+    var rows = [];
+    
+    if (Array.isArray(DATA.subscriptions)) {
+        DATA.subscriptions.forEach(function(sub) {
+            var fee = Number(sub.fee || 0);
+            var paid = Number(sub.paid || 0);
+            var amount = Math.max(fee - paid, 0);
+            if (amount <= 0) return;
+            
+            var fromDate = String(sub.from_date || sub.from || '').slice(0, 10);
+            if (fromDate && fromDate > today) return;
+            
+            var sid = String(sub.subscriber_id || sub.subId || '');
+            var person = subscribersById[sid] || {};
+            
+            rows.push({
+                source: 'subscription',
+                id: sub.id,
+                subscriberId: sid,
+                name: sub.subscriber_name || person.name || '',
+                addr: person.addr || '',
+                gender: person.gender || '',
+                status: person.status || '',
+                type: sub.membership_name || 'اشتراك',
+                amount: amount,
+                fee: fee,
+                paid: paid,
+                from: fromDate,
+                to: String(sub.to_date || sub.to || '').slice(0, 10),
+                date: String(sub.to_date || sub.to || '').slice(0, 10),
+                subscription_from: fromDate,
+                subscription_to: String(sub.to_date || sub.to || '').slice(0, 10),
+                originalRecord: sub
+            });
+        });
+    }
+    
+    if (Array.isArray(DATA.debts)) {
+        DATA.debts.forEach(function(d) {
+            var amount = Number(d.amount || 0);
+            if (amount <= 0) return;
+            var personName = normalizeText(d.name || '');
+            var person = null;
+            if (personName) {
+                person = DATA.subscribers.find(function(s) { return normalizeText(s.name) === personName; });
+            }
+            rows.push({
+                source: 'debt',
+                id: d.id,
+                subscriberId: person ? person.id : '',
+                name: d.name || '',
+                addr: person ? person.addr : '',
+                gender: person ? person.gender : '',
+                status: person ? person.status : '',
+                type: 'دين عام',
+                amount: amount,
+                fee: amount,
+                paid: 0,
+                from: String(d.date || '').slice(0, 10),
+                to: String(d.date || '').slice(0, 10),
+                date: String(d.date || '').slice(0, 10),
+                subscription_from: '',
+                subscription_to: '',
+                originalRecord: d
+            });
+        });
+    }
+    
+    return rows;
+}
+
 function getSubscriberDebt(name) {
     var total = 0;
-    var today = toYmd(new Date());
-    DATA.subscriptions.forEach(function (s) {
-        var sameByName = normalizeText(s.subscriber_name || s.name) === normalizeText(name);
-        if (!sameByName) return;
-        var fromDate = String(s.from_date || s.from || '').slice(0, 10);
-        if (fromDate && fromDate > today) return;
-        total += Math.max(Number(s.fee || 0) - Number(s.paid || 0), 0);
-    });
-    DATA.debts.forEach(function (d) {
-        if (normalizeText(d.name) === normalizeText(name)) total += Number(d.amount || 0);
+    var nName = normalizeText(name);
+    getCurrentDebtsRows().forEach(function(r) {
+        if (normalizeText(r.name) === nName) {
+            total += r.amount;
+        }
     });
     return total;
 }
@@ -1646,21 +1719,19 @@ function openPayDebtModal(subscriptionId) {
         runApiAction(function () {
             var method = document.getElementById('debt_pay_method').value;
             var bank = document.getElementById('debt_pay_bank').value;
-            return Promise.all([
-                API.updateSubscriptionDebt(subscriptionId, { fee: fee, paid: paid + payNow }),
-                API.addPayment({
-                    subId: sub.subscriber_id || sub.subId || '',
-                    name: sub.subscriber_name || '',
-                    source: 'تسديد دين',
-                    desc: 'سداد دين اشتراك: ' + (sub.membership_name || ''),
-                    amount: payNow,
-                    type: method,
-                    bank: bank,
-                    payment_type: 'سداد دين',
-                    moveType: 'دائن',
-                    by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system'
-                })
-            ]);
+            return API.addPayment({
+                subId: sub.subscriber_id || sub.subId || '',
+                subscription_id: subscriptionId,
+                name: sub.subscriber_name || '',
+                source: 'تسديد دين',
+                desc: 'سداد دين اشتراك: ' + (sub.membership_name || ''),
+                amount: payNow,
+                type: method,
+                bank: bank,
+                payment_type: 'سداد دين',
+                moveType: 'دائن',
+                by: state.currentUser ? String(state.currentUser.email || state.currentUser.name || 'system') : 'system'
+            });
         }, function () {
             showToast('تم تسديد جزء من الدين بنجاح', 'success');
             closeModal();
@@ -1840,6 +1911,14 @@ function openDeleteConfirm(msg, onConfirm) {
     var footer = '<button class="btn-danger" id="dc_yes">نعم، حذف</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تأكيد الحذف', body, footer);
     document.getElementById('dc_yes').onclick = function () { onConfirm(); closeModal(); };
+}
+
+function openPaymentDeleteConfirm(onRestore, onDeleteOnly) {
+    var body = '<p style="font-size:0.9rem;text-align:center;padding:0.5rem 0">هل تريد إعادة هذا المبلغ كدين على المشترك، أم مجرد حذف الدفعة نهائياً؟</p>';
+    var footer = '<button class="btn-info" id="pdc_restore">إعادة المبلغ كدين</button><button class="btn-danger" id="pdc_delete">حذف فقط</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('خيارات حذف الدفعة', body, footer);
+    document.getElementById('pdc_restore').onclick = function () { onRestore(); closeModal(); };
+    document.getElementById('pdc_delete').onclick = function () { onDeleteOnly(); closeModal(); };
 }
 
 function openInfoModal(title, data) {
@@ -2663,11 +2742,18 @@ function openViewPaymentsModalForSubscription(subscriptionId) {
 }
 
 function deleteSubscriptionPayment(paymentId, subscriptionId) {
-    openDeleteConfirm('هل أنت متأكد من حذف هذه الدفعة؟ سيؤدي ذلك إلى تعديل مبالغ الديون والميزانية.', function () {
+    openPaymentDeleteConfirm(function () {
         runApiAction(function () {
-            return API.deletePayment(paymentId);
+            return API.deletePayment(paymentId, true);
         }, function () {
-            showToast('تم حذف الدفعة وتعديل مبالغ الاشتراك بنجاح', 'success');
+            showToast('تم حذف الدفعة وإعادة المبلغ كدين بنجاح', 'success');
+            openViewPaymentsModalForSubscription(subscriptionId);
+        });
+    }, function () {
+        runApiAction(function () {
+            return API.deletePayment(paymentId, false);
+        }, function () {
+            showToast('تم حذف الدفعة نهائياً بنجاح', 'success');
             openViewPaymentsModalForSubscription(subscriptionId);
         });
     });
@@ -2707,13 +2793,13 @@ function editSubscriptionPayment(paymentId, subscriptionId) {
 
 // ============= PAGE RENDERERS =============
 function renderPaymentsHistorySection(title, rows) {
-    var html = '<div class="table-container" style="margin-top:1.2rem"><div class="table-title">' + esc(title || 'سجل الدفعات السابقة') + '</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الحركة</th><th>التاريخ</th><th>بواسطة</th></tr></thead><tbody>';
+    var html = '<div class="table-container" style="margin-top:1.2rem"><div class="table-title">' + esc(title || 'سجل الدفعات السابقة') + '</div><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الحركة</th><th>التاريخ</th><th>بواسطة</th><th>العمليات</th></tr></thead><tbody>';
     if (!rows.length) {
-        html += '<tr><td colspan="9" style="padding:1.2rem;color:#999;text-align:center">لا توجد دفعات سابقة</td></tr>';
+        html += '<tr><td colspan="10" style="padding:1.2rem;color:#999;text-align:center">لا توجد دفعات سابقة</td></tr>';
     } else {
         rows.forEach(function (r, i) {
             var cls = i % 2 === 1 ? ' class="row-tinted"' : '';
-            html += '<tr' + cls + '><td>' + esc(r.name || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.moveType || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.by || '') + '</td></tr>';
+            html += '<tr' + cls + ' data-type="payment" data-id="' + esc(r.id || '') + '"><td>' + esc(r.name || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.moveType || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(r.by || '') + '</td><td>' + actionBtns(['delete'], 'data-type="payment" data-id="' + esc(r.id || '') + '"') + '</td></tr>';
         });
     }
     html += '</tbody></table></div></div>';
@@ -2952,11 +3038,7 @@ function renderHome() {
     var budget = budgetMetrics.netCash;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
-    var debtsTotal = DATA.subscriptions.reduce(function (sum, sub) {
-        var fee = Number(sub.fee || 0);
-        var paid = Number(sub.paid || 0);
-        return sum + Math.max(fee - paid, 0);
-    }, 0);
+    var debtsTotal = typeof getCurrentDebtsRows === 'function' ? getCurrentDebtsRows().reduce(function (sum, r) { return sum + r.amount; }, 0) : 0;
 
     var html = '<h2 class="page-title">الصفحة الرئيسية</h2><div class="stats-grid">';
     html += '<div class="stat-card stat-active-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
@@ -2972,14 +3054,12 @@ function renderHome() {
 
     var todayObj = new Date();
     todayObj.setHours(0, 0, 0, 0);
-    var currentMonth = todayObj.getMonth();
-    var currentYear = todayObj.getFullYear();
     var nearRows = DATA.subscriptions.map(function (sub) {
         var toDate = parseDateSafe(sub.to_date || sub.to || sub.subscription_to);
         if (!toDate) return null;
         toDate.setHours(0, 0, 0, 0);
-        if (toDate.getTime() < todayObj.getTime()) return null;
-        if (toDate.getMonth() !== currentMonth || toDate.getFullYear() !== currentYear) return null;
+        var diffDays = Math.round((toDate.getTime() - todayObj.getTime()) / (24 * 60 * 60 * 1000));
+        if (diffDays < 0 || diffDays > 7) return null;
         var person = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); }) || {};
         return {
             id: sub.id,
@@ -3049,11 +3129,7 @@ function renderSubscribersOverview() {
     var inactiveSubscribers = totalSubscribers - activeSubscribers;
     var today = new Date().toISOString().split('T')[0];
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
-    var debtTotal = DATA.subscriptions.reduce(function (sum, sub) {
-        var fee = Number(sub.fee || 0);
-        var paid = Number(sub.paid || 0);
-        return sum + Math.max(fee - paid, 0);
-    }, 0);
+    var debtTotal = typeof getCurrentDebtsRows === 'function' ? getCurrentDebtsRows().reduce(function (sum, r) { return sum + r.amount; }, 0) : 0;
     var subscriptionsTotal = DATA.subscriptions.reduce(function (sum, sub) {
         return sum + Number(sub.fee || 0);
     }, 0);
@@ -3331,31 +3407,7 @@ function renderReportDebts() {
         subscribersById[String(s.id)] = s;
     });
 
-    var rows = normalizeRows(DATA.subscriptions).map(function (sub) {
-        var sid = String(sub.subscriber_id || sub.subId || '');
-        var person = subscribersById[sid] || {};
-        var fee = Number(sub.fee || 0);
-        var paid = Number(sub.paid || 0);
-        return {
-            id: sub.id,
-            subscriberId: sid,
-            name: sub.subscriber_name || person.name || '',
-            addr: person.addr || '',
-            gender: person.gender || '',
-            status: person.status || '',
-            type: sub.membership_name || 'اشتراك',
-            amount: Math.max(fee - paid, 0),
-            fee: fee,
-            paid: paid,
-            from: String(sub.from_date || sub.from || '').slice(0, 10),
-            to: String(sub.to_date || sub.to || '').slice(0, 10),
-            date: String(sub.to_date || sub.to || '').slice(0, 10),
-            subscription_from: String(sub.from_date || sub.from || '').slice(0, 10),
-            subscription_to: String(sub.to_date || sub.to || '').slice(0, 10)
-        };
-    }).filter(function (r) {
-        return r.subscription_from && r.subscription_from <= today && Number(r.amount || 0) > 0;
-    });
+    var rows = typeof getCurrentDebtsRows === 'function' ? getCurrentDebtsRows() : [];
 
     rows = applySubscribersFilters(rows, pageFilters);
     rows.sort(function (a, b) {
@@ -3585,8 +3637,8 @@ function renderReportPayments() {
     html += '</div>';
     html += '<div class="filter-actions" style="justify-content:flex-end;gap:.8rem;margin-top:.8rem"><button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="summary-row"><span>دائن : ' + credit.toFixed(2) + '</span> | <span>مدين : ' + debit.toFixed(2) + '</span> | <span class="summary-blue">المجموع : ' + total.toFixed(2) + '</span></div>';
-    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم الدفعة</th><th>إسم المشترك</th><th>معرف المصدر</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الدفع</th><th>تاريخ الدفعة</th><th>أضيف عن طريق</th></tr></thead><tbody>';
-    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; var createdBy = getRecordCreatorMeta(r).label; html += '<tr' + cls + '><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.subId || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.payment_type || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(createdBy) + '</td></tr>' });
+    html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>رقم الدفعة</th><th>إسم المشترك</th><th>معرف المصدر</th><th>المصدر</th><th>الوصف</th><th>المبلغ</th><th>طريقة الدفع</th><th>البنك</th><th>نوع الدفع</th><th>تاريخ الدفعة</th><th>أضيف عن طريق</th><th>العمليات</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) { var cls = i % 2 === 1 ? ' class="row-tinted"' : ''; var createdBy = getRecordCreatorMeta(r).label; html += '<tr' + cls + ' data-type="payment" data-id="' + esc(r.id || '') + '"><td>' + esc(r.id || '') + '</td><td>' + esc(r.name || '') + '</td><td>' + esc(r.subId || '') + '</td><td>' + esc(r.source || '') + '</td><td>' + esc(r.desc || '') + '</td><td>' + Number(r.amount || 0).toFixed(2) + '</td><td>' + esc(r.type || '') + '</td><td>' + esc(r.bank || 'بدون بنك') + '</td><td>' + esc(r.payment_type || '') + '</td><td>' + esc(r.date || '') + '</td><td>' + esc(createdBy) + '</td><td>' + actionBtns(['delete'], 'data-type="payment" data-id="' + esc(r.id || '') + '"') + '</td></tr>' });
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
     return html;
 }
@@ -5350,6 +5402,13 @@ function handleActionClick(btn) {
     }
 
     if (action === 'delete') {
+        if (type === 'payment') {
+            openPaymentDeleteConfirm(
+                function() { runApiAction(function () { return API.deletePayment(id, true); }, function () { showToast('تم الحذف وإعادة كدين', 'success'); navigate(state.currentPage); }); },
+                function() { runApiAction(function () { return API.deletePayment(id, false); }, function () { showToast('تم الحذف فقط', 'success'); navigate(state.currentPage); }); }
+            );
+            return;
+        }
         openDeleteConfirm('هل أنت متأكد من حذف هذا العنصر؟', function () {
             if (type === 'subscriber') runApiAction(function () { return API.deleteSubscriber(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });
             else if (type === 'checkin') runApiAction(function () { return API.deleteCheckin(id); }, function () { showToast('تم الحذف', 'success'); navigate(state.currentPage); });

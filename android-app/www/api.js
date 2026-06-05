@@ -1081,14 +1081,7 @@ function applySubscriberStateFromSubscriptions() {
             var fee = toMoney(latest.fee);
             var paid = toMoney(latest.paid);
             var remaining = Math.max(fee - paid, 0);
-            var totalDebt = 0;
-            normalizeRows(DATA.subscriptions).forEach(function (row) {
-                var sameSubscriber = String(row.subscriber_id || row.subId || '') === String(sub.id || '');
-                if (!sameSubscriber) return;
-                var fromDateRow = parseDateOnly(row.from_date || row.from || row.subscription_from);
-                if (fromDateRow && fromDateRow.getTime() > today.getTime()) return;
-                totalDebt += Math.max(toMoney(row.fee) - toMoney(row.paid), 0);
-            });
+            var totalDebt = typeof getSubscriberDebt === 'function' ? getSubscriberDebt(sub.name) : 0;
 
             if (isFrozenManual || isFrozenByStatus) {
                 sub.status = 'مجمد';
@@ -1999,21 +1992,38 @@ var API = {
             move_type: rec.moveType,
             paymentType: rec.payment_type
         });
-        return insertWithColumnFallback(SUPABASE.tables.payments, payload, ['subId', 'subid', 'subscriber_id', 'subscription_id', 'desc', 'description', 'moveType', 'movetype', 'move_type', 'payment_type', 'paymentType', 'bank', 'type', 'source', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true })
-            .then(function (rows) {
-                var saved = normalizePaymentRow(normalizeRows(rows)[0] || rec);
-                DATA.payments.unshift(saved);
-                return saved;
-            });
+        
+        var paymentPrm = insertWithColumnFallback(SUPABASE.tables.payments, payload, ['subId', 'subid', 'subscriber_id', 'subscription_id', 'desc', 'description', 'moveType', 'movetype', 'move_type', 'payment_type', 'paymentType', 'bank', 'type', 'source', 'by', 'added_by', 'created_by', 'created_at'], { returnRows: true });
+        
+        if (rec.subscription_id && rec.amount > 0 && rec.moveType === 'دائن') {
+            var subIdToPatch = String(rec.subscription_id);
+            var amountToPatch = rec.amount;
+            var existingSub = (DATA.subscriptions || []).find(function(s) { return String(s.id) === subIdToPatch; });
+            if (existingSub) {
+                var nextPaid = Math.max(Number(existingSub.paid || 0) + amountToPatch, 0);
+                paymentPrm = paymentPrm.then(function(paymentRows) {
+                    return supabaseRequest('PATCH', SUPABASE.tables.subscriptions, '&id=eq.' + encodeURIComponent(subIdToPatch), { paid: nextPaid }, { returnRows: true })
+                        .then(function() { return API.getSubscriptions(); })
+                        .then(function() { return paymentRows; });
+                });
+            }
+        }
+        
+        return paymentPrm.then(function (rows) {
+            var saved = normalizePaymentRow(normalizeRows(rows)[0] || rec);
+            DATA.payments.unshift(saved);
+            return saved;
+        });
     },
 
-    deletePayment: function (id) {
+    deletePayment: function (id, restoreDebt) {
+        if (restoreDebt === undefined) restoreDebt = true;
         return API.getPayments().then(function (payments) {
             var p = payments.find(function (x) { return String(x.id) === String(id); });
             if (!p) throw new Error('الدفعة غير موجودة.');
             
             var nextPrm = Promise.resolve();
-            if (p.subscription_id) {
+            if (p.subscription_id && restoreDebt) {
                 nextPrm = API.getSubscriptions().then(function (subs) {
                     var s = subs.find(function (x) { return String(x.id) === String(p.subscription_id); });
                     if (s) {
