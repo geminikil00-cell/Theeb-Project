@@ -1472,7 +1472,11 @@ function handleActionClick(btn) {
         }
     }
     else if (action === 'print') {
-        window.print();
+        if (type === 'payment') {
+            downloadInvoicePdf(id);
+        } else {
+            window.print();
+        }
     }
     else if (action === 'excel') {
         exportTableCSV();
