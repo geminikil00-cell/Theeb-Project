@@ -2857,10 +2857,12 @@ function downloadInvoicePdf(paymentId) {
     }
 
     var el = document.createElement('div');
+    el.id = 'pdf-render-temp-element';
     el.style.position = 'absolute';
-    el.style.left = '-9999px';
-    el.style.top = '-9999px';
+    el.style.left = '0';
+    el.style.top = '0';
     el.style.width = '800px';
+    el.style.visibility = 'hidden';
     el.style.direction = 'rtl';
     el.style.fontFamily = "'Tajawal', sans-serif";
 
@@ -2957,7 +2959,18 @@ function downloadInvoicePdf(paymentId) {
         margin:       10,
         filename:     'invoice_' + payment.id + '.pdf',
         image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+        html2canvas:  { 
+            scale: 2, 
+            useCORS: true, 
+            letterRendering: true,
+            scrollY: 0,
+            onclone: function(clonedDoc) {
+                var clonedEl = clonedDoc.getElementById('pdf-render-temp-element');
+                if (clonedEl) {
+                    clonedEl.style.visibility = 'visible';
+                }
+            }
+        },
         jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
 
