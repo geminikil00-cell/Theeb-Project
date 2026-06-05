@@ -2856,29 +2856,17 @@ function downloadInvoicePdf(paymentId) {
         subscription = DATA.subscriptions.find(function (x) { return String(x.id) === String(payment.subscription_id || ''); });
     }
 
-    var el = document.createElement('div');
-    el.id = 'pdf-render-temp-element';
-    el.style.position = 'absolute';
-    el.style.left = '0';
-    el.style.top = '0';
-    el.style.width = '800px';
-    el.style.visibility = 'hidden';
-    el.style.direction = 'rtl';
-    el.style.fontFamily = "'Tajawal', sans-serif";
-
     var title = payment.moveType === 'دائن' ? 'سند قبض / فاتورة دفع' : 'سند صرف / دفع مصروف';
     var nameLabel = payment.moveType === 'دائن' ? 'إسم المشترك' : 'الجهة المستفيدة (المستلم)';
     var payeeName = payment.name || 'غير معروف';
     var bankInfo = payment.bank && payment.bank !== 'بدون بنك' ? ' - ' + payment.bank : '';
     var payMethod = payment.type + bankInfo;
 
-    var html = '<div style="padding: 40px; background: #fff; border: 1px solid #ddd; box-sizing: border-box;">';
+    var html = '<div style="padding: 20px; background: #fff; box-sizing: border-box; width: 100%; max-width: 800px; margin: 0 auto; direction: rtl; font-family: \'Tajawal\', sans-serif;">';
     html += '  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e0a3b2; padding-bottom: 15px; margin-bottom: 25px;">';
     html += '    <div>';
     html += '      <h2 style="margin: 0; color: #a86c75; font-size: 1.8rem; font-weight: 700;">ستيب فتنس جيم</h2>';
-    html += '      <p style="margin: 5px 0 0; font-size: 0.9rem; color: #666;">عمان، الأردن | هاتف: 079XXXXXXX</p>';
     html += '    </div>';
-    html += '    <img src="/step%20fitness%20gym%20logo.png" style="height: 70px; object-fit: contain;" />';
     html += '  </div>';
 
     html += '  <div style="text-align: center; margin-bottom: 30px;">';
@@ -2890,7 +2878,6 @@ function downloadInvoicePdf(paymentId) {
     html += '    <div><strong>التاريخ والوقت:</strong> ' + esc(payment.date || '') + '</div>';
     html += '    <div><strong>' + nameLabel + ':</strong> ' + esc(payeeName) + '</div>';
     html += '    <div><strong>طريقة الدفع:</strong> ' + esc(payMethod) + '</div>';
-    html += '    <div><strong>بواسطة:</strong> ' + esc(payment.by || '') + '</div>';
     if (payment.moveType === 'دائن' && sub) {
         html += '    <div><strong>رقم المشترك:</strong> ' + esc(sub.id || '') + '</div>';
     }
@@ -2952,40 +2939,39 @@ function downloadInvoicePdf(paymentId) {
     html += '  </div>';
     html += '</div>';
 
-    el.innerHTML = html;
-    document.body.appendChild(el);
+    var iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
 
-    var opt = {
-        margin:       10,
-        filename:     'invoice_' + payment.id + '.pdf',
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { 
-            scale: 2, 
-            useCORS: true, 
-            letterRendering: true,
-            scrollY: 0,
-            onclone: function(clonedDoc) {
-                var clonedEl = clonedDoc.getElementById('pdf-render-temp-element');
-                if (clonedEl) {
-                    clonedEl.style.visibility = 'visible';
-                }
+    var doc = iframe.contentDocument || iframe.contentWindow.document;
+    doc.open();
+    doc.write('<html><head><title>invoice_' + esc(payment.id) + '</title>');
+    doc.write('<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">');
+    doc.write('<style>');
+    doc.write('@media print {');
+    doc.write('  body { margin: 0; padding: 0; background: #fff; }');
+    doc.write('  @page { size: A4; margin: 15mm 10mm 15mm 10mm; }');
+    doc.write('}');
+    doc.write('body { font-family: "Tajawal", sans-serif; direction: rtl; background: #fff; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }');
+    doc.write('</style></head><body>');
+    doc.write(html);
+    doc.write('</body></html>');
+    doc.close();
+
+    setTimeout(function() {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(function() {
+            if (iframe.parentNode) {
+                document.body.removeChild(iframe);
             }
-        },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-
-    if (typeof html2pdf !== 'undefined') {
-        html2pdf().from(el).set(opt).save().then(function() {
-            document.body.removeChild(el);
-        }).catch(function(err) {
-            console.error('PDF Generation Error:', err);
-            document.body.removeChild(el);
-            showToast('حدث خطأ أثناء تحميل الفاتورة', 'error');
-        });
-    } else {
-        showToast('تعذر تحميل مكتبة PDF. يرجى التحقق من اتصال الإنترنت.', 'error');
-        document.body.removeChild(el);
-    }
+        }, 1000);
+    }, 500);
 }
 
 function showInvoiceConfirmationModal(payment) {
@@ -3001,7 +2987,6 @@ function showInvoiceConfirmationModal(payment) {
     body += '    <div style="margin-bottom:8px;"><strong>' + nameLabel + ':</strong> ' + esc(payeeName) + '</div>';
     body += '    <div style="margin-bottom:8px;"><strong>المبلغ:</strong> ' + Number(payment.amount || 0).toFixed(2) + ' د.أ</div>';
     body += '    <div style="margin-bottom:8px;"><strong>طريقة الدفع:</strong> ' + esc(payment.type || '') + esc(bankInfo) + '</div>';
-    body += '    <div><strong>بواسطة:</strong> ' + esc(payment.by || '') + '</div>';
     body += '  </div>';
     body += '  <p style="font-weight:500; color:#059669; text-align:center; margin-top:10px;">تم حفظ الدفعة بنجاح! يمكنك تحميل الفاتورة بصيغة PDF لمشاركتها.</p>';
     body += '</div>';
