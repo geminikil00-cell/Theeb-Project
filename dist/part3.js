@@ -1234,6 +1234,11 @@ function handleActionClick(btn) {
         return;
     }
 
+    if (action === 'visit' && type === 'subscription') {
+        openAddCheckinForSubscriptionModal(id);
+        return;
+    }
+
     if (action === 'delete') {
         if (type === 'payment') {
             openPaymentDeleteConfirm(
@@ -1269,7 +1274,6 @@ function handleActionClick(btn) {
                     'الرقم': c.id,
                     'المشترك': c.name,
                     'تاريخ الدخول': c.date,
-                    'تاريخ الخروج': c.exit_date || c.exitDate || '—',
                     'الاشتراك': subDateText || '—',
                     'العضوية': c.membership,
                     'الحالة': c.status,
