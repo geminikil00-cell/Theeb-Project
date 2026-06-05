@@ -929,6 +929,7 @@ function canRunAction(action, type) {
         'subscription:delete': 'subscriptions.delete',
         'subscription:edit': 'subscriptions.edit',
         'subscription:info': 'subscriptions.view',
+        'subscription:visit': 'checkins.add',
         'role:info': 'roles.view',
         'role:edit': 'roles.edit'
     };
