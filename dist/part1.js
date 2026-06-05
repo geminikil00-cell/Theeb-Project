@@ -541,7 +541,7 @@ function isSubscriptionCloseToRenew(subscriber) {
     if (!toDate) return false;
     var today = new Date();
     today.setHours(0, 0, 0, 0);
-    var diffDays = Math.ceil((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+    var diffDays = Math.round((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
     return diffDays <= 7;
 }
 

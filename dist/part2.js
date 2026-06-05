@@ -265,7 +265,7 @@ function renderHome() {
         var toDate = parseDateSafe(sub.to_date || sub.to || sub.subscription_to);
         if (!toDate) return null;
         toDate.setHours(0, 0, 0, 0);
-        var diffDays = Math.ceil((toDate.getTime() - todayObj.getTime()) / (24 * 60 * 60 * 1000));
+        var diffDays = Math.round((toDate.getTime() - todayObj.getTime()) / (24 * 60 * 60 * 1000));
         if (diffDays < 0 || diffDays > 7) return null;
         var person = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); }) || {};
         return {
