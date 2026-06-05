@@ -476,7 +476,7 @@ function renderSubscriberSubscriptionsPage() {
             var remainingVisits = Number(sub.remaining_visits != null ? sub.remaining_visits : 0);
             var hasVisits = membershipAllowsVisits || totalVisits > 0 || remainingVisits > 0;
             var visitsDisplay = hasVisits ? (Math.max(totalVisits, 0) + ' / ' + Math.max(remainingVisits, 0)) : 'غير محدود';
-            html += '<tr' + cls + ' data-type="subscription" data-id="' + subId + '"><td>' + subId + '</td><td>' + esc(sub.membership_name || '') + '</td><td>' + Number(sub.fee || 0).toFixed(2) + '</td><td>' + Number(sub.paid || 0).toFixed(2) + '</td><td>' + esc(String(sub.from_date || '').slice(0, 10)) + '</td><td>' + esc(String(sub.to_date || '').slice(0, 10)) + '</td><td>' + esc(visitsDisplay) + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'pay', 'payments'], 'data-type="subscription" data-id="' + subId + '"') + '</td></tr>';
+            html += '<tr' + cls + ' data-type="subscription" data-id="' + subId + '"><td>' + subId + '</td><td>' + esc(sub.membership_name || '') + '</td><td>' + Number(sub.fee || 0).toFixed(2) + '</td><td>' + Number(sub.paid || 0).toFixed(2) + '</td><td>' + esc(String(sub.from_date || '').slice(0, 10)) + '</td><td>' + esc(String(sub.to_date || '').slice(0, 10)) + '</td><td>' + esc(visitsDisplay) + '</td><td>' + actionBtns(['delete', 'info', 'edit', 'pay', 'payments', 'visit'], 'data-type="subscription" data-id="' + subId + '"') + '</td></tr>';
         });
     }
     html += '</tbody></table></div>' + pagination(1, rows.length, 10) + '</div>';
