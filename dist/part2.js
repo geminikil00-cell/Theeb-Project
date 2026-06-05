@@ -1142,12 +1142,12 @@ function renderReportFrozenSubscriptions() {
         var remainingDays = 0;
         if (toDate) {
             toDate.setHours(0, 0, 0, 0);
-            remainingDays = Math.max(0, Math.ceil((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)));
+            remainingDays = Math.max(0, Math.round((toDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)));
         }
         var frozenDays = 0;
         if (frozenDate) {
             frozenDate.setHours(0, 0, 0, 0);
-            frozenDays = Math.max(0, Math.ceil((today.getTime() - frozenDate.getTime()) / (24 * 60 * 60 * 1000)));
+            frozenDays = Math.max(0, Math.round((today.getTime() - frozenDate.getTime()) / (24 * 60 * 60 * 1000)));
         }
         return {
             id: sub.id,
