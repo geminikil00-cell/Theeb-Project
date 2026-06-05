@@ -304,7 +304,7 @@ function isCurrentUserSuperuser() {
 function actionBtns(types, dataAttrs) {
     var extra = dataAttrs ? ' ' + dataAttrs : '';
     var html = '<div class="action-btns">';
-    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'], 'whatsapp': ['btn-whatsapp', '💬', 'واتساب'], 'payments': ['btn-info', '🧾', 'الدفعات'] };
+    var map = { 'delete': ['btn-delete', '🗑', 'حذف'], 'info': ['btn-info', 'ℹ', 'تفاصيل'], 'edit': ['btn-edit', '✎', 'تعديل'], 'password': ['btn-password', '🔑', 'كلمة المرور'], 'freeze': ['btn-freeze', '❄', 'تجميد'], 'print': ['btn-print', '🖨', 'طباعة'], 'excel': ['btn-excel', '📥', 'تصدير'], 'pay': ['btn-info', '💰', 'دفع'], 'renew': ['btn-info', '🔄', 'تجديد'], 'whatsapp': ['btn-whatsapp', '💬', 'واتساب'], 'payments': ['btn-info', '🧾', 'الدفعات'], 'visit': ['btn-visit', '🚶', 'تسجيل زيارة'] };
     types.forEach(function (t) { var m = map[t] || ['btn-info', '?', t]; html += '<button class="action-btn-sm ' + m[0] + '" data-action="' + t + '"' + extra + ' title="' + m[2] + '">' + m[1] + '</button>'; });
     return html + '</div>';
 }
@@ -2313,7 +2313,7 @@ function openAddCheckinModal() {
     }
 
     var body = '<div class="form-row"><div class="form-group"><label>اسم المشترك <span style="color:#ef4444">*</span></label><select class="form-control" id="cf_sub">' + subOpts + '</select></div><div class="form-group"><label>تاريخ الدخول <span style="color:#ef4444">*</span></label><input type="datetime-local" class="form-control" id="cf_date" value="' + esc(localNow) + '" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div><div class="form-group"><label>تاريخ الخروج</label><input type="datetime-local" class="form-control" id="cf_exit_date" /></div></div>';
+    body += '<div class="form-row"><div class="form-group" style="width:100%"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div></div>';
     var footer = '<button class="btn-save" id="cf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
     openModal('إضافة دخول مشترك جديد', body, footer);
 
@@ -2395,10 +2395,62 @@ function openAddCheckinModal() {
                 name: selectedSub ? selectedSub.text : '',
                 membership: selectedMemb ? (selectedMemb.dataset.name || selectedMemb.text) : '',
                 date: toSqlDateTime(checkinDateRaw),
-                exit_date: toSqlDateTime(document.getElementById('cf_exit_date').value)
+                exit_date: ''
             });
         }, function () {
             showToast('تم تسجيل الدخول', 'success');
+            closeModal();
+            navigate(state.currentPage);
+        });
+    };
+}
+
+function openAddCheckinForSubscriptionModal(subscriptionId) {
+    if (!requirePermission('checkins.add', 'ليس لديك صلاحية إضافة دخول مشترك')) return;
+    var sub = DATA.subscriptions.find(function (x) { return String(x.id) === String(subscriptionId); });
+    if (!sub) {
+        showToast('تعذر العثور على الاشتراك', 'error');
+        return;
+    }
+    var subscriber = DATA.subscribers.find(function (s) { return String(s.id) === String(sub.subscriber_id || sub.subId || ''); });
+    if (!subscriber) {
+        showToast('تعذر العثور على المشترك', 'error');
+        return;
+    }
+
+    var now = new Date();
+    var localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+    function toSqlDateTime(v) {
+        var s = String(v || '').trim();
+        if (!s) return '';
+        return s.replace('T', ' ') + ':00';
+    }
+
+    var body = '<div style="margin-bottom:1rem"><strong>المشترك:</strong> ' + esc(subscriber.name) + '</div>';
+    body += '<div style="margin-bottom:1rem"><strong>العضوية:</strong> ' + esc(sub.membership_name || '') + '</div>';
+    body += '<div class="form-group"><label>تاريخ ووقت الدخول <span style="color:#ef4444">*</span></label><input type="datetime-local" class="form-control" id="vcf_date" value="' + esc(localNow) + '" /></div>';
+    
+    var footer = '<button class="btn-save" id="vcf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('تسجيل زيارة جديد', body, footer);
+
+    document.getElementById('vcf_save').onclick = function () {
+        var checkinDateRaw = String(document.getElementById('vcf_date').value || '').trim();
+        if (!checkinDateRaw) {
+            showToast('يرجى إدخال تاريخ ووقت الدخول', 'error');
+            return;
+        }
+        runApiAction(function () {
+            return API.addCheckin({
+                subId: subscriber.id,
+                membId: sub.membership_id,
+                name: subscriber.name,
+                membership: sub.membership_name || '',
+                date: toSqlDateTime(checkinDateRaw),
+                subscriptionId: sub.id
+            });
+        }, function () {
+            showToast('تم تسجيل الزيارة بنجاح', 'success');
             closeModal();
             navigate(state.currentPage);
         });
@@ -2419,8 +2471,7 @@ function openEditCheckinModal(checkinId) {
 
     var checkinDate = parseDateSafe(checkin.date);
     var dateValue = checkinDate ? new Date(checkinDate.getTime() - checkinDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : new Date().toISOString().slice(0, 16);
-    var exitDate = parseDateSafe(checkin.exit_date || checkin.exitDate || '');
-    var exitValue = exitDate ? new Date(exitDate.getTime() - exitDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+
     function toSqlDateTime(v) {
         var s = String(v || '').trim();
         if (!s) return '';
@@ -2428,7 +2479,7 @@ function openEditCheckinModal(checkinId) {
     }
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="ecf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="ecf_memb"></select></div>';
-    body += '<div class="form-row"><div class="form-group"><label>تاريخ الدخول</label><input type="datetime-local" class="form-control" id="ecf_date" value="' + esc(dateValue) + '" /></div><div class="form-group"><label>تاريخ الخروج</label><input type="datetime-local" class="form-control" id="ecf_exit_date" value="' + esc(exitValue) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group" style="width:100%"><label>تاريخ الدخول</label><input type="datetime-local" class="form-control" id="ecf_date" value="' + esc(dateValue) + '" /></div></div>';
     body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="ecf_status"><option' + (String(checkin.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(checkin.status || '') === 'غير فعال' ? ' selected' : '') + '>غير فعال</option></select></div>';
 
     openModal('تعديل دخول مشترك', body, '<button class="btn-save" id="ecf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
@@ -2511,7 +2562,7 @@ function openEditCheckinModal(checkinId) {
                 name: selectedName,
                 membership: membershipName,
                 date: toSqlDateTime(document.getElementById('ecf_date').value),
-                exit_date: toSqlDateTime(document.getElementById('ecf_exit_date').value),
+                exit_date: '',
                 status: document.getElementById('ecf_status').value,
                 subDate: subDateText
             });

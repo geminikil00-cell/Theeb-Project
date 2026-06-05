@@ -2540,3 +2540,14 @@ a.subscriptions-link:hover {
 .dark-mode .stat-card .stat-label {
   color: #BFA5B0;
 }
+
+.btn-visit {
+  background: #F3E8FF !important;
+  color: #8B5CF6 !important;
+  border-color: #E9D5FF !important;
+}
+.btn-visit:hover {
+  background: #8B5CF6 !important;
+  color: #FFFFFF !important;
+  border-color: #8B5CF6 !important;
+}

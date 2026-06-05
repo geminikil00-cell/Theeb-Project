@@ -2313,7 +2313,7 @@ function openAddCheckinModal() {
     }
 
     var body = '<div class="form-row"><div class="form-group"><label>اسم المشترك <span style="color:#ef4444">*</span></label><select class="form-control" id="cf_sub">' + subOpts + '</select></div><div class="form-group"><label>تاريخ الدخول <span style="color:#ef4444">*</span></label><input type="datetime-local" class="form-control" id="cf_date" value="' + esc(localNow) + '" /></div></div>';
-    body += '<div class="form-row"><div class="form-group" style="width:100%"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div></div>';
+    body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="cf_memb"></select></div>';
     var footer = '<button class="btn-save" id="cf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">رجوع</button>';
     openModal('إضافة دخول مشترك جديد', body, footer);
 
@@ -2479,7 +2479,7 @@ function openEditCheckinModal(checkinId) {
     }
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="ecf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><select class="form-control" id="ecf_memb"></select></div>';
-    body += '<div class="form-row"><div class="form-group" style="width:100%"><label>تاريخ الدخول</label><input type="datetime-local" class="form-control" id="ecf_date" value="' + esc(dateValue) + '" /></div></div>';
+    body += '<div class="form-group"><label>تاريخ الدخول</label><input type="datetime-local" class="form-control" id="ecf_date" value="' + esc(dateValue) + '" /></div>';
     body += '<div class="form-group"><label>الحالة</label><select class="form-control" id="ecf_status"><option' + (String(checkin.status || '') === 'فعال' ? ' selected' : '') + '>فعال</option><option' + (String(checkin.status || '') === 'غير فعال' ? ' selected' : '') + '>غير فعال</option></select></div>';
 
     openModal('تعديل دخول مشترك', body, '<button class="btn-save" id="ecf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
@@ -2562,7 +2562,7 @@ function openEditCheckinModal(checkinId) {
                 name: selectedName,
                 membership: membershipName,
                 date: toSqlDateTime(document.getElementById('ecf_date').value),
-                exit_date: '',
+                exit_date: checkin.exit_date || checkin.exitDate || '',
                 status: document.getElementById('ecf_status').value,
                 subDate: subDateText
             });
