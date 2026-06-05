@@ -2267,8 +2267,8 @@ function openAddMembershipModal() {
                 discount_percent: 0,
                 badge_icon: '',
                 membership_preset: '',
-                allow_visits: allowVisits,
-                visits_count: allowVisits ? visitsCount : 0,
+                allow_visits: true,
+                visits_count: Math.floor(visitsCount),
                 converted_price: (document.getElementById('mbf_converted') ? document.getElementById('mbf_converted').value : 0),
                 description: document.getElementById('mbf_desc').value,
                 show_for_users: !!document.getElementById('mbf_show_users').checked,
@@ -2289,31 +2289,19 @@ function openEditMembershipModal(m) {
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="embf_name" value="' + esc(m.name || '') + '" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="embf_price" value="' + Number(m.price || 0) + '" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control" id="embf_days" value="' + totalDays + '" min="1" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر المحول ($)</label><input type="number" class="form-control" id="embf_converted" value="' + Number(m.converted_price || 0) + '" step="0.01" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label><input type="checkbox" id="embf_allow_visits"' + ((m.allow_visits === true || m.allow_visits === 'true' || Number(m.allow_visits || 0) === 1) ? ' checked' : '') + ' /> السماح بعدد الزيارات</label></div><div class="form-group" id="embf_visits_wrap" style="display:none"><label>عدد الزيارات *</label><input type="number" class="form-control" id="embf_visits_count" min="1" value="' + Number(m.visits_count || 0) + '" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>عدد الزيارات *</label><input type="number" class="form-control" id="embf_visits_count" min="1" value="' + Number(m.visits_count != null ? m.visits_count : 12) + '" /></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>أضيف بواسطة (الاسم)</label><input class="form-control" value="' + esc(creatorMeta.username) + '" disabled /></div><div class="form-group"><label>أضيف بواسطة (البريد)</label><input class="form-control" value="' + esc(creatorMeta.email) + '" disabled /></div></div>';
     body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="embf_desc" rows="2">' + esc(m.description || '') + '</textarea></div>';
     body += '<div class="form-group"><label><input type="checkbox" id="embf_show_users"' + ((m.show_for_users === true || m.show_for_users === 'true' || Number(m.show_for_users || 0) === 1) ? ' checked' : '') + ' /> إظهار للمشتركين</label></div>';
     openModal('تعديل نوع العضوية', body, '<button class="btn-save" id="embf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>');
-
-    var allowVisitsEl = document.getElementById('embf_allow_visits');
-    var visitsWrapEl = document.getElementById('embf_visits_wrap');
     var visitsCountEl = document.getElementById('embf_visits_count');
-
-    function syncEditVisitsUi() {
-        var on = allowVisitsEl.checked;
-        visitsWrapEl.style.display = on ? 'block' : 'none';
-        visitsCountEl.disabled = !on;
-    }
-
-    allowVisitsEl.onchange = syncEditVisitsUi;
-    syncEditVisitsUi();
 
     document.getElementById('embf_save').onclick = function () {
         var saveBtn = this;
         if (saveBtn.disabled) return;
-        var allowVisits = !!allowVisitsEl.checked;
-        var visitsCount = Number(visitsCountEl.value || 0);
-        if (allowVisits && visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
+        var allowVisits = true;
+        var visitsCount = Number(visitsCountEl.value || 12);
+        if (visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
         
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري الحفظ...';
@@ -2328,8 +2316,8 @@ function openEditMembershipModal(m) {
                 discount_percent: 0,
                 badge_icon: '',
                 membership_preset: '',
-                allow_visits: allowVisits,
-                visits_count: allowVisits ? visitsCount : 0,
+                allow_visits: true,
+                visits_count: Math.floor(visitsCount),
                 converted_price: Number(document.getElementById('embf_converted').value || 0),
                 description: document.getElementById('embf_desc').value,
                 show_for_users: !!document.getElementById('embf_show_users').checked,
