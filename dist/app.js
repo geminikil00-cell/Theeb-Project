@@ -2853,7 +2853,40 @@ function downloadInvoicePdf(paymentId) {
     var subscription = null;
     if (payment.moveType === 'دائن') {
         sub = DATA.subscribers.find(function (s) { return String(s.id) === String(payment.subId || payment.subid || ''); });
-        subscription = DATA.subscriptions.find(function (x) { return String(x.id) === String(payment.subscription_id || ''); });
+        
+        // 1. Try to find by subscription_id directly
+        if (payment.subscription_id) {
+            subscription = DATA.subscriptions.find(function (x) { return String(x.id) === String(payment.subscription_id); });
+        }
+        
+        // 2. Fallback: Try to find by matching subscriber and dates in description
+        if (!subscription && (payment.subId || payment.subid)) {
+            var targetSubId = String(payment.subId || payment.subid);
+            var desc = payment.desc || '';
+            subscription = DATA.subscriptions.find(function (x) {
+                if (String(x.subscriber_id || x.subId || x.subid || '') !== targetSubId) return false;
+                var fromDateStr = x.from_date ? String(x.from_date).slice(0, 10) : '';
+                var toDateStr = x.to_date ? String(x.to_date).slice(0, 10) : '';
+                if (fromDateStr && toDateStr && desc.indexOf(fromDateStr) !== -1 && desc.indexOf(toDateStr) !== -1) {
+                    return true;
+                }
+                return false;
+            });
+        }
+        
+        // 3. Second Fallback: If still not found, check if there's any subscription for this subscriber that is active around the payment date, or just take the latest subscription for this subscriber!
+        if (!subscription && (payment.subId || payment.subid)) {
+            var targetSubId = String(payment.subId || payment.subid);
+            var subscriberSubs = DATA.subscriptions.filter(function (x) {
+                return String(x.subscriber_id || x.subId || x.subid || '') === targetSubId;
+            });
+            subscriberSubs.sort(function(a, b) {
+                return String(b.from_date || '').localeCompare(String(a.from_date || ''));
+            });
+            if (subscriberSubs.length > 0) {
+                subscription = subscriberSubs[0];
+            }
+        }
     }
 
     var title = payment.moveType === 'دائن' ? 'سند قبض / فاتورة دفع' : 'سند صرف / دفع مصروف';
