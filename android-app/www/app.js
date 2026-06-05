@@ -1224,6 +1224,33 @@ function openAddSubscriberModal() {
         daysInput.value = totalDays || 30;
     }
 
+    function calculateToDate(rowEl) {
+        var fromInput = rowEl.querySelector('.mf_from');
+        var daysInput = rowEl.querySelector('.mf_days');
+        var toInput = rowEl.querySelector('.mf_to');
+        if (!fromInput || !daysInput || !toInput) return;
+        var fromVal = fromInput.value;
+        var daysVal = Number(daysInput.value || 0);
+        var fromDateObj = parseDateSafe(fromVal) || new Date();
+        var toDateObj = new Date(fromDateObj.getTime());
+        toDateObj.setDate(toDateObj.getDate() + daysVal);
+        toInput.value = toYmd(toDateObj);
+    }
+
+    function calculateDaysFromDates(rowEl) {
+        var fromInput = rowEl.querySelector('.mf_from');
+        var toInput = rowEl.querySelector('.mf_to');
+        var daysInput = rowEl.querySelector('.mf_days');
+        if (!fromInput || !toInput || !daysInput) return;
+        var fromDateObj = parseDateSafe(fromInput.value);
+        var toDateObj = parseDateSafe(toInput.value);
+        if (fromDateObj && toDateObj) {
+            var diffTime = toDateObj.getTime() - fromDateObj.getTime();
+            var diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+            daysInput.value = Math.max(0, diffDays);
+        }
+    }
+
     function createSubscriptionRow() {
         rowSeq += 1;
         var todayValue = new Date().toISOString().split('T')[0];
@@ -1235,17 +1262,18 @@ function openAddSubscriberModal() {
         row.style.padding = '.65rem';
         row.style.marginBottom = '.6rem';
         row.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem"><strong>اشتراك #' + rowSeq + '</strong>' +
-            '<div style="display:flex;gap:8px"><button type="button" class="add-new-btn mf_toggle_details" style="padding:.25rem .5rem;font-size:.72rem;background:#4b5563">تفاصيل العضوية 👁️</button><button type="button" class="btn-cancel mf_remove_sub" style="padding:.25rem .5rem;font-size:.72rem">حذف</button></div></div>' +
+            '<div style="display:flex;gap:8px"><button type="button" class="btn-cancel mf_remove_sub" style="padding:.25rem .5rem;font-size:.72rem">حذف</button></div></div>' +
             '<div class="form-group"><label>العضوية</label><select class="form-control mf_membership">' + membOpts + '</select></div>' +
             '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control mf_from" value="' + todayValue + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control mf_paid" min="0" step="0.01" value="0" /></div></div>' +
-            '<div class="mf_details_wrap" style="display:none;margin-top:.4rem;padding-top:.4rem;border-top:1px dashed #d1d5db">' +
-                '<div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control mf_days" min="1" value="30" /></div>' +
+            '<div class="mf_details_wrap" style="display:block;margin-top:.4rem;padding-top:.4rem;border-top:1px dashed #d1d5db">' +
+                '<div class="form-row"><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control mf_to" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control mf_days" min="1" value="30" /></div></div>' +
                 '<div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control mf_fee" min="0" step="0.01" /></div>' +
                 '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control mf_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control mf_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>' +
                 '<div class="form-group"><label>نوع الدفع</label><select class="form-control mf_payment_type"><option>أول مرة</option><option>تجديد</option><option>دين</option></select></div>' +
             '</div>';
         rowsWrap.appendChild(row);
         syncSubscriptionRow(row, true);
+        calculateToDate(row);
     }
 
     createSubscriptionRow();
@@ -1253,25 +1281,27 @@ function openAddSubscriberModal() {
     rowsWrap.addEventListener('change', function (e) {
         var row = e.target.closest('.mf-subscription-row');
         if (!row) return;
-        if (e.target.classList.contains('mf_membership')) syncSubscriptionRow(row, true);
-        if (e.target.classList.contains('mf_from')) syncSubscriptionRow(row, false);
+        if (e.target.classList.contains('mf_membership')) {
+            syncSubscriptionRow(row, true);
+            calculateToDate(row);
+        }
+        if (e.target.classList.contains('mf_from') || e.target.classList.contains('mf_days')) {
+            calculateToDate(row);
+        }
+        if (e.target.classList.contains('mf_to')) {
+            calculateDaysFromDates(row);
+        }
+    });
+
+    rowsWrap.addEventListener('input', function (e) {
+        var row = e.target.closest('.mf-subscription-row');
+        if (!row) return;
+        if (e.target.classList.contains('mf_days')) {
+            calculateToDate(row);
+        }
     });
 
     rowsWrap.addEventListener('click', function (e) {
-        var toggleBtn = e.target.closest('.mf_toggle_details');
-        if (toggleBtn) {
-            var row = toggleBtn.closest('.mf-subscription-row');
-            var wrap = row.querySelector('.mf_details_wrap');
-            if (wrap.style.display === 'none') {
-                wrap.style.display = 'block';
-                toggleBtn.textContent = 'إخفاء التفاصيل 🙈';
-            } else {
-                wrap.style.display = 'none';
-                toggleBtn.textContent = 'تفاصيل العضوية 👁️';
-            }
-            return;
-        }
-
         var removeBtn = e.target.closest('.mf_remove_sub');
         if (!removeBtn) return;
         var rows = rowsWrap.querySelectorAll('.mf-subscription-row');
@@ -1300,7 +1330,6 @@ function openAddSubscriberModal() {
         var finalAddress = city;
         if (!name) { showToast('يرجى إدخال الاسم', 'error'); return; }
 
-
         var rowElements = Array.prototype.slice.call(rowsWrap.querySelectorAll('.mf-subscription-row'));
         if (!rowElements.length) {
             showToast('أضف اشتراكاً واحداً على الأقل', 'error');
@@ -1328,16 +1357,16 @@ function openAddSubscriberModal() {
             }
 
             var fromVal = row.querySelector('.mf_from').value;
-            var daysVal = Number(row.querySelector('.mf_days').value || 30);
-            var fromDateObj = parseDateSafe(fromVal) || new Date();
-            var toDateObj = new Date(fromDateObj.getTime());
-            toDateObj.setDate(toDateObj.getDate() + daysVal);
-            var calculatedToYmd = toYmd(toDateObj);
+            var toVal = row.querySelector('.mf_to').value;
+            if (!toVal) {
+                showToast('يرجى تحديد تاريخ انتهاء صحيح لكل اشتراك', 'error');
+                return;
+            }
 
             subscriptionsPayload.push({
                 membershipId: membershipId,
                 from: fromVal,
-                to: calculatedToYmd,
+                to: toVal,
                 fee: finalFee,
                 paid: paid,
                 payMethod: row.querySelector('.mf_pay_method').value,
@@ -1544,9 +1573,8 @@ function openManualRenewModal(prefill) {
     var body = '<div class="form-group"><label>إختر المشترك</label><select class="form-control" id="rf_sub">' + subOpts + '</select></div>';
     body += '<div class="form-group"><label>العضوية</label><div style="display:flex;gap:8px"><select class="form-control" id="rf_memb" style="flex:1">' + membOpts + '</select><button type="button" class="add-new-btn" id="rf_add_membership" style="white-space:nowrap">+ نوع عضوية</button></div></div>';
     body += '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control" id="rf_from" value="' + new Date().toISOString().split('T')[0] + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control" id="rf_paid" value="0" /></div></div>';
-    body += '<div style="margin-bottom:0.8rem;text-align:right"><button type="button" class="add-new-btn" id="rf_toggle_details" style="font-size:0.75rem;padding:0.25rem 0.5rem;background:#4b5563">تفاصيل العضوية 👁️</button></div>';
-    body += '<div id="rf_details_wrap" style="display:none;margin-top:.4rem;padding-top:.4rem;border-top:1px dashed #d1d5db">';
-    body += '<div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control" id="rf_days" min="1" value="30" /></div>';
+    body += '<div id="rf_details_wrap" style="display:block;margin-top:.4rem;padding-top:.4rem;border-top:1px dashed #d1d5db">';
+    body += '<div class="form-row"><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control" id="rf_to" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control" id="rf_days" min="1" value="30" /></div></div>';
     body += '<div class="form-group"><label>المبلغ</label><input type="number" class="form-control" id="rf_fee" /></div>';
     body += '</div>';
     var footer = '<button class="btn-save" id="rf_save">تجديد</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
@@ -1555,37 +1583,55 @@ function openManualRenewModal(prefill) {
     var renewFeeInput = document.getElementById('rf_fee');
     var renewFromInput = document.getElementById('rf_from');
     var renewSubSelect = document.getElementById('rf_sub');
+    var renewToInput = document.getElementById('rf_to');
+    var renewDaysInput = document.getElementById('rf_days');
+    var renewPaidInput = document.getElementById('rf_paid');
     
-    var toggleDetailsEl = document.getElementById('rf_toggle_details');
-    var detailsWrapEl = document.getElementById('rf_details_wrap');
-    toggleDetailsEl.onclick = function () {
-        if (detailsWrapEl.style.display === 'none') {
-            detailsWrapEl.style.display = 'block';
-            toggleDetailsEl.textContent = 'إخفاء التفاصيل 🙈';
-        } else {
-            detailsWrapEl.style.display = 'none';
-            toggleDetailsEl.textContent = 'تفاصيل العضوية 👁️';
+    function calculateRenewToDate() {
+        var fromVal = renewFromInput.value;
+        var daysVal = Number(renewDaysInput.value || 0);
+        var fromDateObj = parseDateSafe(fromVal) || new Date();
+        var toDateObj = new Date(fromDateObj.getTime());
+        toDateObj.setDate(toDateObj.getDate() + daysVal);
+        renewToInput.value = toYmd(toDateObj);
+    }
+
+    function calculateRenewDays() {
+        var fromDateObj = parseDateSafe(renewFromInput.value);
+        var toDateObj = parseDateSafe(renewToInput.value);
+        if (fromDateObj && toDateObj) {
+            var diffTime = toDateObj.getTime() - fromDateObj.getTime();
+            var diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+            renewDaysInput.value = Math.max(0, diffDays);
         }
-    };
+    }
 
     function syncRenewFormFromMembership() {
         var selectedId = String(renewMembSelect.value || '');
         var selected = DATA.membershipTypes.find(function (m) { return String(m.id) === selectedId; }) || null;
         if (!selected) return;
         renewFeeInput.value = Number(selected.price || 0);
-        var paidInput = document.getElementById('rf_paid');
-        if (paidInput) {
-            paidInput.value = Number(selected.price || 0);
+        if (renewPaidInput) {
+            renewPaidInput.value = Number(selected.price || 0);
         }
-        var daysInput = document.getElementById('rf_days');
-        if (daysInput) {
-            var totalDays = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
-            daysInput.value = totalDays || 30;
-        }
+        var totalDays = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
+        renewDaysInput.value = totalDays || 30;
+        calculateRenewToDate();
     }
 
     renewMembSelect.onchange = syncRenewFormFromMembership;
-    renewFromInput.onchange = syncRenewFormFromMembership;
+    renewFromInput.onchange = function () {
+        calculateRenewToDate();
+    };
+    renewDaysInput.onchange = function () {
+        calculateRenewToDate();
+    };
+    renewDaysInput.oninput = function () {
+        calculateRenewToDate();
+    };
+    renewToInput.onchange = function () {
+        calculateRenewDays();
+    };
 
     if (prefill && prefill.subId) {
         renewSubSelect.value = String(prefill.subId);
@@ -1623,11 +1669,13 @@ function openManualRenewModal(prefill) {
         saveBtn.textContent = 'جاري التجديد...';
 
         var fromVal = document.getElementById('rf_from').value;
-        var daysVal = Number(document.getElementById('rf_days').value || 30);
-        var fromDateObj = parseDateSafe(fromVal) || new Date();
-        var toDateObj = new Date(fromDateObj.getTime());
-        toDateObj.setDate(toDateObj.getDate() + daysVal);
-        var calculatedToYmd = toYmd(toDateObj);
+        var toVal = document.getElementById('rf_to').value;
+        if (!toVal) {
+            showToast('يرجى تحديد تاريخ انتهاء صحيح', 'error');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'تجديد';
+            return;
+        }
 
         runApiAction(function () {
             var selectedOption = renewMembSelect.options[renewMembSelect.selectedIndex];
@@ -1636,7 +1684,7 @@ function openManualRenewModal(prefill) {
                 membId: document.getElementById('rf_memb').value,
                 membershipName: selectedOption ? (selectedOption.dataset.name || selectedOption.textContent || '') : '',
                 from: fromVal,
-                to: calculatedToYmd,
+                to: toVal,
                 fee: fee,
                 paid: paid,
                 payMethod: 'نقدي',
