@@ -16,7 +16,8 @@ var state = {
         profileLastName: '',
         profilePhone: '',
         profileNationalId: '',
-        profileAvatar: ''
+        profileAvatar: '',
+        activeTheme: 'blush_rose'
     }
 };
 

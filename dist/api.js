@@ -27,7 +27,8 @@ var state = typeof state !== 'undefined' ? state : {
         gymAddress: '',
         language: 'ar',
         smsEnabled: true,
-        autoLogout: '30'
+        autoLogout: '30',
+        activeTheme: 'blush_rose'
     }
 };
 
@@ -607,7 +608,8 @@ function settingsFromRows(rows) {
         profileLastName: '',
         profilePhone: '',
         profileNationalId: '',
-        profileAvatar: ''
+        profileAvatar: '',
+        activeTheme: 'blush_rose'
     };
 
     normalizeRows(rows).forEach(function (row) {
@@ -619,6 +621,7 @@ function settingsFromRows(rows) {
         else if (key === 'smsEnabled') settings.smsEnabled = String(value) !== 'false';
         else if (key === 'autoLogout') settings.autoLogout = String(value || '30');
         else if (key === 'language') settings.language = String(value || 'ar');
+        else if (key === 'activeTheme') settings.activeTheme = String(value || 'blush_rose');
         else if (key === 'gymName') settings.gymName = String(value || '');
         else if (key === 'gymPhone') settings.gymPhone = String(value || '');
         else if (key === 'gymAddress') settings.gymAddress = String(value || '');
