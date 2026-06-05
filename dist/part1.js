@@ -1210,6 +1210,7 @@ function openAddSubscriberModal() {
         var feeInput = rowEl.querySelector('.mf_fee');
         var daysInput = rowEl.querySelector('.mf_days');
         var paidInput = rowEl.querySelector('.mf_paid');
+        var visitsInput = rowEl.querySelector('.mf_visits');
         var selectedId = String(membSelect.value || '');
         var selected = DATA.membershipTypes.find(function (m) { return String(m.id) === selectedId; }) || null;
         if (!selected) return;
@@ -1222,6 +1223,10 @@ function openAddSubscriberModal() {
         }
         var totalDays = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
         daysInput.value = totalDays || 30;
+        
+        if (visitsInput && (forceFee || !visitsInput.value)) {
+            visitsInput.value = Number(selected.visits_count != null ? selected.visits_count : 12);
+        }
     }
 
     function calculateToDate(rowEl) {
@@ -1267,7 +1272,7 @@ function openAddSubscriberModal() {
             '<div class="form-row"><div class="form-group"><label>من تاريخ</label><input type="date" class="form-control mf_from" value="' + todayValue + '" /></div><div class="form-group"><label>المبلغ المدفوع</label><input type="number" class="form-control mf_paid" min="0" step="0.01" value="0" /></div></div>' +
             '<div class="mf_details_wrap" style="display:block;margin-top:.4rem;padding-top:.4rem;border-top:1px dashed #d1d5db">' +
                 '<div class="form-row"><div class="form-group"><label>إلى تاريخ</label><input type="date" class="form-control mf_to" /></div><div class="form-group"><label>عدد الأيام</label><input type="number" class="form-control mf_days" min="1" value="30" /></div></div>' +
-                '<div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control mf_fee" min="0" step="0.01" /></div>' +
+                '<div class="form-row"><div class="form-group"><label>عدد الزيارات</label><input type="number" class="form-control mf_visits" min="0" value="12" /></div><div class="form-group"><label>سعر الاشتراك</label><input type="number" class="form-control mf_fee" min="0" step="0.01" /></div></div>' +
                 '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control mf_pay_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control mf_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>' +
                 '<div class="form-group"><label>نوع الدفع</label><select class="form-control mf_payment_type"><option>أول مرة</option><option>تجديد</option><option>دين</option></select></div>' +
             '</div>';
@@ -1372,7 +1377,8 @@ function openAddSubscriberModal() {
                 payMethod: row.querySelector('.mf_pay_method').value,
                 bank: row.querySelector('.mf_bank').value,
                 paymentType: row.querySelector('.mf_payment_type').value,
-                discountPercent: 0
+                discountPercent: 0,
+                total_visits: Number(row.querySelector('.mf_visits').value || 0)
             });
         }
 
@@ -1400,7 +1406,8 @@ function openAddSubscriberModal() {
                 payMethod: first.payMethod,
                 bank: first.bank,
                 paymentType: first.paymentType,
-                discountPercent: 0
+                discountPercent: 0,
+                total_visits: first.total_visits
             });
         }, function (savedSubscriber) {
             if (!savedSubscriber || subscriptionsPayload.length <= 1) {
@@ -1425,7 +1432,8 @@ function openAddSubscriberModal() {
                     payMethod: rowData.payMethod,
                     bank: rowData.bank,
                     paymentType: rowData.paymentType,
-                    discountPercent: 0
+                    discountPercent: 0,
+                    total_visits: rowData.total_visits
                 });
             })).then(function () {
                 showToast('تم إضافة المشترك وجميع الاشتراكات بنجاح', 'success');
@@ -2232,30 +2240,19 @@ function openAddMembershipModal() {
     if (!requirePermission('memberships.add', 'ليس لديك صلاحية إضافة عضوية')) return;
     var body = '<div class="form-group"><label>اسم العضوية</label><input class="form-control" id="mbf_name" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>السعر</label><input type="number" class="form-control" id="mbf_price" /></div><div class="form-group"><label>عدد أيام الاشتراك</label><input type="number" class="form-control" id="mbf_days" value="30" min="1" /></div></div>';
-    body += '<div class="form-row"><div class="form-group"><label><input type="checkbox" id="mbf_allow_visits" /> السماح بعدد الزيارات</label></div><div class="form-group" id="mbf_visits_wrap" style="display:none"><label>عدد الزيارات *</label><input type="number" class="form-control" id="mbf_visits_count" min="1" value="10" /></div></div>';
+    body += '<div class="form-row"><div class="form-group"><label>عدد الزيارات *</label><input type="number" class="form-control" id="mbf_visits_count" min="1" value="12" /></div></div>';
     body += '<div class="form-group"><label>الوصف</label><textarea class="form-control" id="mbf_desc" rows="2"></textarea></div>';
     body += '<div class="form-group"><label><input type="checkbox" id="mbf_show_users" /> إظهار للمشتركين</label></div>';
     var footer = '<button class="btn-save" id="mbf_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('إضافة عضوية جديدة', body, footer);
-    var allowVisitsEl = document.getElementById('mbf_allow_visits');
-    var visitsWrapEl = document.getElementById('mbf_visits_wrap');
     var visitsCountEl = document.getElementById('mbf_visits_count');
-
-    function syncVisitsUi() {
-        var on = allowVisitsEl.checked;
-        visitsWrapEl.style.display = on ? 'block' : 'none';
-        visitsCountEl.disabled = !on;
-    }
-
-    allowVisitsEl.onchange = syncVisitsUi;
-    syncVisitsUi();
     document.getElementById('mbf_save').onclick = function () {
         var saveBtn = this;
         if (saveBtn.disabled) return;
         var n = document.getElementById('mbf_name').value.trim(); if (!n) { showToast('يرجى إدخال الاسم', 'error'); return; }
-        var allowVisits = !!allowVisitsEl.checked;
-        var visitsCount = Number(visitsCountEl.value || 0);
-        if (allowVisits && visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
+        var allowVisits = true;
+        var visitsCount = Number(visitsCountEl.value || 12);
+        if (visitsCount <= 0) { showToast('يرجى إدخال عدد زيارات صحيح', 'error'); return; }
         
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري الحفظ...';
