@@ -491,7 +491,7 @@ nav {
   align-items: center;
   border: 1.5px solid var(--border-color);
   border-radius: var(--radius-sm);
-  overflow: hidden;
+  overflow: visible;
   max-width: 440px;
   width: 100%;
   background: var(--bg-surface);
@@ -513,6 +513,8 @@ nav {
   border-left: 1.5px solid var(--border-color);
   min-width: 140px;
   outline: none;
+  border-top-right-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-sm);
 }
 
 .topbar-search-input {
@@ -2550,4 +2552,191 @@ a.subscriptions-link:hover {
   background: #8B5CF6 !important;
   color: #FFFFFF !important;
   border-color: #8B5CF6 !important;
+}
+
+/* Check-in Live Search styles */
+.checkin-search-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow-md);
+  position: relative;
+}
+
+.checkin-search-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.75rem;
+  display: block;
+}
+
+.checkin-search-input-wrapper {
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.checkin-search-suggestions {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 1.5rem;
+  left: 1.5rem;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  z-index: 1000;
+  max-height: 250px;
+  overflow-y: auto;
+  margin-top: 0.35rem;
+}
+
+.checkin-suggestion-item {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border-color);
+  transition: all 0.2s ease;
+  text-align: right;
+}
+
+.checkin-suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.checkin-suggestion-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
+.checkin-suggestion-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.checkin-suggestion-details {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.2rem;
+}
+
+.checkin-selected-card {
+  display: none;
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--accent-primary);
+  border-radius: var(--radius-sm);
+  background: var(--bg-main);
+  animation: fadeIn 0.3s ease;
+}
+
+.checkin-card-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.checkin-card-details {
+  text-align: right;
+}
+
+.checkin-card-name {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 0.35rem;
+}
+
+.checkin-card-info {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 0.2rem 0;
+}
+
+.checkin-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.checkin-status-badge {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.checkin-status-active {
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--success);
+}
+
+.checkin-status-inactive {
+  background: rgba(244, 63, 94, 0.1);
+  color: var(--danger);
+}
+
+.checkin-btn-submit {
+  background: var(--accent-primary);
+  color: white;
+  border: none;
+  padding: 0.65rem 1.5rem;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(219, 39, 119, 0.2);
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.checkin-btn-submit:hover {
+  background: #be185d;
+  transform: translateY(-1px);
+}
+
+.checkin-btn-submit:disabled {
+  background: var(--text-muted);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Dark mode compatibility */
+.dark-mode .checkin-search-section {
+  background: #331A24;
+  border-color: var(--border-color);
+}
+.dark-mode .checkin-search-suggestions {
+  background: #331A24;
+  border-color: var(--border-color);
+}
+.dark-mode .checkin-suggestion-item {
+  border-bottom-color: var(--border-color);
+}
+.dark-mode .checkin-suggestion-item:hover {
+  background: rgba(219, 39, 119, 0.08);
+}
+.dark-mode .checkin-selected-card {
+  background: #200D14;
+  border-color: var(--accent-primary);
+}
+.dark-mode .checkin-suggestion-details,
+.dark-mode .checkin-card-info {
+  color: #BFA5B0;
+}
+
+#topbar-search-suggestions.checkin-search-suggestions {
+  right: 0;
+  left: 0;
+  width: 100%;
 }

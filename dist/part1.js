@@ -2778,7 +2778,8 @@ function openAddPaymentModalForSubscription(subscriptionId) {
     var remaining = Math.max(Number(sub.fee || 0) - Number(sub.paid || 0), 0);
     var today = new Date().toISOString().split('T')[0];
 
-    var body = '<div class="form-group"><label>المبلغ المتبقي للدين</label><input type="text" class="form-control" value="' + remaining.toFixed(2) + '" disabled style="background:#eee" /></div>';
+    var body = '<div class="form-group"><label>الغرض من الدفعة (نوع الدفعة)</label><select class="form-control" id="ap_purpose"><option value="renewal">تجديد الاشتراك (Renewal)</option><option value="debt">تسديد دين (Debt Repayment)</option></select></div>';
+    body += '<div class="form-group"><label>المبلغ المتبقي للدفعة</label><input type="text" class="form-control" value="' + remaining.toFixed(2) + '" disabled style="background:#eee" /></div>';
     body += '<div class="form-group"><label>مبلغ الدفعة الجديدة <span style="color:#ef4444">*</span></label><input type="number" class="form-control" id="ap_amount" min="0.01" step="0.01" value="' + remaining.toFixed(2) + '" /></div>';
     body += '<div class="form-row"><div class="form-group"><label>طريقة الدفع</label><select class="form-control" id="ap_method"><option>نقدي</option><option>كليك</option><option>فيزا</option></select></div><div class="form-group"><label>البنك</label><select class="form-control" id="ap_bank"><option>بدون بنك</option><option>بنك القاهرة عمان</option><option>البنك العربي</option><option>بنك الإسكان</option></select></div></div>';
     body += '<div class="form-group"><label>تاريخ الدفعة</label><input type="date" class="form-control" id="ap_date" value="' + today + '" /></div>';
@@ -2787,13 +2788,39 @@ function openAddPaymentModalForSubscription(subscriptionId) {
     openModal('تسجيل دفعة جديدة للاشتراك #' + sub.id, body, footer);
 
     document.getElementById('ap_save').onclick = function () {
+        var purpose = document.getElementById('ap_purpose').value;
         var amount = Number(document.getElementById('ap_amount').value || 0);
         var method = document.getElementById('ap_method').value;
         var bank = document.getElementById('ap_bank').value;
         var dateVal = document.getElementById('ap_date').value;
 
         if (amount <= 0) { showToast('يرجى إدخال مبلغ صحيح للدفعة', 'error'); return; }
-        if (amount > remaining) { showToast('المبلغ المدفوع يتجاوز المبلغ المتبقي على الاشتراك', 'error'); return; }
+
+        if (purpose === 'debt') {
+            if (remaining <= 0) {
+                showToast('خطأ: لا يوجد دين متبقي لتسديده!', 'error');
+                return;
+            }
+            if (amount > remaining) {
+                showToast('خطأ: المبلغ المدفوع يتجاوز الدين المتبقي!', 'error');
+                return;
+            }
+        } else {
+            if (amount > remaining) {
+                showToast('المبلغ المدفوع يتجاوز المبلغ المتبقي على الاشتراك', 'error');
+                return;
+            }
+        }
+
+        var sourceVal = 'إشتراك';
+        var paymentTypeVal = 'تجديد';
+        var descVal = '(' + sub.from_date + ' - ' + sub.to_date + ')';
+        
+        if (purpose === 'debt') {
+            sourceVal = 'تسديد دين';
+            paymentTypeVal = 'سداد دين';
+            descVal = 'سداد دين اشتراك: ' + (sub.membership_name || '');
+        }
 
         this.disabled = true;
         this.textContent = 'جاري الحفظ...';
@@ -2803,11 +2830,12 @@ function openAddPaymentModalForSubscription(subscriptionId) {
                 subId: sub.subscriber_id,
                 subscription_id: sub.id,
                 name: sub.subscriber_name,
-                source: 'إشتراك',
-                desc: '(' + sub.from_date + ' - ' + sub.to_date + ')',
+                source: sourceVal,
+                desc: descVal,
                 amount: amount,
                 type: method,
                 bank: bank,
+                payment_type: paymentTypeVal,
                 moveType: 'دائن',
                 date: dateVal
             });

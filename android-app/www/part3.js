@@ -776,24 +776,244 @@ function showSubscriberInfo(id) {
 }
 
 // ============= TOPBAR SEARCH =============
+function getActiveSubscription(subscriberId) {
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    var subs = DATA.subscriptions.filter(function (sub) {
+        var sid = String(sub.subscriber_id || sub.subId || '');
+        if (sid !== String(subscriberId)) return false;
+
+        var fromDate = parseDateSafe(sub.from_date || sub.from || '');
+        var toDate = parseDateSafe(sub.to_date || sub.to || '');
+        if (fromDate && toDate) {
+            fromDate.setHours(0, 0, 0, 0);
+            toDate.setHours(0, 0, 0, 0);
+            
+            // Grace period: extend end date to 5:00 AM the next day
+            var graceEnd = new Date(toDate.getTime());
+            graceEnd.setDate(graceEnd.getDate() + 1);
+            graceEnd.setHours(5, 0, 0, 0);
+            
+            var nowTime = new Date().getTime();
+            if (nowTime < fromDate.getTime() || nowTime > graceEnd.getTime()) return false;
+        }
+
+        var statusText = normalizeText(sub.status || '');
+        if (statusText && statusText !== normalizeText('فعال')) return false;
+        return true;
+    });
+    
+    subs.sort(function (a, b) {
+        return String(b.to_date || b.to || '').localeCompare(String(a.to_date || a.to || ''));
+    });
+    
+    return subs[0] || null;
+}
+
+function handleTopbarSearchInput(val) {
+    var query = val.trim().toLowerCase();
+    var dropdown = document.getElementById('topbar-search-suggestions');
+    if (!dropdown) return;
+    
+    if (query.length < 2) {
+        dropdown.style.display = 'none';
+        return;
+    }
+    
+    var found = DATA.subscribers.filter(function (s) {
+        var name = String(s.name || '').toLowerCase();
+        var phone = String(s.phone || '');
+        return name.indexOf(query) !== -1 || phone.indexOf(query) !== -1;
+    });
+    
+    if (found.length === 0) {
+        dropdown.innerHTML = '<div style="padding: 0.75rem; color: var(--text-muted); text-align: center; font-size: 0.85rem;">لا توجد نتائج مطابقة</div>';
+        dropdown.style.display = 'block';
+        return;
+    }
+    
+    var html = '';
+    found.slice(0, 15).forEach(function (sub) {
+        var activeSub = getActiveSubscription(sub.id);
+        var details = sub.phone || '';
+        if (activeSub && activeSub.membership_name) {
+            details += (details ? ' - ' : '') + activeSub.membership_name;
+        } else {
+            details += (details ? ' - ' : '') + 'بدون اشتراك فعال';
+        }
+        
+        html += '<div class="checkin-suggestion-item" onclick="selectTopbarSearchSubscriber(' + sub.id + ', \'' + esc(sub.name).replace(/'/g, "\\'") + '\')" style="text-align: right; padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--border-color); cursor: pointer;">';
+        html += '  <div class="checkin-suggestion-name" style="font-weight: 700; font-size: 0.85rem; color: var(--text-primary);">' + esc(sub.name) + '</div>';
+        html += '  <div class="checkin-suggestion-details" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.15rem;">' + esc(details) + '</div>';
+        html += '</div>';
+    });
+    
+    dropdown.innerHTML = html;
+    dropdown.style.display = 'block';
+}
+
+function selectTopbarSearchSubscriber(id, name) {
+    var dropdown = document.getElementById('topbar-search-suggestions');
+    if (dropdown) dropdown.style.display = 'none';
+    
+    var input = document.querySelector('.topbar-search-input');
+    if (input) input.value = name;
+    
+    showTopbarSearchCheckinModal(id);
+}
+
+function showTopbarSearchCheckinModal(subscriberId) {
+    var s = DATA.subscribers.find(function (x) { return String(x.id) === String(subscriberId); });
+    if (!s) return;
+    openTopbarSearchCheckinResultsModal([s]);
+}
+
+function openTopbarSearchCheckinResultsModal(subscribers) {
+    var title = 'تسجيل الدخول للمشتركين (' + subscribers.length + ')';
+    var body = '<div style="max-height:400px;overflow-y:auto;direction:rtl;padding:0.5rem;">';
+    
+    subscribers.forEach(function (s) {
+        var activeSub = getActiveSubscription(s.id);
+        var membershipText = '';
+        var statusText = '';
+        var statusColor = '#ef4444'; // red
+        
+        if (activeSub) {
+            membershipText = activeSub.membership_name || activeSub.membership || '';
+            var toDateStr = activeSub.to_date || activeSub.to || '';
+            if (toDateStr) {
+                membershipText += ' (ينتهي بتاريخ: ' + toDateStr + ')';
+            }
+            var isVisitBased = activeSub.remaining_visits != null || activeSub.total_visits != null;
+            if (isVisitBased) {
+                var rem = activeSub.remaining_visits != null ? activeSub.remaining_visits : activeSub.total_visits;
+                membershipText += ' - الزيارات المتبقية: ' + rem;
+            }
+            statusText = 'فعال';
+            statusColor = '#22c55e'; // green
+        } else {
+            membershipText = 'لا يوجد اشتراك فعال';
+            statusText = 'غير فعال';
+        }
+        
+        body += '<div style="padding: 1rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-bottom: 0.75rem; background: var(--bg-main); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">';
+        body += '  <div style="text-align: right;">';
+        body += '    <div style="font-weight: 800; font-size: 1.05rem; color: var(--text-primary);">' + esc(s.name) + '</div>';
+        body += '    <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem;"><strong>الهاتف:</strong> ' + esc(s.phone || '—') + '</div>';
+        body += '    <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.1rem;"><strong>العضوية:</strong> ' + esc(membershipText) + '</div>';
+        body += '  </div>';
+        body += '  <div style="display: flex; align-items: center; gap: 0.75rem;">';
+        body += '    <span style="background: ' + statusColor + '15; color: ' + statusColor + '; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: bold;">' + esc(statusText) + '</span>';
+        body += '    <button onclick="performTopbarClockIn(' + s.id + ', this)" class="btn-save" style="background: var(--accent-primary); color: white; padding: 0.5rem 1rem; font-size: 0.85rem; margin: 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">تسجيل الدخول ⏱</button>';
+        body += '    <button onclick="closeModal(); openRenewModal({ subId: ' + s.id + ' })" class="btn-save" style="background: var(--accent-secondary); color: white; padding: 0.5rem 1rem; font-size: 0.85rem; margin: 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">تجديد الاشتراك 🔄</button>';
+        body += '  </div>';
+        body += '</div>';
+    });
+    body += '</div>';
+    
+    openModal(title, body, '<button class="btn-cancel" onclick="closeModal()">إغلاق</button>');
+}
+
+function performTopbarClockIn(subscriberId, btn) {
+    var tenantId = getCurrentUserTenantId();
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = 'جاري...';
+    }
+    
+    fetch('/api/checkin', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            subscriberId: subscriberId,
+            tenantId: tenantId
+        })
+    })
+    .then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); })
+    .then(function (result) {
+        if (result.status === 200 && result.data.success) {
+            showToast('تم تسجيل الدخول بنجاح', 'success');
+            closeModal();
+            
+            // Clear search input
+            var input = document.querySelector('.topbar-search-input');
+            if (input) input.value = '';
+            
+            // Sync all data and refresh page
+            API.syncAllData().then(function () {
+                navigate(state.currentPage);
+            });
+        } else {
+            showToast(result.data.error || 'حدث خطأ أثناء تسجيل الدخول', 'error');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = 'تسجيل الدخول ⏱';
+            }
+        }
+    })
+    .catch(function (err) {
+        console.error('Error during clock in:', err);
+        showToast('فشل الاتصال بالخادم لتسجيل الدخول', 'error');
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = 'تسجيل الدخول ⏱';
+        }
+    });
+}
+
+function openRenewSubscriberSelectorModal() {
+    var subOpts = '<option value="">-- اختر المشترك --</option>';
+    // Sort subscribers alphabetically
+    var sortedSubscribers = DATA.subscribers.slice().sort(function (a, b) {
+        return (a.name || '').localeCompare(b.name || '');
+    });
+    
+    sortedSubscribers.forEach(function (s) {
+        subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + esc(s.phone || '') + ')</option>';
+    });
+    
+    var body = '<div class="form-group"><label style="display:block;margin-bottom:0.5rem;font-weight:bold;">اختر المشترك الذي ترغب في تجديد اشتراكه:</label>';
+    body += '<select class="form-control" id="renew_select_sub" style="width:100%;padding:0.6rem;border-radius:6px;border:1px solid var(--border-color);">' + subOpts + '</select></div>';
+    
+    var footer = '<button class="btn-save" id="btn_confirm_renew_select">متابعة</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    
+    openModal('تجديد الاشتراك - اختيار المشترك', body, footer);
+    
+    document.getElementById('btn_confirm_renew_select').onclick = function () {
+        var subId = document.getElementById('renew_select_sub').value;
+        if (!subId) {
+            showToast('يرجى اختيار المشترك', 'error');
+            return;
+        }
+        closeModal();
+        setTimeout(function () {
+            openRenewModal({ subId: subId });
+        }, 150);
+    };
+}
+
 function handleTopbarSearch() {
     var input = document.querySelector('.topbar-search-input');
     if (!input) return;
     var q = input.value.trim().toLowerCase();
     if (!q) { showToast('يرجى إدخال اسم للبحث', 'error'); return; }
+    
     var found = DATA.subscribers.filter(function (s) {
         var name = String(s.name || '').toLowerCase();
         var phone = String(s.phone || '');
         return name.indexOf(q) !== -1 || phone.indexOf(q) !== -1;
     });
+    
     if (found.length === 0) { showToast('لم يتم العثور على نتائج', 'error'); return; }
-    if (found.length === 1) { showSubscriberInfo(found[0].id); return; }
-    var body = '<div style="max-height:300px;overflow-y:auto">';
-    found.forEach(function (s) {
-        body += '<div style="padding:0.5rem;border-bottom:1px solid #eee;cursor:pointer" onclick="closeModal();showSubscriberInfo(\'' + esc(s.id) + '\')"><strong>' + esc(s.name) + '</strong> — ' + esc(s.phone) + '</div>';
-    });
-    body += '</div>';
-    openModal('نتائج البحث (' + found.length + ')', body, '<button class="btn-cancel" onclick="closeModal()">إغلاق</button>');
+    
+    // Hide suggestions dropdown
+    var dropdown = document.getElementById('topbar-search-suggestions');
+    if (dropdown) dropdown.style.display = 'none';
+    
+    openTopbarSearchCheckinResultsModal(found);
 }
 
 // ============= ROUTING =============
@@ -1531,7 +1751,7 @@ function initAppUI() {
     if (addSubBtn) addSubBtn.addEventListener('click', openAddSubscriberModal);
     
     var renewBtn = document.getElementById('renewBtn');
-    if (renewBtn) renewBtn.addEventListener('click', openRenewModal);
+    if (renewBtn) renewBtn.addEventListener('click', openRenewSubscriberSelectorModal);
     
     var topbar = document.querySelector('.topbar');
     var topbarToolsToggle = document.getElementById('topbarToolsToggle');
@@ -1556,7 +1776,17 @@ function initAppUI() {
     var searchInput = document.querySelector('.topbar-search-input');
     if (searchInput) {
         searchInput.addEventListener('keyup', function (e) { if (e.key === 'Enter') handleTopbarSearch(); });
+        searchInput.addEventListener('input', function (e) { handleTopbarSearchInput(e.target.value); });
     }
+
+    // Document listener to close topbar suggestions when clicking away
+    document.addEventListener('click', function (e) {
+        var dropdown = document.getElementById('topbar-search-suggestions');
+        var input = document.querySelector('.topbar-search-input');
+        if (dropdown && input && !dropdown.contains(e.target) && e.target !== input) {
+            dropdown.style.display = 'none';
+        }
+    });
 
     // Sidebar quick action buttons
     var sidebarBtns = document.querySelectorAll('.sidebar-action-btn');
