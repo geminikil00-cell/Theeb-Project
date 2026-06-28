@@ -1018,20 +1018,39 @@ function confirmTopbarCheckinOnly(subscriberId) {
     
     var activeSub = getActiveSubscription(subscriberId);
     var membershipText = '';
+    var remainingVisitsText = '';
+    
     if (activeSub) {
         membershipText = activeSub.membership_name || activeSub.membership || '';
         var toDateStr = activeSub.to_date || activeSub.to || '';
         if (toDateStr) {
             membershipText += ' (ينتهي بتاريخ: ' + toDateStr + ')';
         }
+        
+        // Calculate remaining visits
+        if (activeSub.remaining_visits != null) {
+            remainingVisitsText = 'الزيارات المتبقية: ' + activeSub.remaining_visits;
+        } else {
+            var memb = getMembershipByAny(activeSub.membership_id, activeSub.membership_name);
+            if (memb && (memb.allow_visits === true || memb.allow_visits === 'true' || Number(memb.allow_visits || 0) === 1)) {
+                var totalVis = Number(activeSub.total_visits != null ? activeSub.total_visits : (memb.visits_count || memb.allowed_visits || 0));
+                var usedVis = Number(activeSub.used_visits != null ? activeSub.used_visits : 0);
+                var rem = Math.max(totalVis - usedVis, 0);
+                remainingVisitsText = 'الزيارات المتبقية: ' + rem;
+            } else {
+                remainingVisitsText = 'الزيارات المتبقية: غير محدودة ♾️';
+            }
+        }
     } else {
         membershipText = 'لا يوجد اشتراك فعال';
+        remainingVisitsText = 'الزيارات المتبقية: 0';
     }
     
     var body = '<div style="text-align:center;padding:1rem 0;">';
     body += '  <div style="font-size:1.2rem;font-weight:bold;color:var(--text-primary);margin-bottom:0.5rem;">هل تريد تسجيل الدخول للمشترك؟</div>';
     body += '  <div style="font-size:1.4rem;font-weight:800;color:var(--accent-primary);">' + esc(s.name) + '</div>';
     body += '  <div style="font-size:0.9rem;color:var(--text-muted);margin-top:0.5rem;">العضوية الحالية: ' + esc(membershipText) + '</div>';
+    body += '  <div style="font-size:1.1rem;font-weight:bold;color:#22c55e;margin-top:0.5rem;background:#22c55e10;padding:0.4rem 0.8rem;border-radius:6px;display:inline-block;">' + esc(remainingVisitsText) + '</div>';
     body += '</div>';
     
     var footer = '<button class="btn-save" id="btn_modal_do_checkin" style="background:var(--accent-primary);color:white;width:100%;font-weight:bold;padding:0.75rem;margin-bottom:0.5rem;">تسجيل الدخول ⏱</button>';
