@@ -1676,19 +1676,28 @@ function handleActionClick(btn) {
     else if (action === 'whatsapp') {
         if (type === 'subscriber') {
             var sub = DATA.subscribers.find(function (s) { return String(s.id) === String(id); });
-            if (!sub || !sub.phone) {
-                showToast('المشترك ليس لديه رقم هاتف مسجل', 'error');
+            if (!sub) {
+                showToast('تعذر العثور على المشترك', 'error');
                 return;
             }
+            
             var template = state.settings.whatsappTemplate || 'عزيزي {name}، نود تذكيرك بأن اشتراكك في النادي قد انتهى أو قارب على الانتهاء. يرجى مراجعة الإدارة للتجديد.';
             var msg = template.replace(/{name}/g, sub.name || '');
-            var phone = String(sub.phone).replace(/\s+/g, '').replace(/^\+/, '');
-            // Simple check to ensure we have a numeric phone number
-            if (!/^\d+$/.test(phone)) {
-                showToast('رقم الهاتف غير صالح للإرسال', 'error');
-                return;
-            }
-            window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+            var phoneVal = sub.phone || '';
+            
+            var body = '<div class="form-group"><label style="font-weight:bold;display:block;margin-bottom:0.5rem">رقم الهاتف (مع رمز الدولة بدون أصفار في البداية)</label>';
+            body += '<input type="text" class="form-control" id="wa_phone" value="' + esc(phoneVal) + '" placeholder="مثال: 962790000000" /></div>';
+            body += '<div class="form-group"><label style="font-weight:bold;display:block;margin-bottom:0.5rem">نص الرسالة</label>';
+            body += '<textarea class="form-control" id="wa_message" style="min-height:120px;padding:0.6rem;font-size:0.9rem;width:100%;box-sizing:border-box">' + esc(msg) + '</textarea></div>';
+            
+            var footer = '<button class="btn-save" style="background:#22c55e;color:white;" id="wa_send_btn">إرسال عبر واتساب 💬</button>';
+            footer += '<button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+            
+            openModal('إرسال تنبيه عبر واتساب للمشترك: ' + esc(sub.name), body, footer);
+            
+            document.getElementById('wa_send_btn').onclick = function() {
+                sendWhatsAppDirectly('wa_phone', 'wa_message');
+            };
         }
     }
     else if (action === 'print') {
@@ -1832,4 +1841,40 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initAppUI);
 } else {
     initAppUI();
+}
+
+function sendWhatsAppDirectly(phoneInputId, messageInputId) {
+    var phoneInput = document.getElementById(phoneInputId);
+    var messageInput = document.getElementById(messageInputId);
+    if (!phoneInput || !messageInput) return;
+    
+    var rawPhone = phoneInput.value.trim();
+    var msg = messageInput.value.trim();
+    
+    if (!rawPhone) {
+        showToast('يرجى إدخال رقم الهاتف', 'error');
+        return;
+    }
+    if (!msg) {
+        showToast('يرجى كتابة نص الرسالة', 'error');
+        return;
+    }
+    
+    var phone = rawPhone.replace(/\s+/g, '').replace(/^\+/, '');
+    if (!/^\d+$/.test(phone)) {
+        showToast('رقم الهاتف غير صالح للإرسال (يجب أن يحتوي على أرقام فقط مع رمز الدولة)', 'error');
+        return;
+    }
+    
+    if (phone.substring(0, 1) === '0' || phone.length < 9) {
+        showToast('تنبيه: تأكد من كتابة رمز الدولة (مثال: 96279...)', 'warning');
+    }
+    
+    var url = 'https://api.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(msg);
+    closeModal();
+    
+    var opened = window.open(url, '_system');
+    if (!opened) {
+        window.open(url, '_blank');
+    }
 }

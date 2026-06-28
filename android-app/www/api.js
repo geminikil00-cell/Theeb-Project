@@ -609,7 +609,8 @@ function settingsFromRows(rows) {
         profilePhone: '',
         profileNationalId: '',
         profileAvatar: '',
-        activeTheme: 'blush_rose'
+        activeTheme: 'blush_rose',
+        whatsappTemplate: ''
     };
 
     normalizeRows(rows).forEach(function (row) {
@@ -630,6 +631,7 @@ function settingsFromRows(rows) {
         else if (key === 'profilePhone') settings.profilePhone = String(value || '');
         else if (key === 'profileNationalId') settings.profileNationalId = String(value || '');
         else if (key === 'profileAvatar') settings.profileAvatar = String(value || '');
+        else if (key === 'whatsappTemplate') settings.whatsappTemplate = String(value || '');
     });
 
     return settings;
