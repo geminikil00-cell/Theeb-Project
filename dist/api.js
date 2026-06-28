@@ -1095,6 +1095,18 @@ function applySubscriberStateFromSubscriptions() {
     if (!Array.isArray(DATA.subscribers)) DATA.subscribers = [];
 
     var today = todayDateOnly();
+
+    var debtMap = {};
+    if (typeof getCurrentDebtsRows === 'function') {
+        var debtRows = getCurrentDebtsRows();
+        if (Array.isArray(debtRows)) {
+            debtRows.forEach(function (r) {
+                var n = normalizeText(r.name || '');
+                debtMap[n] = (debtMap[n] || 0) + (Number(r.amount) || 0);
+            });
+        }
+    }
+
     DATA.subscribers = DATA.subscribers.map(function (s) {
         var sub = Object.assign({}, s);
         var latest = findLatestSubscription(sub.id);
@@ -1107,7 +1119,7 @@ function applySubscriberStateFromSubscriptions() {
             var fee = toMoney(latest.fee);
             var paid = toMoney(latest.paid);
             var remaining = Math.max(fee - paid, 0);
-            var totalDebt = typeof getSubscriberDebt === 'function' ? getSubscriberDebt(sub.name) : 0;
+            var totalDebt = debtMap[normalizeText(sub.name)] || 0;
 
             if (isFrozenManual || isFrozenByStatus) {
                 sub.status = 'مجمد';
@@ -1683,41 +1695,26 @@ var API = {
                 var fallbackEmail = String(auditMeta.email || '').trim().toLowerCase() || 'system';
 
                 var repairPromises = normalized.map(function (row) {
-                    var needsBy = !String(row.by || row.added_by || row.created_by || '').trim();
-                    var needsName = !String(row.by_name || row.added_by_name || row.created_by_name || '').trim();
-                    var needsEmail = !String(row.by_email || row.added_by_email || row.created_by_email || '').trim();
                     var typeText = String(row.expense_type || row.type || '').trim();
                     var isRecurring = typeText === 'يومي' || typeText === 'شهري' || typeText === 'سنوي';
                     var dueDate = parseDateOnly(row.next_due_date || '');
                     var isPaid = normalizeExpensePaymentStatus(row.payment_status || row.status || (row.paid_at ? 'مدفوع' : 'غير مدفوع')) === 'مدفوع';
                     var shouldResetRecurring = !!(isRecurring && isPaid && dueDate && dueDate.getTime() <= todayDateOnly().getTime());
 
-                    if (!needsBy && !needsName && !needsEmail && !shouldResetRecurring) return null;
+                    if (!shouldResetRecurring) return null;
                     if (row.id == null || row.id === '') return null;
 
                     var payload = {
-                        by: String(row.by || row.added_by || row.created_by || fallbackLabel),
-                        added_by: String(row.added_by || row.created_by || row.by || fallbackLabel),
-                        created_by: String(row.created_by || row.added_by || row.by || fallbackLabel),
-                        by_name: String(row.by_name || row.added_by_name || row.created_by_name || fallbackName),
-                        added_by_name: String(row.added_by_name || row.created_by_name || row.by_name || fallbackName),
-                        created_by_name: String(row.created_by_name || row.added_by_name || row.by_name || fallbackName),
-                        by_email: String(row.by_email || row.added_by_email || row.created_by_email || fallbackEmail).toLowerCase(),
-                        added_by_email: String(row.added_by_email || row.created_by_email || row.by_email || fallbackEmail).toLowerCase(),
-                        created_by_email: String(row.created_by_email || row.added_by_email || row.by_email || fallbackEmail).toLowerCase()
+                        payment_status: 'غير مدفوع',
+                        status: 'غير مدفوع',
+                        paid_at: null
                     };
-
-                    if (shouldResetRecurring) {
-                        payload.payment_status = 'غير مدفوع';
-                        payload.status = 'غير مدفوع';
-                        payload.paid_at = null;
-                    }
 
                     return patchWithColumnFallback(
                         SUPABASE.tables.expenses,
                         '&id=eq.' + encodeURIComponent(row.id),
                         payload,
-                        ['by', 'added_by', 'created_by', 'by_name', 'added_by_name', 'created_by_name', 'by_email', 'added_by_email', 'created_by_email', 'payment_status', 'status', 'paid_at'],
+                        ['payment_status', 'status', 'paid_at'],
                         { returnRows: true }
                     ).then(function (updatedRows) {
                         return normalizeAuditFields(Object.assign({}, row, payload, normalizeRows(updatedRows)[0] || {}));
