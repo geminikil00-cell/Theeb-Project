@@ -697,11 +697,11 @@ function parseDateSafe(v) {
         var p1 = Number(dmyOrMdy[1]);
         var p2 = Number(dmyOrMdy[2]);
         var y2 = Number(dmyOrMdy[3]);
-        var month = p1;
-        var day = p2;
-        if (p1 > 12 && p2 <= 12) {
-            day = p1;
-            month = p2;
+        var month = p2;
+        var day = p1;
+        if (p2 > 12 && p1 <= 12) {
+            month = p1;
+            day = p2;
         }
         if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
             var mdyDate = new Date(y2, month - 1, day);
@@ -1143,6 +1143,16 @@ function handleApiError(err) {
             if (btn.textContent === 'جاري التجديد...') btn.textContent = 'تجديد';
         }
     });
+}
+
+var _debounceTimers = {};
+function debounceSettingSave(key, value) {
+    if (_debounceTimers[key]) clearTimeout(_debounceTimers[key]);
+    _debounceTimers[key] = setTimeout(function () {
+        API.updateSetting(key, value).then(function () {
+            showToast('تم الحفظ', 'success');
+        }).catch(handleApiError);
+    }, 800);
 }
 
 function runApiAction(action, onSuccess, onError) {
