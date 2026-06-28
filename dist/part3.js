@@ -916,47 +916,44 @@ function openTopbarSearchCheckinResultsModal(subscribers) {
 }
 
 function performTopbarClockIn(subscriberId, btn) {
-    var tenantId = getCurrentUserTenantId();
+    var subscriber = DATA.subscribers.find(function (s) { return String(s.id) === String(subscriberId); });
+    if (!subscriber) {
+        showToast('تعذر العثور على المشترك', 'error');
+        return;
+    }
+    
+    var activeSub = getActiveSubscription(subscriberId);
+    
     if (btn) {
         btn.disabled = true;
         btn.innerHTML = 'جاري...';
     }
     
-    fetch('/api/checkin', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            subscriberId: subscriberId,
-            tenantId: tenantId
-        })
-    })
-    .then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); })
-    .then(function (result) {
-        if (result.status === 200 && result.data.success) {
-            showToast('تم تسجيل الدخول بنجاح', 'success');
-            closeModal();
-            
-            // Clear search input
-            var input = document.querySelector('.topbar-search-input');
-            if (input) input.value = '';
-            
-            // Sync all data and refresh page
-            API.syncAllData().then(function () {
-                navigate(state.currentPage);
-            });
-        } else {
-            showToast(result.data.error || 'حدث خطأ أثناء تسجيل الدخول', 'error');
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = 'تسجيل الدخول ⏱';
-            }
-        }
-    })
-    .catch(function (err) {
-        console.error('Error during clock in:', err);
-        showToast('فشل الاتصال بالخادم لتسجيل الدخول', 'error');
+    runApiAction(function () {
+        var now = new Date();
+        var localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+        var dateStr = localTime.toISOString().replace('T', ' ').substring(0, 19);
+        
+        return API.addCheckin({
+            subId: subscriber.id,
+            name: subscriber.name,
+            membership: activeSub ? (activeSub.membership_name || activeSub.membership || '') : 'بدون اشتراك فعال',
+            date: dateStr,
+            exit_date: ''
+        });
+    }, function () {
+        showToast('تم تسجيل الدخول بنجاح', 'success');
+        closeModal();
+        
+        // Clear search input
+        var input = document.querySelector('.topbar-search-input');
+        if (input) input.value = '';
+        
+        // Sync all data and refresh page
+        API.syncAllData().then(function () {
+            navigate(state.currentPage);
+        });
+    }, function (err) {
         if (btn) {
             btn.disabled = false;
             btn.innerHTML = 'تسجيل الدخول ⏱';
