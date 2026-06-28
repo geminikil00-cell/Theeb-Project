@@ -2247,6 +2247,13 @@ var API = {
                 });
         });
     },
+    updateUserPassword: function (userId, newPassword) {
+        return supabaseRequest('PATCH', SUPABASE.tables.users, '&id=eq.' + encodeURIComponent(userId), {
+            password: hashPassword(newPassword)
+        }, { returnRows: true }).then(function () {
+            return { success: true };
+        });
+    },
     validateSessionUser: function (sessionUser) {
         if (!sessionUser || !sessionUser.email) return Promise.resolve(null);
 

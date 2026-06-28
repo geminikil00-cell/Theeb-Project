@@ -1145,11 +1145,14 @@ function handleApiError(err) {
     });
 }
 
-function runApiAction(action, onSuccess) {
+function runApiAction(action, onSuccess, onError) {
     Promise.resolve()
         .then(action)
         .then(onSuccess)
-        .catch(handleApiError);
+        .catch(function (err) {
+            handleApiError(err);
+            if (onError) onError(err);
+        });
 }
 
 function getSalaryMonthKey(dateObj) {
@@ -1161,7 +1164,7 @@ function getMissingSalaryExpensesForMonth(dateObj) {
     var employeesWithSalary = DATA.employees.filter(function (e) { return Number(e.salary || 0) > 0; });
     return employeesWithSalary.filter(function (emp) {
         return !DATA.expenses.some(function (exp) {
-            var expDate = parseDateSafe(exp.date || exp.addDate || '');
+            var expDate = parseDateSafe(exp.date || exp.addDate || exp.created_at || '');
             if (!expDate) return false;
             var sameMonth = getSalaryMonthKey(expDate) === monthKey;
             var sameName = normalizeText(exp.name || '') === normalizeText('راتب - ' + (emp.name || ''));
@@ -3235,7 +3238,7 @@ function extractSalaryPersonFromPayment(payment) {
     var byName = normalizeText(payment.name || '');
     if (byName) return byName;
     var desc = String(payment.desc || '');
-    var m = desc.match(/راتب\s*موظف\s*:\s*(.+)$/);
+    var m = desc.match(/(?:دفع\s+)?راتب\s*موظف\s*:\s*(.+)$/);
     if (m && m[1]) return normalizeText(String(m[1]).trim());
     return '';
 }
@@ -3346,9 +3349,10 @@ function computeBudgetMetrics(dateRange) {
         return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     });
 
-    var outgoingCoveredRows = [];
-    var outgoingStandaloneRows = outgoingPaymentRows.slice();
-    var outgoingPartialRows = [];
+    var split = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows);
+    var outgoingCoveredRows = split.coveredRows;
+    var outgoingStandaloneRows = split.standaloneRows;
+    var outgoingPartialRows = split.partialRows;
 
     var totalIncomePayments = incomePaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
@@ -3356,8 +3360,8 @@ function computeBudgetMetrics(dateRange) {
     var totalOutgoingPayments = outgoingPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
-    var totalOutgoingCovered = 0;
-    var totalOutgoingStandalone = totalOutgoingPayments;
+    var totalOutgoingCovered = split.coveredAmount;
+    var totalOutgoingStandalone = split.standaloneAmount;
     var totalUncategorizedPayments = uncategorizedPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
@@ -3369,7 +3373,7 @@ function computeBudgetMetrics(dateRange) {
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
 
-    var totalOutOfPocket = totalExpenses + totalOutgoingPayments;
+    var totalOutOfPocket = totalExpenses + totalOutgoingStandalone;
     var netCash = totalIncomePayments - totalOutOfPocket;
 
     return {
@@ -5260,10 +5264,20 @@ function openChangePasswordModal() {
     var footer = '<button class="btn-save" id="cp_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تغيير كلمة المرور', body, footer);
     document.getElementById('cp_save').onclick = function () {
+        var saveBtn = this;
         var n = document.getElementById('cp_new').value, c = document.getElementById('cp_confirm').value;
         if (!n) { showToast('يرجى إدخال كلمة المرور', 'error'); return; }
         if (n !== c) { showToast('كلمة المرور غير متطابقة', 'error'); return; }
-        showToast('تم تغيير كلمة المرور بنجاح', 'success'); closeModal();
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'جاري الحفظ...';
+        API.updateUserPassword(state.currentUser.id, n).then(function () {
+            showToast('تم تغيير كلمة المرور بنجاح', 'success');
+            closeModal();
+        }).catch(function (err) {
+            showToast('فشل تغيير كلمة المرور: ' + (err.message || ''), 'error');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'حفظ';
+        });
     };
 }
 

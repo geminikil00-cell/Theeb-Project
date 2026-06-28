@@ -1145,11 +1145,14 @@ function handleApiError(err) {
     });
 }
 
-function runApiAction(action, onSuccess) {
+function runApiAction(action, onSuccess, onError) {
     Promise.resolve()
         .then(action)
         .then(onSuccess)
-        .catch(handleApiError);
+        .catch(function (err) {
+            handleApiError(err);
+            if (onError) onError(err);
+        });
 }
 
 function getSalaryMonthKey(dateObj) {
@@ -1161,7 +1164,7 @@ function getMissingSalaryExpensesForMonth(dateObj) {
     var employeesWithSalary = DATA.employees.filter(function (e) { return Number(e.salary || 0) > 0; });
     return employeesWithSalary.filter(function (emp) {
         return !DATA.expenses.some(function (exp) {
-            var expDate = parseDateSafe(exp.date || exp.addDate || '');
+            var expDate = parseDateSafe(exp.date || exp.addDate || exp.created_at || '');
             if (!expDate) return false;
             var sameMonth = getSalaryMonthKey(expDate) === monthKey;
             var sameName = normalizeText(exp.name || '') === normalizeText('راتب - ' + (emp.name || ''));

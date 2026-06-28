@@ -706,10 +706,20 @@ function openChangePasswordModal() {
     var footer = '<button class="btn-save" id="cp_save">حفظ</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
     openModal('تغيير كلمة المرور', body, footer);
     document.getElementById('cp_save').onclick = function () {
+        var saveBtn = this;
         var n = document.getElementById('cp_new').value, c = document.getElementById('cp_confirm').value;
         if (!n) { showToast('يرجى إدخال كلمة المرور', 'error'); return; }
         if (n !== c) { showToast('كلمة المرور غير متطابقة', 'error'); return; }
-        showToast('تم تغيير كلمة المرور بنجاح', 'success'); closeModal();
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'جاري الحفظ...';
+        API.updateUserPassword(state.currentUser.id, n).then(function () {
+            showToast('تم تغيير كلمة المرور بنجاح', 'success');
+            closeModal();
+        }).catch(function (err) {
+            showToast('فشل تغيير كلمة المرور: ' + (err.message || ''), 'error');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'حفظ';
+        });
     };
 }
 

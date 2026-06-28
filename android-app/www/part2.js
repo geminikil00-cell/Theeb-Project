@@ -56,7 +56,7 @@ function extractSalaryPersonFromPayment(payment) {
     var byName = normalizeText(payment.name || '');
     if (byName) return byName;
     var desc = String(payment.desc || '');
-    var m = desc.match(/راتب\s*موظف\s*:\s*(.+)$/);
+    var m = desc.match(/(?:دفع\s+)?راتب\s*موظف\s*:\s*(.+)$/);
     if (m && m[1]) return normalizeText(String(m[1]).trim());
     return '';
 }
@@ -167,9 +167,10 @@ function computeBudgetMetrics(dateRange) {
         return newestFirstComparator(a, b, ['date', 'addDate', 'created_at', 'updated_at']);
     });
 
-    var outgoingCoveredRows = [];
-    var outgoingStandaloneRows = outgoingPaymentRows.slice();
-    var outgoingPartialRows = [];
+    var split = splitOutgoingPaymentsByCoverage(outgoingPaymentRows, expenseRows);
+    var outgoingCoveredRows = split.coveredRows;
+    var outgoingStandaloneRows = split.standaloneRows;
+    var outgoingPartialRows = split.partialRows;
 
     var totalIncomePayments = incomePaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
@@ -177,8 +178,8 @@ function computeBudgetMetrics(dateRange) {
     var totalOutgoingPayments = outgoingPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
-    var totalOutgoingCovered = 0;
-    var totalOutgoingStandalone = totalOutgoingPayments;
+    var totalOutgoingCovered = split.coveredAmount;
+    var totalOutgoingStandalone = split.standaloneAmount;
     var totalUncategorizedPayments = uncategorizedPaymentRows.reduce(function (sum, p) {
         return sum + Math.max(0, Number(p.amount || 0));
     }, 0);
@@ -190,7 +191,7 @@ function computeBudgetMetrics(dateRange) {
         return sum + Math.max(0, Number(e.amount || 0));
     }, 0);
 
-    var totalOutOfPocket = totalExpenses + totalOutgoingPayments;
+    var totalOutOfPocket = totalExpenses + totalOutgoingStandalone;
     var netCash = totalIncomePayments - totalOutOfPocket;
 
     return {
