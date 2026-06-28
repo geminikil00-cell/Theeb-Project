@@ -6201,7 +6201,19 @@ function handleActionClick(btn) {
             
             var template = state.settings.whatsappTemplate || 'عزيزي {name}، نود تذكيرك بأن اشتراكك في النادي قد انتهى أو قارب على الانتهاء. يرجى مراجعة الإدارة للتجديد.';
             var msg = template.replace(/{name}/g, sub.name || '');
-            var phoneVal = sub.phone || '';
+            
+            // Clean phone number to prefill with standard international format
+            var rawPhone = sub.phone || '';
+            var phoneVal = rawPhone.replace(/\D/g, '');
+            if (phoneVal.substring(0, 2) === '00') {
+                phoneVal = phoneVal.substring(2);
+            }
+            if (phoneVal.substring(0, 1) === '0') {
+                phoneVal = phoneVal.substring(1);
+                phoneVal = '962' + phoneVal; // Default country code for Jordan
+            } else if (phoneVal.length > 0 && phoneVal.length < 9) {
+                phoneVal = '962' + phoneVal;
+            }
             
             var body = '<div class="form-group"><label style="font-weight:bold;display:block;margin-bottom:0.5rem">رقم الهاتف (مع رمز الدولة بدون أصفار في البداية)</label>';
             body += '<input type="text" class="form-control" id="wa_phone" value="' + esc(phoneVal) + '" placeholder="مثال: 962790000000" /></div>';
