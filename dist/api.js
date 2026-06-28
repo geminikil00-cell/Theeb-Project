@@ -41,6 +41,27 @@ function getCurrentUserTenantId() {
     return 'default_gym';
 }
 
+function hashPassword(plain) {
+    var str = String(plain || '');
+    if (!str) return '';
+    var salt1 = 0;
+    for (var i = 0; i < str.length; i++) {
+        salt1 = ((salt1 << 5) - salt1) + str.charCodeAt(i);
+        salt1 = salt1 & salt1;
+    }
+    var salted = 'sg_v2_' + str + '_' + String(Math.abs(salt1));
+    var b64 = '';
+    try { b64 = btoa(salted); } catch (e) { b64 = salted; }
+    return b64.replace(/=/g, '');
+}
+
+function verifyPassword(plain, stored) {
+    var str = String(plain || '');
+    if (!str || !stored) return false;
+    if (String(stored || '') === str) return true;
+    return hashPassword(str) === stored;
+}
+
 var FALLBACK_ENV = {
     SUPABASE_URL: 'https://qedkrrsjuwmhbvqdlrgb.supabase.co',
     SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlZGtycnNqdXdtaGJ2cWRscmdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0NzAzMzUsImV4cCI6MjA4OTA0NjMzNX0.GJfVkXYTMy7qxKd9CsgJRm1vpOPpFXu1zgTzQ0uuo7E',
@@ -708,7 +729,7 @@ function upsertEmployeeUserAccount(profile, passwordOverride) {
         var rec = {
             name: String((profile && profile.name) || (existing && existing.name) || email),
             email: email,
-            password: password,
+            password: hashPassword(password),
             role: String((profile && profile.role) || (existing && existing.role) || 'staff').toLowerCase(),
             status: String((existing && existing.status) || 'active').toLowerCase(),
             createdAt: String((existing && existing.createdAt) || new Date().toISOString()),
@@ -2190,7 +2211,7 @@ var API = {
             var rec = {
                 name: String(data.name || email),
                 email: email,
-                password: password,
+                password: hashPassword(password),
                 role: String(data.role || 'staff').toLowerCase(),
                 status: String(data.status || 'active').toLowerCase(),
                 createdAt: new Date().toISOString(),
@@ -2261,7 +2282,7 @@ var API = {
             return API.getUsers();
         }).then(function (users) {
             var found = users.find(function (u) {
-                return normalizeUserEmail(u.email) === normalizedEmail && String(u.password || '') === pass;
+                return normalizeUserEmail(u.email) === normalizedEmail && verifyPassword(pass, String(u.password || ''));
             });
 
             if (!found) {

@@ -248,7 +248,7 @@ function normalizeRoleEntry(entry) {
 }
 
 // ============= HELPERS =============
-function esc(v) { var s = String(v == null ? '' : v); return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function esc(v) { var s = String(v == null ? '' : v); return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
 function getRecordCreatorMeta(record) {
     var out = { label: '—', username: '—', email: '—' };

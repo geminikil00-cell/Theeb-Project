@@ -348,43 +348,43 @@ alter table public.app_users enable row level security;
 alter table public.system_config enable row level security;
 
 drop policy if exists subscribers_anon_all on public.subscribers;
-create policy subscribers_anon_all on public.subscribers for all to anon using (true) with check (true);
+create policy subscribers_tenant_auth on public.subscribers for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists checkins_anon_all on public.checkins;
-create policy checkins_anon_all on public.checkins for all to anon using (true) with check (true);
+create policy checkins_tenant_auth on public.checkins for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists memberships_anon_all on public.membership_types;
-create policy memberships_anon_all on public.membership_types for all to anon using (true) with check (true);
+create policy memberships_tenant_auth on public.membership_types for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists expenses_anon_all on public.expenses;
-create policy expenses_anon_all on public.expenses for all to anon using (true) with check (true);
+create policy expenses_tenant_auth on public.expenses for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists employees_anon_all on public.employees;
-create policy employees_anon_all on public.employees for all to anon using (true) with check (true);
+create policy employees_tenant_auth on public.employees for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists payments_anon_all on public.payments;
-create policy payments_anon_all on public.payments for all to anon using (true) with check (true);
+create policy payments_tenant_auth on public.payments for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists employee_salaries_anon_all on public.employee_salaries;
-create policy employee_salaries_anon_all on public.employee_salaries for all to anon using (true) with check (true);
+create policy employee_salaries_tenant_auth on public.employee_salaries for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists subscriptions_anon_all on public.subscriptions;
-create policy subscriptions_anon_all on public.subscriptions for all to anon using (true) with check (true);
+create policy subscriptions_tenant_auth on public.subscriptions for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists debts_anon_all on public.debts;
-create policy debts_anon_all on public.debts for all to anon using (true) with check (true);
+create policy debts_tenant_auth on public.debts for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists definitions_anon_all on public.definitions;
-create policy definitions_anon_all on public.definitions for all to anon using (true) with check (true);
+create policy definitions_tenant_auth on public.definitions for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists app_settings_anon_all on public.app_settings;
-create policy app_settings_anon_all on public.app_settings for all to anon using (true) with check (true);
+create policy app_settings_tenant_auth on public.app_settings for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists app_users_anon_all on public.app_users;
-create policy app_users_anon_all on public.app_users for all to anon using (true) with check (true);
+create policy app_users_tenant_auth on public.app_users for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 drop policy if exists system_config_anon_all on public.system_config;
-create policy system_config_anon_all on public.system_config for all to anon using (true) with check (true);
+create policy system_config_tenant_auth on public.system_config for all to authenticated using (tenant_id = current_setting('app.current_tenant_id', true)) with check (tenant_id = current_setting('app.current_tenant_id', true));
 
 -- Grant table and sequence permissions required by PostgREST roles.
 grant usage on schema public to anon, authenticated;
