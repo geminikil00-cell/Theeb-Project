@@ -961,34 +961,137 @@ function performTopbarClockIn(subscriberId, btn) {
     });
 }
 
-function openRenewSubscriberSelectorModal() {
-    var subOpts = '<option value="">-- اختر المشترك --</option>';
-    // Sort subscribers alphabetically
-    var sortedSubscribers = DATA.subscribers.slice().sort(function (a, b) {
-        return (a.name || '').localeCompare(b.name || '');
-    });
+function openTopbarCheckinSelectorModal() {
+    var body = '<div class="form-group"><label style="font-weight:bold;display:block;margin-bottom:0.5rem">ابحث عن المشترك لتسجيل الدخول:</label>';
+    body += '<input type="text" class="form-control" id="modal_checkin_search" placeholder="اكتب الاسم أو رقم الهاتف للبحث السريع..." autocomplete="off" style="width:100%;margin-bottom:1rem;padding:0.6rem;border-radius:6px;border:1px solid var(--border-color);" /></div>';
+    body += '<div id="modal_checkin_list" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>';
     
-    sortedSubscribers.forEach(function (s) {
-        subOpts += '<option value="' + s.id + '">' + esc(s.name) + ' (' + esc(s.phone || '') + ')</option>';
-    });
+    var footer = '<button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('تسجيل دخول مشترك', body, footer);
     
-    var body = '<div class="form-group"><label style="display:block;margin-bottom:0.5rem;font-weight:bold;">اختر المشترك الذي ترغب في تجديد اشتراكه:</label>';
-    body += '<select class="form-control" id="renew_select_sub" style="width:100%;padding:0.6rem;border-radius:6px;border:1px solid var(--border-color);">' + subOpts + '</select></div>';
+    var searchInput = document.getElementById('modal_checkin_search');
+    var listContainer = document.getElementById('modal_checkin_list');
     
-    var footer = '<button class="btn-save" id="btn_confirm_renew_select">متابعة</button><button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
-    
-    openModal('تجديد الاشتراك - اختيار المشترك', body, footer);
-    
-    document.getElementById('btn_confirm_renew_select').onclick = function () {
-        var subId = document.getElementById('renew_select_sub').value;
-        if (!subId) {
-            showToast('يرجى اختيار المشترك', 'error');
+    function renderList(query) {
+        var q = (query || '').trim().toLowerCase();
+        var filtered = DATA.subscribers;
+        if (q) {
+            filtered = DATA.subscribers.filter(function (s) {
+                var name = String(s.name || '').toLowerCase();
+                var phone = String(s.phone || '');
+                return name.indexOf(q) !== -1 || phone.indexOf(q) !== -1;
+            });
+        }
+        
+        if (filtered.length === 0) {
+            listContainer.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);">لا توجد نتائج مطابقة</div>';
             return;
         }
-        closeModal();
-        setTimeout(function () {
-            openRenewModal({ subId: subId });
-        }, 150);
+        
+        var html = '';
+        filtered.forEach(function (s) {
+            var activeSub = getActiveSubscription(s.id);
+            var statusText = activeSub ? 'اشتراك فعال' : 'بدون اشتراك فعال';
+            var statusColor = activeSub ? '#22c55e' : '#ef4444';
+            
+            html += '<div class="checkin-suggestion-item" onclick="confirmTopbarCheckinOnly(' + s.id + ')" style="text-align:right;padding:0.75rem;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-main);cursor:pointer;display:flex;justify-content:space-between;align-items:center;">';
+            html += '  <div>';
+            html += '    <div style="font-weight:bold;color:var(--text-primary);">' + esc(s.name) + '</div>';
+            html += '    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">الهاتف: ' + esc(s.phone || '—') + '</div>';
+            html += '  </div>';
+            html += '  <span style="background:' + statusColor + '15;color:' + statusColor + ';padding:0.25rem 0.6rem;border-radius:9999px;font-size:0.75rem;font-weight:bold;">' + statusText + '</span>';
+            html += '</div>';
+        });
+        listContainer.innerHTML = html;
+    }
+    
+    renderList('');
+    
+    searchInput.oninput = function () {
+        renderList(this.value);
+    };
+}
+
+function confirmTopbarCheckinOnly(subscriberId) {
+    var s = DATA.subscribers.find(function (x) { return String(x.id) === String(subscriberId); });
+    if (!s) return;
+    
+    var activeSub = getActiveSubscription(subscriberId);
+    var membershipText = '';
+    if (activeSub) {
+        membershipText = activeSub.membership_name || activeSub.membership || '';
+        var toDateStr = activeSub.to_date || activeSub.to || '';
+        if (toDateStr) {
+            membershipText += ' (ينتهي بتاريخ: ' + toDateStr + ')';
+        }
+    } else {
+        membershipText = 'لا يوجد اشتراك فعال';
+    }
+    
+    var body = '<div style="text-align:center;padding:1rem 0;">';
+    body += '  <div style="font-size:1.2rem;font-weight:bold;color:var(--text-primary);margin-bottom:0.5rem;">هل تريد تسجيل الدخول للمشترك؟</div>';
+    body += '  <div style="font-size:1.4rem;font-weight:800;color:var(--accent-primary);">' + esc(s.name) + '</div>';
+    body += '  <div style="font-size:0.9rem;color:var(--text-muted);margin-top:0.5rem;">العضوية الحالية: ' + esc(membershipText) + '</div>';
+    body += '</div>';
+    
+    var footer = '<button class="btn-save" id="btn_modal_do_checkin" style="background:var(--accent-primary);color:white;width:100%;font-weight:bold;padding:0.75rem;margin-bottom:0.5rem;">تسجيل الدخول ⏱</button>';
+    footer += '<button class="btn-cancel" onclick="closeModal()" style="width:100%;">إلغاء</button>';
+    
+    openModal('تأكيد تسجيل الدخول', body, footer);
+    
+    document.getElementById('btn_modal_do_checkin').onclick = function () {
+        performTopbarClockIn(subscriberId, this);
+    };
+}
+
+function openRenewSubscriberSelectorModal() {
+    var body = '<div class="form-group"><label style="font-weight:bold;display:block;margin-bottom:0.5rem">ابحث عن المشترك لتجديد اشتراكه:</label>';
+    body += '<input type="text" class="form-control" id="modal_renew_search" placeholder="اكتب الاسم أو رقم الهاتف للبحث السريع..." autocomplete="off" style="width:100%;margin-bottom:1rem;padding:0.6rem;border-radius:6px;border:1px solid var(--border-color);" /></div>';
+    body += '<div id="modal_renew_list" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>';
+    
+    var footer = '<button class="btn-cancel" onclick="closeModal()">إلغاء</button>';
+    openModal('تجديد الاشتراك - اختيار المشترك', body, footer);
+    
+    var searchInput = document.getElementById('modal_renew_search');
+    var listContainer = document.getElementById('modal_renew_list');
+    
+    function renderList(query) {
+        var q = (query || '').trim().toLowerCase();
+        var filtered = DATA.subscribers;
+        if (q) {
+            filtered = DATA.subscribers.filter(function (s) {
+                var name = String(s.name || '').toLowerCase();
+                var phone = String(s.phone || '');
+                return name.indexOf(q) !== -1 || phone.indexOf(q) !== -1;
+            });
+        }
+        
+        if (filtered.length === 0) {
+            listContainer.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);">لا توجد نتائج مطابقة</div>';
+            return;
+        }
+        
+        var html = '';
+        filtered.forEach(function (s) {
+            var activeSub = getActiveSubscription(s.id);
+            var statusText = activeSub ? 'اشتراك فعال' : 'بدون اشتراك فعال';
+            var statusColor = activeSub ? '#22c55e' : '#ef4444';
+            
+            html += '<div class="checkin-suggestion-item" onclick="closeModal(); openRenewModal({ subId: ' + s.id + ' })" style="text-align:right;padding:0.75rem;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-main);cursor:pointer;display:flex;justify-content:space-between;align-items:center;">';
+            html += '  <div>';
+            html += '    <div style="font-weight:bold;color:var(--text-primary);">' + esc(s.name) + '</div>';
+            html += '    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">الهاتف: ' + esc(s.phone || '—') + '</div>';
+            html += '  </div>';
+            html += '  <span style="background:' + statusColor + '15;color:' + statusColor + ';padding:0.25rem 0.6rem;border-radius:9999px;font-size:0.75rem;font-weight:bold;">' + statusText + '</span>';
+            html += '</div>';
+        });
+        listContainer.innerHTML = html;
+    }
+    
+    renderList('');
+    
+    searchInput.oninput = function () {
+        renderList(this.value);
     };
 }
 
@@ -1763,6 +1866,9 @@ function initAppUI() {
     }
 
     // Topbar buttons
+    var topbarCheckinBtn = document.getElementById('topbarCheckinBtn');
+    if (topbarCheckinBtn) topbarCheckinBtn.addEventListener('click', openTopbarCheckinSelectorModal);
+
     var addSubBtn = document.getElementById('addSubscriberBtn');
     if (addSubBtn) addSubBtn.addEventListener('click', openAddSubscriberModal);
     

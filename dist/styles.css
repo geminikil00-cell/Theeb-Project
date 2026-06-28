@@ -569,15 +569,15 @@ nav {
   border: 1px solid var(--border-color);
   background: var(--bg-surface);
   border-radius: 8px;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--text-primary);
   flex-shrink: 0;
   position: absolute;
-  left: 1.5rem;
+  right: 1.5rem;
   top: 50%;
   transform: translateY(-50%);
   z-index: 56;
@@ -590,7 +590,7 @@ nav {
 }
 
 .topbar-tools-arrow {
-  font-size: 0.9rem;
+  font-size: 1.6rem;
   line-height: 1;
   transition: transform 0.2s ease;
 }
@@ -638,8 +638,8 @@ nav {
 /* ============= PAGE TITLE ============= */
 .page-title {
   font-size: 1.7rem;
-  font-weight: 800;
-  color: var(--text-primary);
+  font-weight: 900;
+  color: #1A0D11 !important;
   margin-bottom: 1.6rem;
   text-align: right;
   position: relative;
@@ -2287,7 +2287,8 @@ a.subscriptions-link:hover {
   }
 
   .topbar-tools-toggle {
-    left: 0.8rem;
+    right: 0.8rem;
+    left: auto;
   }
 
   .topbar-left {
@@ -2739,4 +2740,8 @@ a.subscriptions-link:hover {
   right: 0;
   left: 0;
   width: 100%;
+}
+
+.dark-mode .page-title {
+  color: #FFFFFF !important;
 }
