@@ -406,7 +406,10 @@ function newestFirstComparator(a, b, dateFields, idField) {
     var bTime = getRowSortTime(b, dateFields, idField);
     var aTime = getRowSortTime(a, dateFields, idField);
     if (bTime !== aTime) return bTime - aTime;
-    return String(b && b[idField || 'id'] || '').localeCompare(String(a && a[idField || 'id'] || ''));
+    var bKey = b && (b[idField] || b.id || '');
+    var aKey = a && (a[idField] || a.id || '');
+    if (bKey && aKey) return String(bKey).localeCompare(String(aKey));
+    return 0;
 }
 
 function renderSubscribersList() {
@@ -854,8 +857,8 @@ function renderReportPayments() {
 function renderReportBudget() {
     var pageFilters = getPageFilters();
     var now = new Date();
-    var selectedMonth = parseInt(pageFilters.budgetMonth) || (now.getMonth() + 1);
-    var selectedYear = parseInt(pageFilters.budgetYear) || now.getFullYear();
+    var selectedMonth = parseInt(pageFilters.budgetMonth, 10) || (now.getMonth() + 1);
+    var selectedYear = parseInt(pageFilters.budgetYear, 10) || now.getFullYear();
     var dateRangeFilter = buildMonthRangeString(selectedMonth, selectedYear);
     var effectiveFilters = Object.assign({}, pageFilters, {
         dateRange: dateRangeFilter

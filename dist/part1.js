@@ -317,9 +317,9 @@ function pagination(page, total, perPage) {
     var pages = Math.max(1, Math.ceil(safeTotal / fixedPerPage));
     if (safePage > pages) safePage = pages;
     var html = '<div class="pagination" data-current-page="' + safePage + '" data-per-page="' + fixedPerPage + '"><span class="pagination-info">صفحة ' + safePage + ' من ' + pages + ' عدد العناصر: ' + safeTotal + '</span><div class="pagination-btns">';
-    if (pages > 1) html += '<button class="page-btn" data-role="prev">\u2039</button>';
+    if (pages > 1) html += '<button class="page-btn" data-role="prev" aria-label="الصفحة السابقة">\u2039</button>';
     for (var i = pages; i >= 1; i--) html += '<button class="page-btn' + (i === safePage ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
-    if (pages > 1) html += '<button class="page-btn" data-role="next">\u203A</button>';
+    if (pages > 1) html += '<button class="page-btn" data-role="next" aria-label="الصفحة التالية">\u203A</button>';
     return html + '</div></div>';
 }
 
@@ -350,11 +350,11 @@ function renderPaginationForContainer(container) {
     var btns = paginationEl.querySelector('.pagination-btns');
     if (!btns) return;
     var controls = '';
-    if (pages > 1) controls += '<button class="page-btn" data-role="prev">\u2039</button>';
+    if (pages > 1) controls += '<button class="page-btn" data-role="prev" aria-label="الصفحة السابقة">\u2039</button>';
     for (var i = pages; i >= 1; i--) {
         controls += '<button class="page-btn' + (i === currentPage ? ' active' : '') + '" data-page="' + i + '">' + i + '</button>';
     }
-    if (pages > 1) controls += '<button class="page-btn" data-role="next">\u203A</button>';
+    if (pages > 1) controls += '<button class="page-btn" data-role="next" aria-label="الصفحة التالية">\u203A</button>';
     btns.innerHTML = controls;
 }
 
@@ -385,12 +385,15 @@ function handlePaginationClick(btn) {
         maxPage = Math.max(1, Math.ceil(rowsCount / perPage));
     }
 
-    var arrow = String(btn.textContent || '').trim();
-    if (arrow === '\u2039') currentPage = Math.max(1, currentPage - 1);
-    else if (arrow === '\u203A') currentPage = Math.min(maxPage, currentPage + 1);
-    else if (btn.dataset.role === 'prev') currentPage = Math.max(1, currentPage - 1);
-    else if (btn.dataset.role === 'next') currentPage = Math.min(maxPage, currentPage + 1);
+    var role = btn.dataset.role;
+    if (role === 'prev') currentPage = Math.max(1, currentPage - 1);
+    else if (role === 'next') currentPage = Math.min(maxPage, currentPage + 1);
     else if (btn.dataset.page) currentPage = parseInt(btn.dataset.page, 10) || 1;
+    else {
+        var arrow = String(btn.textContent || '').trim();
+        if (arrow === '\u2039') currentPage = Math.max(1, currentPage - 1);
+        else if (arrow === '\u203A') currentPage = Math.min(maxPage, currentPage + 1);
+    }
 
     paginationEl.dataset.currentPage = String(currentPage);
     renderPaginationForContainer(container);
@@ -634,8 +637,8 @@ function getAvailableYears() {
 }
 
 function buildMonthRangeString(month, year) {
-    var m = parseInt(month) || (new Date().getMonth() + 1);
-    var y = parseInt(year) || new Date().getFullYear();
+    var m = parseInt(month, 10) || (new Date().getMonth() + 1);
+    var y = parseInt(year, 10) || new Date().getFullYear();
     var lastDay = new Date(y, m, 0).getDate();
     var from = m + '/1/' + y;
     var to = m + '/' + lastDay + '/' + y;
@@ -1431,7 +1434,7 @@ function openAddSubscriberModal() {
             });
         }
 
-        var saveBtn = document.getElementById('mf_save');
+        saveBtn = document.getElementById('mf_save');
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري الحفظ...';
 
