@@ -15,12 +15,13 @@
 </head>
 
 <body>
+  <a href="#mainContent" class="skip-link">تجاوز إلى المحتوى الرئيسي</a>
   <div class="layout" id="layout" style="display: none;">
     <!-- Mobile Overlay -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <!-- Sidebar (Right Side in RTL) -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="القائمة الجانبية">
       <div class="brand">
         <img class="logo-img" src="/step%20fitness%20gym%20logo.png" alt="Step Fitness Gym Logo" />
         <h1>STEP FITNESS GYM</h1>
@@ -37,9 +38,9 @@
         </button>
 
         <div class="nav-group">
-          <button class="nav-item nav-parent" data-toggle="subscribers-menu">
+          <button class="nav-item nav-parent" data-toggle="subscribers-menu" aria-expanded="false" aria-controls="subscribers-menu" aria-haspopup="true">
             <span class="nav-icon"><i data-lucide="users"></i></span> المشتركين
-            <span class="nav-arrow">◂</span>
+            <span class="nav-arrow" aria-hidden="true">◂</span>
           </button>
           <div class="nav-submenu" id="subscribers-menu">
             <button class="nav-item sub" data-page="subscribers-overview">
@@ -55,9 +56,9 @@
         </div>
 
         <div class="nav-group">
-          <button class="nav-item nav-parent" data-toggle="accounting-menu">
+          <button class="nav-item nav-parent" data-toggle="accounting-menu" aria-expanded="false" aria-controls="accounting-menu" aria-haspopup="true">
             <span class="nav-icon"><i data-lucide="credit-card"></i></span> المحاسبة والأصول
-            <span class="nav-arrow">◂</span>
+            <span class="nav-arrow" aria-hidden="true">◂</span>
           </button>
           <div class="nav-submenu" id="accounting-menu">
             <button class="nav-item sub" data-page="accounting-overview">
@@ -73,9 +74,9 @@
         </div>
 
         <div class="nav-group">
-          <button class="nav-item nav-parent" data-toggle="reports-menu">
+          <button class="nav-item nav-parent" data-toggle="reports-menu" aria-expanded="false" aria-controls="reports-menu" aria-haspopup="true">
             <span class="nav-icon"><i data-lucide="bar-chart-3"></i></span> التقارير
-            <span class="nav-arrow">◂</span>
+            <span class="nav-arrow" aria-hidden="true">◂</span>
           </button>
           <div class="nav-submenu" id="reports-menu">
             <button class="nav-item sub" data-page="report-debts">
@@ -93,9 +94,9 @@
             <button class="nav-item sub" data-page="report-budget">
               <span class="nav-icon"><i data-lucide="file-text"></i></span> تقرير الميزانية
             </button>
-            <button class="nav-item sub nav-parent" data-toggle="report-subscribers-menu">
+            <button class="nav-item sub nav-parent" data-toggle="report-subscribers-menu" aria-expanded="false" aria-controls="report-subscribers-menu" aria-haspopup="true">
               <span class="nav-icon"><i data-lucide="users"></i></span> تقرير المشتركين
-              <span class="nav-arrow">◂</span>
+              <span class="nav-arrow" aria-hidden="true">◂</span>
             </button>
             <div class="nav-submenu" id="report-subscribers-menu">
               <button class="nav-item sub" data-page="report-subscribers-inactive">
@@ -118,9 +119,9 @@
         </div>
 
         <div class="nav-group">
-          <button class="nav-item nav-parent" data-toggle="employees-menu">
+          <button class="nav-item nav-parent" data-toggle="employees-menu" aria-expanded="false" aria-controls="employees-menu" aria-haspopup="true">
             <span class="nav-icon"><i data-lucide="contact"></i></span> الموظفين
-            <span class="nav-arrow">◂</span>
+            <span class="nav-arrow" aria-hidden="true">◂</span>
           </button>
           <div class="nav-submenu" id="employees-menu">
             <button class="nav-item sub" data-page="employees-overview">
@@ -150,7 +151,7 @@
     </aside>
 
     <!-- Main Content -->
-    <main class="main">
+    <main class="main" id="mainContent">
       <!-- Top Bar -->
       <header class="topbar">
         <div class="topbar-right">
@@ -159,7 +160,7 @@
         </div>
         <button id="topbarToolsToggle" class="topbar-tools-toggle" aria-label="إظهار/إخفاء أدوات البحث">
           <span style="font-weight:bold; font-size:0.85rem; margin-left:4px;">أدوات البحث والعمليات</span>
-          <span class="topbar-tools-arrow">▼</span>
+          <span class="topbar-tools-arrow" aria-hidden="true">▼</span>
         </button>
         <div class="topbar-tools-panel" id="topbarToolsPanel">
           <div class="topbar-center">
@@ -189,7 +190,7 @@
   <!-- Modal Container -->
   <div id="modalContainer"></div>
   <!-- Toast -->
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="/env.js?v=20260531000002"></script>

@@ -1099,7 +1099,7 @@ function buildMembershipPromoPresetHtml(selectedId) {
 // ============= MODAL SYSTEM =============
 function openModal(title, bodyHtml, footerHtml) {
     var c = document.getElementById('modalContainer');
-    c.innerHTML = '<div class="modal-overlay" id="modalOverlay"><div class="modal-box"><div class="modal-header"><h3>' + title + '</h3><button class="modal-close" id="modalCloseBtn">&times;</button></div><div class="modal-body">' + bodyHtml + '</div>' + (footerHtml ? '<div class="modal-footer">' + footerHtml + '</div>' : '') + '</div></div>';
+    c.innerHTML = '<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-box"><div class="modal-header"><h3 id="modalTitle">' + title + '</h3><button class="modal-close" id="modalCloseBtn" aria-label="إغلاق">&times;</button></div><div class="modal-body">' + bodyHtml + '</div>' + (footerHtml ? '<div class="modal-footer">' + footerHtml + '</div>' : '') + '</div></div>';
     document.getElementById('modalCloseBtn').onclick = closeModal;
     var overlay = document.getElementById('modalOverlay');
     var isMouseDownOnOverlay = false;

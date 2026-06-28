@@ -57,12 +57,14 @@
       <div class="auth-body">
         <form id="loginForm">
           <div class="form-group">
-            <label>البريد الإلكتروني</label>
-            <input type="email" class="form-control" id="loginEmail" required autocomplete="username" />
+            <label for="loginEmail">البريد الإلكتروني</label>
+            <input type="email" class="form-control" id="loginEmail" required autocomplete="username" aria-describedby="emailError" />
+            <span id="emailError" class="form-error" role="alert"></span>
           </div>
           <div class="form-group">
-            <label>كلمة المرور</label>
-            <input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" />
+            <label for="loginPassword">كلمة المرور</label>
+            <input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" aria-describedby="passwordError" />
+            <span id="passwordError" class="form-error" role="alert"></span>
           </div>
           <div class="form-checkbox-group">
             <input type="checkbox" id="rememberMe" checked />
@@ -74,7 +76,7 @@
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
 
   <script src="/env.js?v=20260531000002"></script>
   <script src="/api.js?v=20260531000002"></script>
@@ -120,9 +122,13 @@
             var remember = rememberCheck ? rememberCheck.checked : false;
 
             if (!email || !password) {
+              if (!email) document.getElementById('emailError').textContent = 'يرجى إدخال البريد الإلكتروني';
+              if (!password) document.getElementById('passwordError').textContent = 'يرجى إدخال كلمة المرور';
               showToast('يرجى إدخال البريد الإلكتروني وكلمة المرور', 'error');
               return;
             }
+            document.getElementById('emailError').textContent = '';
+            document.getElementById('passwordError').textContent = '';
 
             if (!window.API || typeof window.API.login !== 'function') {
               showToast('تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.', 'error');

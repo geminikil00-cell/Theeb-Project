@@ -1099,7 +1099,7 @@ function buildMembershipPromoPresetHtml(selectedId) {
 // ============= MODAL SYSTEM =============
 function openModal(title, bodyHtml, footerHtml) {
     var c = document.getElementById('modalContainer');
-    c.innerHTML = '<div class="modal-overlay" id="modalOverlay"><div class="modal-box"><div class="modal-header"><h3>' + title + '</h3><button class="modal-close" id="modalCloseBtn">&times;</button></div><div class="modal-body">' + bodyHtml + '</div>' + (footerHtml ? '<div class="modal-footer">' + footerHtml + '</div>' : '') + '</div></div>';
+    c.innerHTML = '<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-box"><div class="modal-header"><h3 id="modalTitle">' + title + '</h3><button class="modal-close" id="modalCloseBtn" aria-label="إغلاق">&times;</button></div><div class="modal-body">' + bodyHtml + '</div>' + (footerHtml ? '<div class="modal-footer">' + footerHtml + '</div>' : '') + '</div></div>';
     document.getElementById('modalCloseBtn').onclick = closeModal;
     var overlay = document.getElementById('modalOverlay');
     var isMouseDownOnOverlay = false;
@@ -6433,8 +6433,11 @@ function initAppUI() {
     var toggleSidebar = document.getElementById('toggleSidebar');
     if (toggleSidebar) {
         toggleSidebar.addEventListener('click', function () {
-            document.getElementById('sidebar').classList.toggle('open');
+            var sidebar = document.getElementById('sidebar');
+            var isOpen = !sidebar.classList.contains('open');
+            sidebar.classList.toggle('open');
             document.getElementById('sidebarOverlay').classList.toggle('show');
+            this.setAttribute('aria-expanded', String(isOpen));
         });
     }
     var sidebarOverlay = document.getElementById('sidebarOverlay');
@@ -6450,7 +6453,7 @@ function initAppUI() {
     if (sidebarNav) {
         sidebarNav.addEventListener('click', function (e) {
             var btn = e.target.closest('.nav-item'); if (!btn) return;
-            var tid = btn.dataset.toggle; if (tid) { var sm = document.getElementById(tid); if (sm) { sm.classList.toggle('open'); btn.classList.toggle('open') } return; }
+            var tid = btn.dataset.toggle; if (tid) { var sm = document.getElementById(tid); if (sm) { var isOpen = !sm.classList.contains('open'); sm.classList.toggle('open'); btn.classList.toggle('open'); btn.setAttribute('aria-expanded', String(isOpen)); } return; }
             var page = btn.dataset.page; if (page) navigate(page);
         });
     }
