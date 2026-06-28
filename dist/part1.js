@@ -607,6 +607,41 @@ function buildDateRangeFromPreset(preset, now) {
     return '';
 }
 
+function getArabicMonths() {
+    return [
+        { value: 1, label: 'يناير' },
+        { value: 2, label: 'فبراير' },
+        { value: 3, label: 'مارس' },
+        { value: 4, label: 'أبريل' },
+        { value: 5, label: 'مايو' },
+        { value: 6, label: 'يونيو' },
+        { value: 7, label: 'يوليو' },
+        { value: 8, label: 'أغسطس' },
+        { value: 9, label: 'سبتمبر' },
+        { value: 10, label: 'أكتوبر' },
+        { value: 11, label: 'نوفمبر' },
+        { value: 12, label: 'ديسمبر' }
+    ];
+}
+
+function getAvailableYears() {
+    var currentYear = new Date().getFullYear();
+    var years = [];
+    for (var y = currentYear - 3; y <= currentYear + 1; y++) {
+        years.push(y);
+    }
+    return years;
+}
+
+function buildMonthRangeString(month, year) {
+    var m = parseInt(month) || (new Date().getMonth() + 1);
+    var y = parseInt(year) || new Date().getFullYear();
+    var lastDay = new Date(y, m, 0).getDate();
+    var from = m + '/1/' + y;
+    var to = m + '/' + lastDay + '/' + y;
+    return from + ' - ' + to;
+}
+
 function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValue) {
     var rangeKey = String(dateKey || 'dateRange');
     var pKey = String(presetKey || (rangeKey + 'Preset'));

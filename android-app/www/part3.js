@@ -759,7 +759,10 @@ function handleFilter() {
         }
     });
 
-    if (state.currentPage === 'report-budget' && Object.prototype.hasOwnProperty.call(filters, 'dateRangePreset')) {
+    if (state.currentPage === 'report-budget') {
+        var m = parseInt(filters.budgetMonth) || (new Date().getMonth() + 1);
+        var y = parseInt(filters.budgetYear) || new Date().getFullYear();
+        filters.dateRange = buildMonthRangeString(m, y);
         filters._budgetFilterTouched = '1';
     }
 

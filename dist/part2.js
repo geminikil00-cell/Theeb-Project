@@ -852,21 +852,12 @@ function renderReportPayments() {
 
 function renderReportBudget() {
     var pageFilters = getPageFilters();
-    var dateRangeFilter = String(pageFilters.dateRange || '').trim();
-    var budgetFilterTouched = String(pageFilters._budgetFilterTouched || '') === '1';
-    var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase();
-    if (!selectedPreset) {
-        selectedPreset = dateRangeFilter ? 'custom' : 'month';
-    }
-    if (!budgetFilterTouched && !dateRangeFilter && (selectedPreset === 'all' || selectedPreset === 'custom')) {
-        selectedPreset = 'month';
-    }
-    if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
-        dateRangeFilter = buildDateRangeFromPreset(selectedPreset);
-    }
+    var now = new Date();
+    var selectedMonth = parseInt(pageFilters.budgetMonth) || (now.getMonth() + 1);
+    var selectedYear = parseInt(pageFilters.budgetYear) || now.getFullYear();
+    var dateRangeFilter = buildMonthRangeString(selectedMonth, selectedYear);
     var effectiveFilters = Object.assign({}, pageFilters, {
-        dateRange: dateRangeFilter,
-        dateRangePreset: selectedPreset
+        dateRange: dateRangeFilter
     });
     var dateRange = getDateRangeBounds(effectiveFilters, ['dateRange', 'date']);
     var budgetMetrics = computeBudgetMetrics(dateRange);
@@ -888,7 +879,17 @@ function renderReportBudget() {
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
-    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter, selectedPreset) + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    var monthsHtml = '<div class="date-filter-wrap"><select class="filter-select" data-filter="budgetMonth">';
+    getArabicMonths().forEach(function (m) {
+        monthsHtml += '<option value="' + m.value + '"' + (m.value === selectedMonth ? ' selected' : '') + '>' + m.label + '</option>';
+    });
+    monthsHtml += '</select></div>';
+    var yearsHtml = '<div class="date-filter-wrap"><select class="filter-select" data-filter="budgetYear">';
+    getAvailableYears().forEach(function (y) {
+        yearsHtml += '<option value="' + y + '"' + (y === selectedYear ? ' selected' : '') + '>' + y + '</option>';
+    });
+    yearsHtml += '</select></div>';
+    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + monthsHtml + yearsHtml + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr class="budget-row-green"><td>الدخل (Income) = الدفعات الدائنة [داخل المعادلة]</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-red"><td>المصاريف الخارجة [داخل المعادلة]</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';

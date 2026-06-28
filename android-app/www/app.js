@@ -607,6 +607,41 @@ function buildDateRangeFromPreset(preset, now) {
     return '';
 }
 
+function getArabicMonths() {
+    return [
+        { value: 1, label: 'يناير' },
+        { value: 2, label: 'فبراير' },
+        { value: 3, label: 'مارس' },
+        { value: 4, label: 'أبريل' },
+        { value: 5, label: 'مايو' },
+        { value: 6, label: 'يونيو' },
+        { value: 7, label: 'يوليو' },
+        { value: 8, label: 'أغسطس' },
+        { value: 9, label: 'سبتمبر' },
+        { value: 10, label: 'أكتوبر' },
+        { value: 11, label: 'نوفمبر' },
+        { value: 12, label: 'ديسمبر' }
+    ];
+}
+
+function getAvailableYears() {
+    var currentYear = new Date().getFullYear();
+    var years = [];
+    for (var y = currentYear - 3; y <= currentYear + 1; y++) {
+        years.push(y);
+    }
+    return years;
+}
+
+function buildMonthRangeString(month, year) {
+    var m = parseInt(month) || (new Date().getMonth() + 1);
+    var y = parseInt(year) || new Date().getFullYear();
+    var lastDay = new Date(y, m, 0).getDate();
+    var from = m + '/1/' + y;
+    var to = m + '/' + lastDay + '/' + y;
+    return from + ' - ' + to;
+}
+
 function renderDateRangeFilterControls(dateKey, presetKey, dateValue, presetValue) {
     var rangeKey = String(dateKey || 'dateRange');
     var pKey = String(presetKey || (rangeKey + 'Preset'));
@@ -3996,21 +4031,12 @@ function renderReportPayments() {
 
 function renderReportBudget() {
     var pageFilters = getPageFilters();
-    var dateRangeFilter = String(pageFilters.dateRange || '').trim();
-    var budgetFilterTouched = String(pageFilters._budgetFilterTouched || '') === '1';
-    var selectedPreset = String(pageFilters.dateRangePreset || '').trim().toLowerCase();
-    if (!selectedPreset) {
-        selectedPreset = dateRangeFilter ? 'custom' : 'month';
-    }
-    if (!budgetFilterTouched && !dateRangeFilter && (selectedPreset === 'all' || selectedPreset === 'custom')) {
-        selectedPreset = 'month';
-    }
-    if (!dateRangeFilter && selectedPreset && selectedPreset !== 'all' && selectedPreset !== 'custom') {
-        dateRangeFilter = buildDateRangeFromPreset(selectedPreset);
-    }
+    var now = new Date();
+    var selectedMonth = parseInt(pageFilters.budgetMonth) || (now.getMonth() + 1);
+    var selectedYear = parseInt(pageFilters.budgetYear) || now.getFullYear();
+    var dateRangeFilter = buildMonthRangeString(selectedMonth, selectedYear);
     var effectiveFilters = Object.assign({}, pageFilters, {
-        dateRange: dateRangeFilter,
-        dateRangePreset: selectedPreset
+        dateRange: dateRangeFilter
     });
     var dateRange = getDateRangeBounds(effectiveFilters, ['dateRange', 'date']);
     var budgetMetrics = computeBudgetMetrics(dateRange);
@@ -4032,7 +4058,17 @@ function renderReportBudget() {
 
     var html = '<h2 class="page-title">تقرير الميزانية</h2>';
     html += '<div class="export-actions"><button class="print-btn" onclick="window.print()">\uD83D\uDDA8 طباعة</button><button class="excel-btn" onclick="exportTableCSV()">\uD83D\uDCE5 Excel</button></div>';
-    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + renderDateRangeFilterControls('dateRange', 'dateRangePreset', dateRangeFilter, selectedPreset) + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
+    var monthsHtml = '<div class="date-filter-wrap"><select class="filter-select" data-filter="budgetMonth">';
+    getArabicMonths().forEach(function (m) {
+        monthsHtml += '<option value="' + m.value + '"' + (m.value === selectedMonth ? ' selected' : '') + '>' + m.label + '</option>';
+    });
+    monthsHtml += '</select></div>';
+    var yearsHtml = '<div class="date-filter-wrap"><select class="filter-select" data-filter="budgetYear">';
+    getAvailableYears().forEach(function (y) {
+        yearsHtml += '<option value="' + y + '"' + (y === selectedYear ? ' selected' : '') + '>' + y + '</option>';
+    });
+    yearsHtml += '</select></div>';
+    html += '<div class="filter-container"><div class="filter-actions" style="justify-content:flex-end;gap:.8rem">' + monthsHtml + yearsHtml + '<button class="search-btn" onclick="handleFilter()">بحث</button></div></div>';
     html += '<div class="table-container"><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>المبلغ</th></tr></thead><tbody>';
     html += '<tr class="budget-row-green"><td>الدخل (Income) = الدفعات الدائنة [داخل المعادلة]</td><td>' + totalIncomePayments.toFixed(2) + '</td></tr>';
     html += '<tr class="budget-row-red"><td>المصاريف الخارجة [داخل المعادلة]</td><td>' + totalExpenses.toFixed(2) + '</td></tr>';
@@ -5277,7 +5313,10 @@ function handleFilter() {
         }
     });
 
-    if (state.currentPage === 'report-budget' && Object.prototype.hasOwnProperty.call(filters, 'dateRangePreset')) {
+    if (state.currentPage === 'report-budget') {
+        var m = parseInt(filters.budgetMonth) || (new Date().getMonth() + 1);
+        var y = parseInt(filters.budgetYear) || new Date().getFullYear();
+        filters.dateRange = buildMonthRangeString(m, y);
         filters._budgetFilterTouched = '1';
     }
 
