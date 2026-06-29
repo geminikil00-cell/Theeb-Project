@@ -1381,12 +1381,14 @@ function navigate(page, skipPushState) {
     var sidebarOverlay = document.getElementById('sidebarOverlay');
     if (sidebar) sidebar.classList.remove('open');
     if (sidebarOverlay) sidebarOverlay.classList.remove('show');
+    var tb = document.getElementById('toggleSidebar');
+    if (tb) { tb.innerHTML = '\u2630'; tb.setAttribute('aria-expanded', 'false'); tb.setAttribute('aria-label', 'فتح القائمة'); }
 }
 
 // ============= CHARTS =============
 function renderCharts(page) {
     if (typeof Chart === 'undefined') return;
-    Chart.defaults.font.family = 'Cairo';
+    Chart.defaults.font.family = 'Tajawal';
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var colors = ['rgba(244,63,94,0.82)', 'rgba(37,99,235,0.82)', 'rgba(234,179,8,0.86)', 'rgba(14,165,233,0.82)', 'rgba(99,102,241,0.86)', 'rgba(249,115,22,0.86)', 'rgba(202,138,4,0.88)', 'rgba(29,78,216,0.84)', 'rgba(225,29,72,0.82)', 'rgba(8,145,178,0.84)', 'rgba(124,58,237,0.86)', 'rgba(217,119,6,0.88)'];
 
@@ -1881,7 +1883,9 @@ function initAppUI() {
             var isOpen = !sidebar.classList.contains('open');
             sidebar.classList.toggle('open');
             document.getElementById('sidebarOverlay').classList.toggle('show');
+            this.innerHTML = isOpen ? '\u2715' : '\u2630';
             this.setAttribute('aria-expanded', String(isOpen));
+            this.setAttribute('aria-label', isOpen ? 'إغلاق القائمة' : 'فتح القائمة');
         });
     }
     var sidebarOverlay = document.getElementById('sidebarOverlay');
