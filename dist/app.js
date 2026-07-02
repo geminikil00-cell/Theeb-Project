@@ -2325,12 +2325,20 @@ function openAddMembershipModal() {
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري الحفظ...';
 
+        var totalDays = Number(document.getElementById('mbf_days').value || 30);
+        var calculatedMonths = Math.floor(totalDays / 30);
+        var calculatedExtra = totalDays % 30;
+        if (calculatedMonths < 1) {
+            calculatedMonths = 1;
+            calculatedExtra = totalDays - 30;
+        }
+
         runApiAction(function () {
             return API.addMembership({
                 name: n,
                 price: document.getElementById('mbf_price').value,
-                months: Math.max(1, Math.floor(Number(document.getElementById('mbf_days').value || 30) / 30)),
-                extra: Number(document.getElementById('mbf_days').value || 30) % 30,
+                months: calculatedMonths,
+                extra: calculatedExtra,
                 membership_kind: 'normal',
                 discount_percent: 0,
                 badge_icon: '',
@@ -2374,12 +2382,20 @@ function openEditMembershipModal(m) {
         saveBtn.disabled = true;
         saveBtn.textContent = 'جاري الحفظ...';
 
+        var totalDays = Number(document.getElementById('embf_days').value || 30);
+        var calculatedMonths = Math.floor(totalDays / 30);
+        var calculatedExtra = totalDays % 30;
+        if (calculatedMonths < 1) {
+            calculatedMonths = 1;
+            calculatedExtra = totalDays - 30;
+        }
+
         runApiAction(function () {
             return API.updateMembership(m.id, {
                 name: document.getElementById('embf_name').value,
                 price: Number(document.getElementById('embf_price').value || 0),
-                months: Math.max(1, Math.floor(Number(document.getElementById('embf_days').value || 0) / 30)),
-                extra: Number(document.getElementById('embf_days').value || 0) % 30,
+                months: calculatedMonths,
+                extra: calculatedExtra,
                 membership_kind: 'normal',
                 discount_percent: 0,
                 badge_icon: '',
