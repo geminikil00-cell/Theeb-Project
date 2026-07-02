@@ -2113,7 +2113,7 @@ function openEditSubscriberModal(sub) {
             feeInput.value = Number(selected.price || 0).toFixed(2);
         }
         if (daysInput) {
-            daysInput.value = Math.max(1, Number(selected.months || 1)) * 30;
+            daysInput.value = Number(selected.months || 0) * 30 + Number(selected.extra || 0);
         }
     }
 
@@ -2329,8 +2329,8 @@ function openAddMembershipModal() {
             return API.addMembership({
                 name: n,
                 price: document.getElementById('mbf_price').value,
-                months: 0,
-                extra: document.getElementById('mbf_days').value,
+                months: Math.max(1, Math.floor(Number(document.getElementById('mbf_days').value || 30) / 30)),
+                extra: Number(document.getElementById('mbf_days').value || 30) % 30,
                 membership_kind: 'normal',
                 discount_percent: 0,
                 badge_icon: '',
@@ -2378,8 +2378,8 @@ function openEditMembershipModal(m) {
             return API.updateMembership(m.id, {
                 name: document.getElementById('embf_name').value,
                 price: Number(document.getElementById('embf_price').value || 0),
-                months: 0,
-                extra: Number(document.getElementById('embf_days').value || 0),
+                months: Math.max(1, Math.floor(Number(document.getElementById('embf_days').value || 0) / 30)),
+                extra: Number(document.getElementById('embf_days').value || 0) % 30,
                 membership_kind: 'normal',
                 discount_percent: 0,
                 badge_icon: '',

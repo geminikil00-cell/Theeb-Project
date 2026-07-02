@@ -1054,10 +1054,20 @@ function resolveSubscriptionDates(fromValue, toValue, membership) {
     var fromDate = parseDateOnly(fromValue) || todayDateOnly();
     var toDate = parseDateOnly(toValue);
     if (!toDate) {
-        toDate = addMonthsToDate(fromDate, membership ? membership.months : 1);
+        var m = membership ? Number(membership.months || 0) : 1;
+        var ext = membership ? Number(membership.extra || 0) : 0;
+        toDate = addMonthsToDate(fromDate, m);
+        if (ext !== 0) {
+            toDate = addDaysToDate(toDate, ext);
+        }
     }
     if (toDate.getTime() < fromDate.getTime()) {
-        toDate = addMonthsToDate(fromDate, membership ? membership.months : 1);
+        var m = membership ? Number(membership.months || 0) : 1;
+        var ext = membership ? Number(membership.extra || 0) : 0;
+        toDate = addMonthsToDate(fromDate, m);
+        if (ext !== 0) {
+            toDate = addDaysToDate(toDate, ext);
+        }
     }
     return { fromDate: fromDate, toDate: toDate };
 }
