@@ -1837,12 +1837,12 @@ function handleActionClick(btn) {
                 phone = '962' + phone;
             }
             
-            console.log('Raw message:', msg);
-            var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
-            console.log('Final URL:', url);
+            var url = 'https://api.whatsapp.com/send/?phone=' + phone + '&text=' + encodeURIComponent(msg);
             
-            // Open using _blank to test if _system target was causing corruption
-            window.open(url, '_blank');
+            var opened = window.open(url, '_system');
+            if (!opened) {
+                window.open(url, '_blank');
+            }
         }
     }
     else if (action === 'print') {
