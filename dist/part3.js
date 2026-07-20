@@ -1837,13 +1837,12 @@ function handleActionClick(btn) {
                 phone = '962' + phone;
             }
             
+            console.log('Raw message:', msg);
             var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+            console.log('Final URL:', url);
             
-            // Open using _system for Cordova app fallback to native WhatsApp application
-            var opened = window.open(url, '_system');
-            if (!opened) {
-                window.open(url, '_blank');
-            }
+            // Open using _blank to test if _system target was causing corruption
+            window.open(url, '_blank');
         }
     }
     else if (action === 'print') {
