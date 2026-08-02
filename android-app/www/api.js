@@ -63,8 +63,8 @@ function verifyPassword(plain, stored) {
 }
 
 var FALLBACK_ENV = {
-    SUPABASE_URL: 'https://qedkrrsjuwmhbvqdlrgb.supabase.co',
-    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFlZGtycnNqdXdtaGJ2cWRscmdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0NzAzMzUsImV4cCI6MjA4OTA0NjMzNX0.GJfVkXYTMy7qxKd9CsgJRm1vpOPpFXu1zgTzQ0uuo7E',
+    SUPABASE_URL: 'https://sqhvvcdcnebpqgnotdco.supabase.co',
+    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNxaHZ2Y2RjbmVicHFnbm90ZGNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU2ODIyNzQsImV4cCI6MjEwMTI1ODI3NH0.m_jkEc57Dz0F5NCUMGwN-2QtFkQ0MIj1PB2Gh81TQW4',
     SUPABASE_TABLE_SUBSCRIBERS: 'subscribers',
     SUPABASE_TABLE_CHECKINS: 'checkins',
     SUPABASE_TABLE_MEMBERSHIPS: 'membership_types',
