@@ -11,6 +11,10 @@
     "directory": "dist",
     "not_found_handling": "single-page-application"
   },
+  "vars": {
+    "SUPABASE_URL": "${SUPABASE_URL}",
+    "SUPABASE_ANON_KEY": "${SUPABASE_ANON_KEY}"
+  },
   "compatibility_flags": [
     "nodejs_compat"
   ]
