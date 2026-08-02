@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gymproject",
+  "main": "src/worker.js",
   "account_id": "f3988ca02d5b5aef9e2514bc47beba9b",
   "compatibility_date": "2026-05-31",
   "observability": {
