@@ -170,8 +170,6 @@ function supabaseEnabled() {
 }
 
 function ensureSupabaseConfigured() {
-    if (supabaseEnabled()) return Promise.resolve();
-
     return tryLoadEnvFromServer().then(function () {
         refreshSupabaseConfig();
         if (!SUPABASE.url || !SUPABASE.anonKey) {
