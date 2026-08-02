@@ -1,0 +1,1 @@
+const fs=require('fs'); let f=fs.readFileSync('dist/index.html','utf8'); f=f.replace('<span style="font-weight:bold; font-size:0.85rem; margin-left:4px;">', '<span class="topbar-tools-text" style="font-weight:bold; font-size:0.85rem; margin-left:4px;">'); fs.writeFileSync('dist/index.html',f);

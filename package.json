@@ -24,7 +24,7 @@
   },
   "homepage": "https://github.com/geminikil00-cell/Theeb-Project#readme",
   "dependencies": {
-    "pg": "^8.21.0"
+    "pg": "^8.22.0"
   },
   "devDependencies": {
     "wrangler": "^4.95.0"
