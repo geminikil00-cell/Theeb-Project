@@ -3459,7 +3459,12 @@ function renderHome() {
     var todayVisits = DATA.checkins.filter(function (c) { return String(c.date || '').indexOf(today) === 0; }).length;
     var debtsTotal = typeof getCurrentDebtsRows === 'function' ? getCurrentDebtsRows().reduce(function (sum, r) { return sum + r.amount; }, 0) : 0;
 
-    var html = '<h2 class="page-title">الصفحة الرئيسية</h2><div class="stats-grid">';
+    var html = '<h2 class="page-title">الصفحة الرئيسية</h2>';
+    html += '<div style="margin-bottom:1.1rem;display:flex;gap:0.75rem;flex-wrap:wrap;">';
+    html += '<button onclick="openTopbarCheckinSelectorModal()" style="flex:1 1 240px;display:inline-flex;align-items:center;justify-content:center;gap:0.5rem;background:linear-gradient(135deg,#22c55e,#16a34a);color:#ffffff;font-weight:800;font-size:1.05rem;padding:1rem 1.4rem;border:none;border-radius:12px;cursor:pointer;box-shadow:0 4px 14px rgba(34,197,94,0.35);transition:transform 0.1s ease;">';
+    html += '<span style="font-size:1.4rem;line-height:1;">\u23f1</span> إضافة دخول مشترك جديد';
+    html += '</button></div>';
+    html += '<div class="stats-grid">';
     html += '<div class="stat-card stat-active-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + activeSubscribers + '</div><div class="stat-label">المشتركين الفعالين</div></div><div class="stat-icon">✔</div></div>';
     html += '<div class="stat-card stat-subscriptions" style="cursor:pointer" onclick="navigate(\'report-subscribers-subscriptions\')"><div class="stat-info"><div class="stat-value">' + totalSubscriptions + '</div><div class="stat-label">الإشتراكات</div></div><div class="stat-icon">🔔</div></div>';
     html += '<div class="stat-card stat-total-subscribers" style="cursor:pointer" onclick="navigate(\'subscribers-list\')"><div class="stat-info"><div class="stat-value">' + totalSubscribers + '</div><div class="stat-label">المشتركين</div></div><div class="stat-icon">👤</div></div>';
@@ -5548,15 +5553,19 @@ function performTopbarClockIn(subscriberId, btn) {
         });
     }, function () {
         showToast('تم تسجيل الدخول بنجاح', 'success');
-        closeModal();
         
         // Clear search input
         var input = document.querySelector('.topbar-search-input');
         if (input) input.value = '';
         
-        // Sync all data and refresh page
+        closeModal();
+        
+        // Refresh data and re-open the fast selector so the user can record
+        // the next entrance immediately without redoing any steps.
         API.syncAllData().then(function () {
-            navigate(state.currentPage);
+            openTopbarCheckinSelectorModal();
+        }, function () {
+            openTopbarCheckinSelectorModal();
         });
     }, function (err) {
         if (btn) {
@@ -5615,6 +5624,8 @@ function openTopbarCheckinSelectorModal() {
     searchInput.oninput = function () {
         renderList(this.value);
     };
+    
+    if (searchInput) { try { searchInput.focus(); } catch (e) {} }
 }
 
 function confirmTopbarCheckinOnly(subscriberId) {

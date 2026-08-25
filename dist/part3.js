@@ -958,15 +958,19 @@ function performTopbarClockIn(subscriberId, btn) {
         });
     }, function () {
         showToast('تم تسجيل الدخول بنجاح', 'success');
-        closeModal();
         
         // Clear search input
         var input = document.querySelector('.topbar-search-input');
         if (input) input.value = '';
         
-        // Sync all data and refresh page
+        closeModal();
+        
+        // Refresh data and re-open the fast selector so the user can record
+        // the next entrance immediately without redoing any steps.
         API.syncAllData().then(function () {
-            navigate(state.currentPage);
+            openTopbarCheckinSelectorModal();
+        }, function () {
+            openTopbarCheckinSelectorModal();
         });
     }, function (err) {
         if (btn) {
@@ -1025,6 +1029,8 @@ function openTopbarCheckinSelectorModal() {
     searchInput.oninput = function () {
         renderList(this.value);
     };
+    
+    if (searchInput) { try { searchInput.focus(); } catch (e) {} }
 }
 
 function confirmTopbarCheckinOnly(subscriberId) {
