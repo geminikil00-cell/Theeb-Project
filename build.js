@@ -30,3 +30,20 @@ if (fs.existsSync(androidWwwDir)) {
   }
   console.log('Synced files to android-app/www');
 }
+
+// Sync files to android-app native assets if it exists
+const androidAssetsDir = path.join(__dirname, 'android-app', 'android', 'app', 'src', 'main', 'assets', 'public');
+if (fs.existsSync(androidAssetsDir)) {
+  const filesToCopy = [
+    'app.js', 'api.js', 'boot.js', 'env.js', 'index.html', 'login.html',
+    'part1.js', 'part2.js', 'part3.js', 'styles.css', 'favicon.svg', 'step fitness gym logo.png'
+  ];
+  for (const file of filesToCopy) {
+    const src = path.join(distDir, file);
+    const dest = path.join(androidAssetsDir, file);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, dest);
+    }
+  }
+  console.log('Synced files to android-app native assets/public');
+}
