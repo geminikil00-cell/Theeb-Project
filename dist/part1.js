@@ -2831,12 +2831,98 @@ function openAddUserModal() {
     };
 }
 
+// Android native bridge helpers & global overrides
+(function initAndroidNativeWebOverrides() {
+    if (typeof window === 'undefined' || !window.AndroidNative) return;
+
+    if (typeof window.AndroidNative.printPage === 'function') {
+        window.print = function () {
+            var titleEl = document.querySelector('#pageContent .page-title');
+            var jobName = (titleEl && titleEl.textContent ? titleEl.textContent.trim() : '') || document.title || 'StepFitness';
+            window.AndroidNative.printPage(jobName);
+        };
+    }
+
+    window.__handleAndroidBack = function () {
+        var modalContainer = document.getElementById('modalContainer');
+        if (modalContainer && modalContainer.querySelector('.modal-overlay')) {
+            if (typeof closeModal === 'function') closeModal();
+            return 'handled';
+        }
+        var sidebar = document.getElementById('sidebar');
+        if (sidebar && sidebar.classList.contains('open')) {
+            sidebar.classList.remove('open');
+            var overlay = document.getElementById('sidebarOverlay');
+            if (overlay) overlay.classList.remove('show');
+            var tb = document.getElementById('toggleSidebar');
+            if (tb) { tb.innerHTML = '\u2630'; tb.setAttribute('aria-expanded', 'false'); tb.setAttribute('aria-label', 'فتح القائمة'); }
+            return 'handled';
+        }
+        if (typeof state !== 'undefined' && state && state.currentPage && state.currentPage !== 'home') {
+            if (window.history && window.history.length > 1) {
+                window.history.back();
+            } else if (typeof navigate === 'function') {
+                navigate('home');
+            }
+            return 'handled';
+        }
+        return 'exit';
+    };
+})();
+
 // CSV export
 function exportTableCSV() {
-    var table = document.querySelector('#pageContent table'); if (!table) return;
-    var csv = ''; var rows = table.querySelectorAll('tr');
-    rows.forEach(function (r) { var cols = r.querySelectorAll('th,td'); var row = []; cols.forEach(function (c) { row.push('"' + c.textContent.replace(/"/g, '""') + '"') }); csv += row.join(',') + '\n' });
-    var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }); var link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'export.csv'; link.click();
+    var tables = document.querySelectorAll('#pageContent table');
+    if (!tables || !tables.length) {
+        showToast('لا توجد بيانات للتصدير', 'warning');
+        return;
+    }
+
+    var csvParts = [];
+    tables.forEach(function (table) {
+        var container = table.closest('.table-container');
+        var titleEl = container ? container.querySelector('.table-title') : null;
+        if (tables.length > 1 && titleEl && titleEl.textContent.trim()) {
+            csvParts.push('"' + titleEl.textContent.trim().replace(/"/g, '""') + '"');
+        }
+        var rows = table.querySelectorAll('tr');
+        rows.forEach(function (r) {
+            var cols = r.querySelectorAll('th,td');
+            var row = [];
+            cols.forEach(function (c) {
+                row.push('"' + c.textContent.replace(/"/g, '""') + '"');
+            });
+            csvParts.push(row.join(','));
+        });
+        if (tables.length > 1) csvParts.push('');
+    });
+
+    var csv = csvParts.join('\n');
+    var pageSlug = (typeof state !== 'undefined' && state && state.currentPage) ? String(state.currentPage) : 'export';
+    var dateSlug = new Date().toISOString().slice(0, 10);
+    var fileName = pageSlug + '_' + dateSlug + '.csv';
+
+    if (typeof window !== 'undefined' && window.AndroidNative && typeof window.AndroidNative.exportCsv === 'function') {
+        var exportResult = window.AndroidNative.exportCsv('\uFEFF' + csv, fileName);
+        if (exportResult && String(exportResult).indexOf('error:') === 0) {
+            showToast('تعذر تصدير الملف', 'error');
+        } else if (exportResult === 'saved_and_shared') {
+            showToast('تم حفظ الملف في التنزيلات وجاري فتح خيارات المشاركة', 'success');
+        } else {
+            showToast('تم تجهيز الملف للمشاركة', 'success');
+        }
+        return;
+    }
+
+    var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    var objectUrl = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
 }
 
 function openAddPaymentModalForSubscription(subscriptionId) {
@@ -3142,6 +3228,18 @@ function downloadInvoicePdf(paymentId) {
     html += '  </div>';
     html += '</div>';
 
+    var fullHtml = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><title>invoice_' + esc(payment.id) + '</title>' +
+        '<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">' +
+        '<style>' +
+        '@media print { body { margin: 0; padding: 0; background: #fff; } @page { size: A4; margin: 15mm 10mm 15mm 10mm; } }' +
+        'body { font-family: "Tajawal", sans-serif; direction: rtl; background: #fff; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
+        '</style></head><body>' + html + '</body></html>';
+
+    if (typeof window !== 'undefined' && window.AndroidNative && typeof window.AndroidNative.printHtml === 'function') {
+        window.AndroidNative.printHtml(fullHtml, 'invoice_' + String(payment.id || ''));
+        return;
+    }
+
     var iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
@@ -3153,17 +3251,7 @@ function downloadInvoicePdf(paymentId) {
 
     var doc = iframe.contentDocument || iframe.contentWindow.document;
     doc.open();
-    doc.write('<html><head><title>invoice_' + esc(payment.id) + '</title>');
-    doc.write('<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">');
-    doc.write('<style>');
-    doc.write('@media print {');
-    doc.write('  body { margin: 0; padding: 0; background: #fff; }');
-    doc.write('  @page { size: A4; margin: 15mm 10mm 15mm 10mm; }');
-    doc.write('}');
-    doc.write('body { font-family: "Tajawal", sans-serif; direction: rtl; background: #fff; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }');
-    doc.write('</style></head><body>');
-    doc.write(html);
-    doc.write('</body></html>');
+    doc.write(fullHtml);
     doc.close();
 
     setTimeout(function() {

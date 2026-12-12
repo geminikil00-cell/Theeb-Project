@@ -2890,15 +2890,18 @@ a.subscriptions-link:hover {
 @media print {
   .sidebar, .topbar, .modal-overlay, .toast, .sidebar-overlay,
   .export-actions, .filter-container, .action-btns, .pagination,
-  .search-btn, .add-new-btn, .hamburger-btn, .topbar-tools-toggle,
+  .search-btn, .add-new-btn, .export-btn, .hamburger-btn, .topbar-tools-toggle,
   .topbar-tools-panel { display: none !important; }
-  body { background: #fff !important; color: #000 !important; }
-  .layout { display: block !important; }
-  .main { margin: 0 !important; padding: 1rem !important; }
+  html, body { background: #fff !important; color: #000 !important; height: auto !important; overflow: visible !important; }
+  .layout { display: block !important; height: auto !important; overflow: visible !important; }
+  .main { display: block !important; margin: 0 !important; padding: 1rem !important; height: auto !important; overflow: visible !important; }
+  .page-content { height: auto !important; overflow: visible !important; padding: 0 !important; }
+  .table-container, .table-wrap { overflow: visible !important; background: #fff !important; box-shadow: none !important; border-color: #ccc !important; }
+  .table-title, .summary-row { color: #000 !important; background: #fff !important; border-color: #ccc !important; }
   table { min-width: unset !important; width: 100% !important; border-collapse: collapse; }
-  th, td { border: 1px solid #ccc; padding: 0.4rem; }
-  .stat-card { break-inside: avoid; border: 1px solid #ccc; box-shadow: none; background: #fff !important; }
-  thead { background: #f5f5f5 !important; color: #000 !important; }
+  th, td { border: 1px solid #ccc; padding: 0.4rem; color: #000 !important; background: #fff !important; }
+  .stat-card { break-inside: avoid; border: 1px solid #ccc; box-shadow: none; background: #fff !important; color: #000 !important; }
+  thead, thead tr { background: #f5f5f5 !important; color: #000 !important; }
   a { color: #000; text-decoration: underline; }
   .page-title { color: #000 !important; }
   .nav-item { color: #000 !important; }

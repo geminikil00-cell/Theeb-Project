@@ -317,7 +317,11 @@ function renderSettings() {
     html += '<div class="settings-section"><div class="settings-section-title">⚙ إعدادات النظام</div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">قالب رسالة واتساب</div><div class="settings-row-desc">الرسالة التلقائية عند إرسال تنبيه انتهاء الاشتراك ({name} سيعوض باسم المشترك)</div></div><div class="settings-row-value"><textarea class="settings-input" style="min-height:80px;padding:0.5rem" id="set_whatsappTemplate" oninput="state.settings.whatsappTemplate=this.value;debounceSettingSave(\'whatsappTemplate\',this.value)">' + esc(settings.whatsappTemplate || 'عزيزي {name}، نود تذكيرك بأن اشتراكك في النادي قد انتهى أو قارب على الانتهاء. يرجى مراجعة الإدارة للتجديد.') + '</textarea></div></div>';
     html += '<div class="settings-row"><div><div class="settings-row-label">إرسال SMS</div><div class="settings-row-desc">إرسال رسائل نصية للمشتركين</div></div><div class="settings-row-value"><label class="toggle-switch"><input type="checkbox" id="set_sms" ' + (settings.smsEnabled ? 'checked' : '') + ' onchange="state.settings.smsEnabled=this.checked;debounceSettingSave(\'smsEnabled\',this.checked)" /><span class="toggle-slider"></span></label></div></div>';
-    html += '<div class="settings-row"><div><div class="settings-row-label">تطبيق الأندرويد</div><div class="settings-row-desc">تحميل نسخة الأندرويد من لوحة التحكم</div></div><div class="settings-row-value"><a href="StepFitness.apk" class="btn-save" style="text-decoration:none;display:inline-block;text-align:center" download>📥 تحميل APK</a></div></div>';
+    if (typeof window !== 'undefined' && window.AndroidNative && typeof window.AndroidNative.getAppVersion === 'function') {
+        html += '<div class="settings-row"><div><div class="settings-row-label">تطبيق الأندرويد</div><div class="settings-row-desc">نسخة تطبيق الأندرويد المثبتة حالياً</div></div><div class="settings-row-value"><span style="font-size:0.85rem;color:var(--success-green);font-weight:700">الإصدار v' + esc(window.AndroidNative.getAppVersion()) + '</span></div></div>';
+    } else {
+        html += '<div class="settings-row"><div><div class="settings-row-label">تطبيق الأندرويد</div><div class="settings-row-desc">تحميل نسخة الأندرويد من لوحة التحكم</div></div><div class="settings-row-value"><a href="StepFitness.apk" class="btn-save" style="text-decoration:none;display:inline-block;text-align:center" download>📥 تحميل APK</a></div></div>';
+    }
     html += '<div class="settings-row"><div><div class="settings-row-label">تسجيل الخروج التلقائي</div><div class="settings-row-desc">مدة عدم النشاط قبل تسجيل الخروج (بالدقائق)</div></div><div class="settings-row-value"><input type="number" class="settings-input" style="width:80px" id="set_autoLogout" value="' + esc(settings.autoLogout) + '" min="5" max="120" onchange="state.settings.autoLogout=this.value;API.updateSetting(\'autoLogout\',this.value).then(function(){showToast(\'تم الحفظ\',\'success\')}).catch(handleApiError)" /></div></div>';
     html += '</div>';
 
@@ -1845,8 +1849,12 @@ function handleActionClick(btn) {
             
             var url = 'https://api.whatsapp.com/send/?phone=' + phone + '&text=' + encodeURIComponent(msg);
             
-            var opened = window.open(url, '_system');
-            if (!opened) {
+            if (typeof window !== 'undefined' && window.AndroidNative && typeof window.AndroidNative.openExternalUrl === 'function') {
+                var externalOk = window.AndroidNative.openExternalUrl(url);
+                if (!externalOk) {
+                    showToast('تعذر فتح تطبيق واتساب أو المتصفح', 'error');
+                }
+            } else {
                 window.open(url, '_blank');
             }
         }
