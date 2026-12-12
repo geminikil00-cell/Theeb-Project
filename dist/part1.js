@@ -2836,7 +2836,7 @@ function openAddUserModal() {
     try {
         if (typeof window === 'undefined' || !window.AndroidNative) return;
 
-        if (typeof window.AndroidNative.printPage === 'function') {
+        if (window.AndroidNative.printPage) {
             window.print = function () {
                 var titleEl = document.querySelector('#pageContent .page-title');
                 var jobName = (titleEl && titleEl.textContent ? titleEl.textContent.trim() : '') || document.title || 'StepFitness';
@@ -2906,7 +2906,7 @@ function exportTableCSV() {
     var dateSlug = new Date().toISOString().slice(0, 10);
     var fileName = pageSlug + '_' + dateSlug + '.csv';
 
-    if (typeof window !== 'undefined' && window.AndroidNative && typeof window.AndroidNative.exportCsv === 'function') {
+    if (typeof window !== 'undefined' && window.AndroidNative && window.AndroidNative.exportCsv) {
         var exportResult = window.AndroidNative.exportCsv('\uFEFF' + csv, fileName);
         if (exportResult && String(exportResult).indexOf('error:') === 0) {
             showToast('تعذر تصدير الملف', 'error');
@@ -3239,7 +3239,7 @@ function downloadInvoicePdf(paymentId) {
         'body { font-family: "Tajawal", sans-serif; direction: rtl; background: #fff; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
         '</style></head><body>' + html + '</body></html>';
 
-    if (typeof window !== 'undefined' && window.AndroidNative && typeof window.AndroidNative.printHtml === 'function') {
+    if (typeof window !== 'undefined' && window.AndroidNative && window.AndroidNative.printHtml) {
         window.AndroidNative.printHtml(fullHtml, 'invoice_' + String(payment.id || ''));
         return;
     }

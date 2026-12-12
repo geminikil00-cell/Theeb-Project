@@ -9,15 +9,22 @@ import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.Plugin;
@@ -31,6 +38,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @CapacitorPlugin(name = "AndroidNative")
 public class AndroidNativePlugin extends Plugin {
 
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private WebView activePrintWebView;
 
     @Override
@@ -52,11 +60,20 @@ public class AndroidNativePlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        cleanupActivePrintWebView();
+        super.handleOnDestroy();
+    }
+
+    private void cleanupActivePrintWebView() {
         if (activePrintWebView != null) {
+            ViewParent parent = activePrintWebView.getParent();
+            if (parent instanceof ViewGroup) {
+                ((ViewGroup) parent).removeView(activePrintWebView);
+            }
+            activePrintWebView.stopLoading();
             activePrintWebView.destroy();
             activePrintWebView = null;
         }
-        super.handleOnDestroy();
     }
 
     private String sanitizeJobName(String jobName, String fallback) {
@@ -100,14 +117,21 @@ public class AndroidNativePlugin extends Plugin {
     private void startPrint(WebView targetWebView, String jobName) {
         AppCompatActivity activity = getActivity();
         if (activity == null || targetWebView == null || activity.isFinishing() || activity.isDestroyed()) return;
-        PrintManager printManager = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
-        if (printManager == null) return;
-        String safeJob = sanitizeJobName(jobName, "StepFitness");
-        PrintDocumentAdapter printAdapter = targetWebView.createPrintDocumentAdapter(safeJob);
-        PrintAttributes attributes = new PrintAttributes.Builder()
-            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-            .build();
-        printManager.print(safeJob, printAdapter, attributes);
+        try {
+            PrintManager printManager = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
+            if (printManager == null) {
+                Toast.makeText(activity, "خدمة الطباعة غير متاحة على هذا الجهاز", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String safeJob = sanitizeJobName(jobName, "StepFitness");
+            PrintDocumentAdapter printAdapter = targetWebView.createPrintDocumentAdapter(safeJob);
+            PrintAttributes attributes = new PrintAttributes.Builder()
+                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                .build();
+            printManager.print(safeJob, printAdapter, attributes);
+        } catch (Exception e) {
+            Toast.makeText(activity, "تعذر فتح شاشة الطباعة", Toast.LENGTH_SHORT).show();
+        }
     }
 
     public class AndroidNativeBridge {
@@ -116,19 +140,19 @@ public class AndroidNativePlugin extends Plugin {
         public String getAppVersion() {
             try {
                 AppCompatActivity activity = getActivity();
-                if (activity == null) return "1.3";
+                if (activity == null) return "1.4";
                 PackageInfo info = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
-                return info != null && info.versionName != null ? info.versionName : "1.3";
+                return info != null && info.versionName != null ? info.versionName : "1.4";
             } catch (Exception e) {
-                return "1.3";
+                return "1.4";
             }
         }
 
         @JavascriptInterface
         public void printPage(final String jobName) {
-            AppCompatActivity activity = getActivity();
+            final AppCompatActivity activity = getActivity();
             if (activity == null) return;
-            activity.runOnUiThread(() -> {
+            mainHandler.post(() -> {
                 WebView webView = getBridge() != null ? getBridge().getWebView() : null;
                 startPrint(webView, jobName);
             });
@@ -138,14 +162,22 @@ public class AndroidNativePlugin extends Plugin {
         public void printHtml(final String html, final String jobName) {
             final AppCompatActivity activity = getActivity();
             if (activity == null || html == null || html.trim().isEmpty()) return;
-            activity.runOnUiThread(() -> {
+            mainHandler.post(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
-                if (activePrintWebView != null) {
-                    activePrintWebView.destroy();
-                    activePrintWebView = null;
-                }
+                cleanupActivePrintWebView();
+
                 final WebView printView = new WebView(activity);
                 activePrintWebView = printView;
+
+                // Attach as an invisible 1x1 view so Chromium layout/print engine runs reliably on all OEM WebViews
+                printView.setVisibility(View.INVISIBLE);
+                printView.setAlpha(0f);
+                printView.setClickable(false);
+                printView.setFocusable(false);
+                View rootView = activity.findViewById(android.R.id.content);
+                if (rootView instanceof ViewGroup) {
+                    ((ViewGroup) rootView).addView(printView, new FrameLayout.LayoutParams(1, 1));
+                }
 
                 WebSettings settings = printView.getSettings();
                 settings.setJavaScriptEnabled(false);
@@ -154,17 +186,21 @@ public class AndroidNativePlugin extends Plugin {
                 settings.setAllowFileAccess(false);
 
                 final AtomicBoolean printed = new AtomicBoolean(false);
+                final Runnable triggerPrint = () -> {
+                    if (printView != activePrintWebView) return;
+                    if (!printed.compareAndSet(false, true)) return;
+                    startPrint(printView, jobName);
+                };
+
                 printView.setWebViewClient(new WebViewClient() {
                     @Override
                     public void onPageFinished(WebView view, String url) {
-                        if (!printed.compareAndSet(false, true)) return;
-                        view.postDelayed(() -> {
-                            if (view == activePrintWebView) {
-                                startPrint(view, jobName);
-                            }
-                        }, 150);
+                        mainHandler.postDelayed(triggerPrint, 200);
                     }
                 });
+
+                // Safety timeout in case external stylesheet fonts hang on slow connections
+                mainHandler.postDelayed(triggerPrint, 2500);
 
                 printView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
             });
@@ -218,7 +254,7 @@ public class AndroidNativePlugin extends Plugin {
                 );
 
                 final boolean finalSaved = savedToDownloads;
-                activity.runOnUiThread(() -> {
+                mainHandler.post(() -> {
                     if (activity.isFinishing() || activity.isDestroyed()) return;
                     Intent shareIntent = new Intent(Intent.ACTION_SEND);
                     shareIntent.setType("text/csv");
