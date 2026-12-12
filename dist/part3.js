@@ -596,6 +596,10 @@ function showLoginScreen() {
 }
 
 function showAppAfterLogin() {
+    var bootLoader = document.getElementById('bootLoader');
+    if (bootLoader) {
+        bootLoader.style.display = 'none';
+    }
     var layout = layoutEl();
     if (layout) {
         layout.style.display = 'flex';

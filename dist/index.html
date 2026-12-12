@@ -9,13 +9,17 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap"
     rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="/styles.css?v=20260603000001" />
 </head>
 
 <body>
   <a href="#mainContent" class="skip-link">تجاوز إلى المحتوى الرئيسي</a>
+  <div id="bootLoader" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff8fa;color:#a86c75;font-family:'Tajawal',sans-serif;z-index:9999;">
+    <div style="font-size:1.25rem;font-weight:800;">STEP FITNESS GYM</div>
+    <div id="bootLoaderMsg" style="font-size:0.95rem;color:#6b7280;">جاري تحميل لوحة التحكم...</div>
+  </div>
   <div class="layout" id="layout" style="display: none;">
     <!-- Mobile Overlay -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -192,7 +196,7 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="/env.js?v=20260531000002"></script>
   <script src="/api.js?v=20260531000002"></script>
   <script src="/boot.js?v=20260531000002"></script>

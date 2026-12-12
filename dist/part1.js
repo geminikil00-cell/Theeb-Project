@@ -2833,41 +2833,45 @@ function openAddUserModal() {
 
 // Android native bridge helpers & global overrides
 (function initAndroidNativeWebOverrides() {
-    if (typeof window === 'undefined' || !window.AndroidNative) return;
+    try {
+        if (typeof window === 'undefined' || !window.AndroidNative) return;
 
-    if (typeof window.AndroidNative.printPage === 'function') {
-        window.print = function () {
-            var titleEl = document.querySelector('#pageContent .page-title');
-            var jobName = (titleEl && titleEl.textContent ? titleEl.textContent.trim() : '') || document.title || 'StepFitness';
-            window.AndroidNative.printPage(jobName);
-        };
-    }
+        if (typeof window.AndroidNative.printPage === 'function') {
+            window.print = function () {
+                var titleEl = document.querySelector('#pageContent .page-title');
+                var jobName = (titleEl && titleEl.textContent ? titleEl.textContent.trim() : '') || document.title || 'StepFitness';
+                window.AndroidNative.printPage(jobName);
+            };
+        }
 
-    window.__handleAndroidBack = function () {
-        var modalContainer = document.getElementById('modalContainer');
-        if (modalContainer && modalContainer.querySelector('.modal-overlay')) {
-            if (typeof closeModal === 'function') closeModal();
-            return 'handled';
-        }
-        var sidebar = document.getElementById('sidebar');
-        if (sidebar && sidebar.classList.contains('open')) {
-            sidebar.classList.remove('open');
-            var overlay = document.getElementById('sidebarOverlay');
-            if (overlay) overlay.classList.remove('show');
-            var tb = document.getElementById('toggleSidebar');
-            if (tb) { tb.innerHTML = '\u2630'; tb.setAttribute('aria-expanded', 'false'); tb.setAttribute('aria-label', 'فتح القائمة'); }
-            return 'handled';
-        }
-        if (typeof state !== 'undefined' && state && state.currentPage && state.currentPage !== 'home') {
-            if (window.history && window.history.length > 1) {
-                window.history.back();
-            } else if (typeof navigate === 'function') {
-                navigate('home');
+        window.__handleAndroidBack = function () {
+            var modalContainer = document.getElementById('modalContainer');
+            if (modalContainer && modalContainer.querySelector('.modal-overlay')) {
+                if (typeof closeModal === 'function') closeModal();
+                return 'handled';
             }
-            return 'handled';
-        }
-        return 'exit';
-    };
+            var sidebar = document.getElementById('sidebar');
+            if (sidebar && sidebar.classList.contains('open')) {
+                sidebar.classList.remove('open');
+                var overlay = document.getElementById('sidebarOverlay');
+                if (overlay) overlay.classList.remove('show');
+                var tb = document.getElementById('toggleSidebar');
+                if (tb) { tb.innerHTML = '\u2630'; tb.setAttribute('aria-expanded', 'false'); tb.setAttribute('aria-label', 'فتح القائمة'); }
+                return 'handled';
+            }
+            if (typeof state !== 'undefined' && state && state.currentPage && state.currentPage !== 'home') {
+                if (window.history && window.history.length > 1) {
+                    window.history.back();
+                } else if (typeof navigate === 'function') {
+                    navigate('home');
+                }
+                return 'handled';
+            }
+            return 'exit';
+        };
+    } catch (err) {
+        console.error('Android native override init error:', err);
+    }
 })();
 
 // CSV export

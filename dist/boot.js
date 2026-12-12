@@ -29,6 +29,13 @@
         var script = document.createElement('script');
         script.id = 'appJsScript';
         script.src = '/app.js?v=' + Date.now();
+        script.onerror = function () {
+            var msgEl = document.getElementById('bootLoaderMsg');
+            if (msgEl) {
+                msgEl.innerHTML = 'تعذر تحميل ملفات التطبيق. <button onclick="location.reload()" style="margin-right:8px;padding:6px 14px;border-radius:6px;background:#a86c75;color:#fff;border:none;cursor:pointer;">إعادة المحاولة</button>';
+            }
+            showToast('تعذر تحميل ملفات التطبيق', 'error');
+        };
         document.body.appendChild(script);
     }
 
